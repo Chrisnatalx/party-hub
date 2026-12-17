@@ -1,0 +1,274 @@
+## Tests de integración del Fútbol con física real.
+extends TestCase
+
+const Futbol := preload("res://games/futbol/futbol.gd")
+
+var sent := []
+
+func _game(humans: Array) -> PartyGame:
+	var g: PartyGame = Futbol.new()
+	add_child(g)
+	g.send = func(id: int, msg: Dictionary) -> void: sent.append([id, msg])
+	g.rng.seed = 1
+	g.start(humans)
+	return g
+
+func _h(id: int) -> Dictionary:
+	return {"id": id, "name": "J%d" % id, "color": "#ffffff"}
+
+func _wait(frames: int) -> void:
+	for i in frames:
+		await get_tree().physics_frame
+
+func _to_play(g) -> void:
+	for i in 60 * 4:
+		await get_tree().physics_frame
+		if g.phase == g.Phase.PLAY:
+			return
+
+func _find(g, team: String, role: String) -> Footballer:
+	for f in g.footballers.values():
+		if f.team == team and f.role == role:
+			return f
+	return null
+
+func _last_labels(id: int) -> Dictionary:
+	var out := {}
+	for s in sent:
+		if s[0] == id and s[1].t == "labels":
+			out = s[1]
+	return out
+
+func test_arranca_con_10_futbolistas_y_manda_team_y_labels() -> void:
+	var g = _game([_h(1), _h(2)])
+	assert_eq(g.footballers.size(), 10)
+	assert_eq(g.controller_layout(), "joystick_2buttons")
+	assert_false(sent.any(func(s): return s[1].t == "team"), "start() no manda team (lo borraría el layout)")
+	g.on_controller_ready(1)
+	g.on_controller_ready(2)
+	assert_true(sent.any(func(s): return s[0] == 1 and s[1].t == "team"))
+	assert_true(sent.any(func(s): return s[0] == 2 and s[1].t == "labels"))
+	var team_msg: Dictionary = sent.filter(func(s): return s[0] == 2 and s[1].t == "team")[0][1]
+	assert_eq(team_msg.name, "Azul")
+	assert_eq(_last_labels(1).a, "–", "en el saque inicial no hay control")
+
+func test_saque_inicial_rivales_lejos_y_delantero_con_la_pelota() -> void:
+	var g = _game([_h(1)])
+	await _wait(2)
+	var kicker: Footballer = g.footballers[g.human_slot[1]]
+	assert_eq(g.ball.owner_player, kicker, "Rojo saca con su delantero (el humano)")
+	for f in g.footballers.values():
+		var d: float = f.plane_pos().length()
+		if f.team == "blue":
+			assert_true(d >= g.RIVAL_DIST - 0.01, "rival a %.2f m" % d)
+		assert_true(f.global_position.x * FutbolRules.attack_sign(f.team) <= 0.01, "cada uno en su mitad")
+
+func test_labels_cambian_con_la_posesion() -> void:
+	var g = _game([_h(1)])
+	g.on_controller_ready(1)
+	await _to_play(g)
+	await _wait(1)
+	assert_eq(_last_labels(1).a, "Pase")
+	assert_eq(_last_labels(1).b, "Tiro")
+	var n := sent.size()
+	await _wait(3)
+	assert_eq(sent.slice(n).filter(func(s): return s[1].t == "labels").size(), 0, "no repite labels iguales")
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	g.ball.release()
+	g.ball.place(Vector3(0, 0, 10))
+	me.place_at(Vector2(-5, -5))
+	await _wait(1)
+	assert_eq(_last_labels(1).a, "Quitar")
+	assert_eq(_last_labels(1).b, "Barrida")
+
+func test_tiro_al_arco_es_gol() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var gk: Footballer = _find(g, "blue", "gk")
+	# Adaptado (medido): la pelota frena más de lo que suponía el plan (20 m/s
+	# llegan a 12 m/s en 8 m), así que desde x = 10 el arquero vuelve desde z = 8 y
+	# ataja. Se tira desde x = 13 con el arquero en z = 10. Además el defensor azul
+	# arranca en x = 12 y quita antes de que termine la carga: se lo saca de la jugada.
+	gk.global_position = Vector3(19.2, gk.global_position.y, 10.0)  # arquero fuera de juego
+	_find(g, "blue", "def").place_at(Vector2(0, -12))
+	me.global_position = Vector3(13, me.global_position.y, 0)
+	g.ball.take(me)
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": true})
+	await _wait(30)
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": false})
+	for i in 120:
+		await get_tree().physics_frame
+		if g.rules.score.red == 1:
+			break
+	assert_eq(g.rules.score.red, 1)
+	assert_eq(g.phase, g.Phase.GOAL)
+
+func test_pelota_afuera_por_costado_es_lateral_del_otro_equipo() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	# Adaptado: con el frenado medido de la pelota, 15 m/s recorren ~13 m en total;
+	# desde el centro no llega a la línea (z = 13,3). Se patea desde z = 6.
+	me.place_at(Vector2(0, 6))
+	g.ball.place(Vector3(0, 0, 6.7))
+	g.ball.take(me)
+	g.ball.kick(Vector3(0, 0, 15), me)
+	for i in 120:
+		await get_tree().physics_frame
+		if g.phase == g.Phase.RESTART:
+			break
+	assert_eq(g.restart.kind, "throw_in")
+	assert_eq(g.restart.team, "blue")
+
+func test_fondo_tocado_por_defensor_es_corner() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var def: Footballer = _find(g, "blue", "def")
+	def.global_position = Vector3(17, def.global_position.y, 6)
+	g.ball.place(Vector3(18, 0, 6))
+	g.ball.release()
+	g.ball.kick(Vector3(15, 0, 0), def)
+	for i in 120:
+		await get_tree().physics_frame
+		if g.phase == g.Phase.RESTART:
+			break
+	assert_eq(g.restart.kind, "corner")
+	assert_eq(g.restart.team, "red")
+
+func test_barrida_al_rival_sin_tocar_pelota_es_falta() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var rival: Footballer = _find(g, "blue", "mid")
+	me.global_position = Vector3(0, me.global_position.y, 0)
+	rival.global_position = Vector3(2, rival.global_position.y, 0)
+	g.ball.place(Vector3(0, 0, 10))
+	g.ball.release()
+	g.on_input(1, {"x": 1.0, "y": 0.0, "a": false, "b": true})
+	for i in 60:
+		await get_tree().physics_frame
+		if g.phase == g.Phase.RESTART:
+			break
+	assert_eq(g.restart.kind, "free_kick")
+	assert_eq(g.restart.team, "blue")
+
+func test_tiro_maximo_no_atraviesa_el_arco() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	g.ball.place(Vector3(15, 0, 0))
+	g.ball.release()
+	g.ball.kick(Vector3(40, 0.5, 0), me)
+	await _wait(60)
+	assert_true(g.ball.global_position.x < FutbolField.HALF_L + FutbolField.GOAL_DEPTH + 0.5, "quedó en la red")
+
+func test_humano_desconectado_lo_maneja_la_ia() -> void:
+	var g = _game([_h(1)])
+	g.on_player_disconnected(1)
+	assert_true(g.footballers[g.human_slot[1]].is_ai())
+	g.on_player_reconnected(1)
+	assert_false(g.footballers[g.human_slot[1]].is_ai())
+
+## Apretar y soltar A antes del próximo frame de física igual pasa.
+func test_toque_rapido_no_se_pierde() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	assert_eq(g.ball.owner_player, me)
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": true, "b": false})
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": false})
+	await _wait(2)
+	assert_true(g.ball.owner_player != me, "la pelota salió")
+	assert_eq(g.ball.last_touch_slot, me.slot)
+	assert_true(g.ball.get_velocity().length() > 5.0, "pase en movimiento")
+
+## Mientras dura KICKOFF las intenciones se ignoran.
+func test_en_el_saque_inicial_no_se_puede_pasar() -> void:
+	var g = _game([_h(1)])
+	await _wait(2)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": true, "b": false})
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": false})
+	await _wait(3)
+	assert_eq(g.ball.owner_player, me)
+
+## El arquero IA retiene la pelota 1 s antes de pasarla.
+func test_arquero_retiene_un_segundo() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var gk: Footballer = _find(g, "blue", "gk")
+	g.ball.take(gk)
+	await _wait(45)
+	assert_eq(g.ball.owner_player, gk, "a los 0,75 s la sigue teniendo")
+	for i in 40:
+		await get_tree().physics_frame
+		if g.ball.owner_player != gk:
+			break
+	assert_true(g.ball.owner_player != gk, "después de 1 s la pasó")
+	assert_eq(g.ball.last_touch_slot, gk.slot)
+
+## Quite exitoso: el que la perdió queda con recarga de quite y sin tiro cargado.
+func test_quite_le_saca_la_pelota_y_deja_recarga() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var rival: Footballer = _find(g, "blue", "mid")
+	me.place_at(Vector2(1, 0))
+	rival.place_at(Vector2(2, 0))
+	g.ball.release()
+	g.ball.take(rival)
+	rival.charging = true
+	g.on_input(1, {"x": 1.0, "y": 0.0, "a": true, "b": false})
+	await _wait(1)
+	assert_eq(g.ball.owner_player, me, "le robó la pelota")
+	assert_true(rival.tackle_cd > 0.5, "recarga de quite al que la perdió")
+	assert_false(rival.charging, "se le cancela la carga")
+
+## El quite de espaldas al poseedor no roba.
+func test_quite_fuera_de_angulo_no_roba() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var rival: Footballer = _find(g, "blue", "mid")
+	me.place_at(Vector2(1, 0))
+	rival.place_at(Vector2(2, 0))
+	g.ball.release()
+	g.ball.take(rival)
+	g.on_input(1, {"x": -1.0, "y": 0.0, "a": true, "b": false})
+	await _wait(1)
+	assert_eq(g.ball.owner_player, rival)
+
+## Una pelota que entra al arco sin cruzar la línea entre los palos no es gol.
+func test_pelota_que_entra_por_la_red_lateral_no_es_gol() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	g.ball.release()
+	g.ball.place(Vector3(19.9, 0, 2.8))
+	await _wait(1)
+	g.ball.place(Vector3(20.6, 0, 2.0))
+	for i in 5:
+		await get_tree().physics_frame
+		if g.phase != g.Phase.PLAY:
+			break
+	assert_eq(g.rules.score.red, 0)
+	assert_eq(g.phase, g.Phase.RESTART)
+
+## Si el humano que saca no lo hace en RESTART_TIMEOUT, saca la IA por él.
+func test_si_el_humano_no_saca_saca_la_ia() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	g.ball.release()
+	me.place_at(Vector2(5, 10))
+	g.begin_restart("throw_in", "red", Vector3(5, 0, 12.7))
+	assert_eq(g.restart.taker_slot, me.slot, "saca el humano cercano")
+	assert_eq(g.ball.owner_player, me)
+	await _wait(int((g.RESTART_SETUP + g.RESTART_TIMEOUT - 0.5) * 60))
+	assert_eq(g.phase, g.Phase.RESTART, "todavía espera al humano")
+	for i in 60:
+		await get_tree().physics_frame
+		if g.phase == g.Phase.PLAY:
+			break
+	assert_eq(g.phase, g.Phase.PLAY, "sacó la IA")
+	assert_true(g.ball.owner_player != me)
