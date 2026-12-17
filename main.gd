@@ -1,5 +1,75 @@
-## Punto de entrada. Provisorio: se completa en la Task 10.
+## Punto de entrada: conecta red (HTTP + WebSocket), Session, lobby y juegos.
+## Teclas: Enter = empezar Arena · Esc = cortar partida · Tab = otra IP · F11 = pantalla completa.
 extends Node
 
+const HTTP_PORT := 8080
+const WS_PORT := 8081
+const DEFAULT_GAME := "fake"  # pasa a "arena" en la Task 12
+const FakeGame := preload("res://tests/fakes/fake_game.gd")  # se quita en la Task 12
+
+var http := HttpServer.new()
+var ws := WsServer.new()
+var session := Session.new()
+var lobby := LobbyView.new()
+var _ips: Array = []
+var _ip_index := 0
+
 func _ready() -> void:
-	print("Party Hub arrancó")
+	add_child(http)
+	add_child(ws)
+	add_child(session)
+	var ui := CanvasLayer.new()
+	add_child(ui)
+	ui.add_child(lobby)
+
+	session.send_peer = ws.send
+	ws.message_received.connect(session.handle_message)
+	ws.peer_disconnected.connect(session.handle_disconnect)
+	session.lobby_changed.connect(_refresh_lobby)
+	session.game_started.connect(_on_game_started)
+	session.game_finished.connect(_on_game_finished)
+	session.register_game("fake", "Prueba", func() -> PartyGame: return FakeGame.new())
+
+	var errors := []
+	if http.listen(HTTP_PORT) != OK:
+		errors.append("No pude abrir el puerto %d. ¿Hay otro programa usándolo?" % HTTP_PORT)
+	if ws.listen(WS_PORT) != OK:
+		errors.append("No pude abrir el puerto %d. ¿Hay otro programa usándolo?" % WS_PORT)
+	lobby.show_error("\n".join(errors))
+
+	_ips = NetInfo.candidates(IP.get_local_addresses())
+	_update_url()
+	_refresh_lobby()
+	print("Party Hub listo en ", NetInfo.controller_url(_ips[0], HTTP_PORT))
+
+func _update_url() -> void:
+	lobby.set_url(NetInfo.controller_url(_ips[_ip_index], HTTP_PORT), _ips.size() > 1)
+
+func _refresh_lobby() -> void:
+	lobby.set_players(session.registry.all(), session.registry.host_id())
+
+func _on_game_started(game: PartyGame) -> void:
+	lobby.visible = false
+	add_child(game)
+
+func _on_game_finished(_results: Array) -> void:
+	for child in get_children():
+		if child is PartyGame:
+			child.queue_free()
+	lobby.visible = true
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			if session.state == Session.State.LOBBY:
+				session.start_game(DEFAULT_GAME)
+		KEY_ESCAPE:
+			session.abort_game()
+		KEY_TAB:
+			_ip_index = (_ip_index + 1) % _ips.size()
+			_update_url()
+		KEY_F11:
+			var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
