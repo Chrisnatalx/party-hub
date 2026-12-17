@@ -4,8 +4,8 @@ extends Node
 
 const HTTP_PORT := 8080
 const WS_PORT := 8081
-const DEFAULT_GAME := "fake"  # pasa a "arena" en la Task 12
-const FakeGame := preload("res://tests/fakes/fake_game.gd")  # se quita en la Task 12
+const DEFAULT_GAME := "arena"
+const ArenaGame := preload("res://games/arena/arena.gd")
 
 var http := HttpServer.new()
 var ws := WsServer.new()
@@ -28,7 +28,7 @@ func _ready() -> void:
 	session.lobby_changed.connect(_refresh_lobby)
 	session.game_started.connect(_on_game_started)
 	session.game_finished.connect(_on_game_finished)
-	session.register_game("fake", "Prueba", func() -> PartyGame: return FakeGame.new())
+	session.register_game("arena", "Arena", func() -> PartyGame: return ArenaGame.new())
 
 	var errors := []
 	if http.listen(HTTP_PORT) != OK:
