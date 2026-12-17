@@ -1,5 +1,6 @@
 // Simula 9 celulares contra el juego corriendo (godot --headless --path .).
 // Uso: node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
+// Necesita una instancia de Godot recién arrancada: la sala debe estar vacía (lobby, sin partida).
 const host = process.argv[2] ?? '127.0.0.1';
 const URL = `ws://${host}:8081`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

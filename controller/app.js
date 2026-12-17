@@ -11,6 +11,10 @@ let ws = null;
 let retryMs = 500;
 let lastLobby = null;
 let resultUntil = 0;
+let resultTimer = null;
+let reconnectTimer = null;
+let failures = 0;
+let fullTimer = null;
 const input = { x: 0, y: 0, a: false };
 let lastSent = 0;
 let sendTimer = null;
@@ -26,20 +30,39 @@ function setStatus(text) {
 }
 
 function connect() {
+  reconnectTimer = null;
   ws = new WebSocket(`ws://${location.hostname}:${WS_PORT}`);
   ws.onopen = () => {
     retryMs = 500;
+    failures = 0;
     setStatus('');
     const name = localStorage.getItem('ph_name');
     if (name) join(name); else show('join');
   };
   ws.onmessage = (e) => handle(JSON.parse(e.data));
   ws.onclose = () => {
-    setStatus('Reconectando…');
-    setTimeout(connect, retryMs);
-    retryMs = Math.min(retryMs * 2, 5000);
+    failures++;
+    setStatus(failures >= 3
+      ? 'No conecta. ¿Mismo WiFi? En la PC: permití Godot en el firewall (redes privadas).'
+      : 'Reconectando…');
+    scheduleReconnect();
   };
 }
+
+function scheduleReconnect() {
+  if (reconnectTimer) return;
+  reconnectTimer = setTimeout(connect, retryMs);
+  retryMs = Math.min(retryMs * 2, 5000);
+}
+
+// Al volver a la app (iOS/Android suspenden el socket) reconecta sin esperar el backoff
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  retryMs = 500;
+  connect();
+});
 
 function send(msg) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
@@ -56,14 +79,26 @@ function handle(msg) {
       document.documentElement.style.setProperty('--me', msg.color);
       $('me-name').textContent = msg.name;
       break;
-    case 'full': show('full'); break;
+    case 'full':
+      show('full');
+      if (!fullTimer) fullTimer = setInterval(() => {
+        if ($('view-full').hidden) { clearInterval(fullTimer); fullTimer = null; return; }
+        const n = localStorage.getItem('ph_name');
+        if (n) join(n);
+      }, 5000);
+      break;
     case 'wait_next': show('wait-next'); break;
     case 'lobby':
       lastLobby = msg;
       if (Date.now() >= resultUntil) renderLobby();
       break;
     case 'layout':
+      clearTimeout(resultTimer);
+      resultUntil = 0;
       resetInput();
+      stick.id = null;
+      btnPointer = null;
+      flush(); // el servidor recibe x=0,y=0,a=false (sin input viejo tras reconectar)
       $('pad-msg').textContent = '';
       show('pad');
       break;
@@ -75,7 +110,10 @@ function handle(msg) {
       resultUntil = Date.now() + 4000;
       $('result-text').textContent = msg.place === 1 ? '¡Ganaste! 🏆' : `Puesto ${msg.place} de ${msg.of}`;
       show('result');
-      setTimeout(() => { if (lastLobby) renderLobby(); }, 4000);
+      clearTimeout(resultTimer);
+      resultTimer = setTimeout(() => {
+        if (lastLobby && !$('view-result').hidden) renderLobby();
+      }, 4000);
       break;
   }
 }
@@ -125,6 +163,7 @@ function resetInput() {
 const stick = { id: null, ox: 0, oy: 0 };
 const padLeft = $('pad-left');
 padLeft.addEventListener('pointerdown', (e) => {
+  if (stick.id !== null) return; // un segundo dedo no roba el joystick
   stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY;
   padLeft.setPointerCapture(e.pointerId);
   const r = padLeft.getBoundingClientRect();
@@ -155,8 +194,11 @@ function moveStick(e) {
 
 // --- Botón A ---
 const btn = $('btn-a');
+let btnPointer = null;
 const press = (down) => (e) => {
   e.preventDefault();
+  if (down) { if (btnPointer !== null) return; btnPointer = e.pointerId; }
+  else { if (e.pointerId !== btnPointer) return; btnPointer = null; }
   input.a = down;
   btn.classList.toggle('down', down);
   queueSend();

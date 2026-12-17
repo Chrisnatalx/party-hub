@@ -12,18 +12,18 @@ var _error := Label.new()
 var _ip_hint := Label.new()
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new()
 	bg.color = Color("#14162b")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var root := HBoxContainer.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 80)
 	root.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var left := VBoxContainer.new()
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -61,10 +61,11 @@ func _ready() -> void:
 
 	_error.add_theme_font_size_override("font_size", 36)
 	_error.add_theme_color_override("font_color", Color("#ff6b6b"))
-	_error.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_error.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_error.position.y -= 60
 	add_child(_error)
+	_error.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_error.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_error.position.y -= 60
 	set_players([], -1)
 
 func set_url(url: String, has_other_ips: bool) -> void:
@@ -89,7 +90,7 @@ func set_players(players: Array, host_id: int) -> void:
 			slot.label.text = "—"
 			slot.label.modulate = Color(1, 1, 1, 0.3)
 		else:
-			style.bg_color = Color(p.color)
+			style.bg_color = Color(p.color) if p.connected else Color(p.color).lerp(Color("#555555"), 0.75)
 			slot.label.text = ("★ " if p.id == host_id else "") + p.name
 			slot.label.modulate = Color(1, 1, 1, 1.0 if p.connected else 0.45)
 		slot.panel.add_theme_stylebox_override("panel", style)
