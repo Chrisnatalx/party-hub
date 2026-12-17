@@ -4,6 +4,7 @@
 const WS_PORT = 8081;
 const STICK_RADIUS = 60; // px de recorrido máximo del joystick
 const SEND_EVERY_MS = 33; // ~30 mensajes por segundo como máximo
+const STALE_MS = 8000; // la PC contesta el ping de cada 5 s; más de 8 s sin nada = socket zombi
 const VIEWS = ['join', 'waiting', 'pad', 'result', 'full', 'wait-next'];
 const $ = (id) => document.getElementById(id);
 
@@ -18,6 +19,7 @@ let fullTimer = null;
 const input = { x: 0, y: 0, a: false };
 let lastSent = 0;
 let sendTimer = null;
+let lastMsgAt = Date.now(); // último mensaje recibido de la PC
 
 function show(view) {
   for (const v of VIEWS) $('view-' + v).hidden = v !== view;
@@ -33,13 +35,14 @@ function connect() {
   reconnectTimer = null;
   ws = new WebSocket(`ws://${location.hostname}:${WS_PORT}`);
   ws.onopen = () => {
+    lastMsgAt = Date.now();
     retryMs = 500;
     failures = 0;
     setStatus('');
     const name = localStorage.getItem('ph_name');
     if (name) join(name); else show('join');
   };
-  ws.onmessage = (e) => handle(JSON.parse(e.data));
+  ws.onmessage = (e) => { lastMsgAt = Date.now(); handle(JSON.parse(e.data)); };
   ws.onclose = () => {
     failures++;
     setStatus(failures >= 3
@@ -55,14 +58,30 @@ function scheduleReconnect() {
   retryMs = Math.min(retryMs * 2, 5000);
 }
 
+// Al ocultarse (bloqueo, otra app) suelta el joystick y el botón: la bolita no sigue sola.
+function releaseAll() {
+  resetInput();
+  stick.id = null;
+  btnPointer = null;
+  flush();
+}
+
 // Al volver a la app (iOS/Android suspenden el socket) reconecta sin esperar el backoff
+// si el socket no está abierto o hace rato que no llega nada (quedó zombi).
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
-  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  if (document.visibilityState !== 'visible') { releaseAll(); return; }
+  if (ws && ws.readyState === WebSocket.OPEN && Date.now() - lastMsgAt <= STALE_MS) return;
+  if (ws) {
+    // Sin handlers: el cierre del socket viejo no agenda otra reconexión.
+    ws.onopen = ws.onmessage = ws.onclose = null;
+    ws.close();
+    ws = null;
+  }
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   retryMs = 500;
   connect();
 });
+window.addEventListener('pagehide', releaseAll);
 
 function send(msg) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));

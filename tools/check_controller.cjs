@@ -42,6 +42,52 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
   await a.click('#btn-a');
   console.log('  ok  joystick y botón A responden');
   await a.waitForTimeout(300);
+
+  // Al ocultarse la página (bloqueo, cambio de app) manda input en cero.
+  const sockets = [];
+  const sent = [];
+  // Los sockets que abra la página desde ahora (reconexiones)
+  a.on('websocket', (w) => { sockets.push(w); w.on('framesent', (f) => sent.push(f.payload)); });
+  const setVisibility = (state, eventName) => a.evaluate(([st, ev]) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => st });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => st === 'hidden' });
+    (ev === 'pagehide' ? window : document).dispatchEvent(new Event(ev));
+  }, [state, eventName]);
+  const lastInput = () => a.evaluate(() => window.__lastInput);
+  await a.evaluate(() => {
+    const orig = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) {
+      const m = JSON.parse(data);
+      if (m.t === 'input') window.__lastInput = m;
+      return orig.call(this, data);
+    };
+  });
+  for (const ev of ['visibilitychange', 'pagehide']) {
+    await a.mouse.move(200, 200); await a.mouse.down(); await a.mouse.move(250, 170, { steps: 5 });
+    await a.waitForTimeout(100);
+    const held = await lastInput();
+    if (!held || (held.x === 0 && held.y === 0)) throw new Error('el joystick no mandó input antes de ocultar');
+    await setVisibility('hidden', ev);
+    const after = await lastInput();
+    if (after.x !== 0 || after.y !== 0 || after.a !== false) throw new Error(`${ev}: no mandó input en cero: ` + JSON.stringify(after));
+    await a.mouse.up();
+  }
+  console.log('  ok  al ocultarse manda input en cero (visibilitychange y pagehide)');
+
+  // Al volver: con el socket vivo y mensajes recientes no reconecta...
+  await setVisibility('visible', 'visibilitychange');
+  await a.waitForTimeout(500);
+  if (sockets.length !== 0) throw new Error('reconectó sin necesidad');
+  // ...pero si hace más de 8 s que no llega nada (socket zombi) reconecta en el acto.
+  await setVisibility('hidden', 'visibilitychange');
+  await a.evaluate(() => { lastMsgAt = Date.now() - 9000; });
+  await setVisibility('visible', 'visibilitychange');
+  await a.waitForSelector('#view-pad:not([hidden])');
+  await a.waitForTimeout(1500);
+  if (sockets.length !== 1) throw new Error(`esperaba 1 reconexión, hubo ${sockets.length}`);
+  if (!sent.some((p) => JSON.parse(p).t === 'join')) throw new Error('la reconexión no mandó join');
+  console.log('  ok  al volver con socket zombi reconecta una sola vez');
+
   if (errors.length) throw new Error('errores en la página: ' + errors.join(' | '));
   console.log('  ok  sin errores en la página');
   await a.screenshot({ path: `${OUT}/ctrl-pad-iphone.png` });
