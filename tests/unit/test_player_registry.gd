@@ -1,0 +1,72 @@
+## Tests de PlayerRegistry: slots, host, reconexión, nombres.
+extends TestCase
+
+var reg: PlayerRegistry
+
+func _init() -> void:
+	reg = PlayerRegistry.new()
+
+func test_primer_jugador_ocupa_slot_1_con_su_color() -> void:
+	var r := reg.join(100, "Ana", "")
+	assert_eq(r.status, "new")
+	assert_eq(r.player.id, 1)
+	assert_eq(r.player.color, PlayerRegistry.COLORS[0])
+	assert_eq(r.player.token.length(), 32)
+
+func test_noveno_jugador_recibe_full() -> void:
+	for i in 8:
+		assert_eq(reg.join(100 + i, "J%d" % i, "").status, "new")
+	assert_eq(reg.join(200, "Nueve", "").status, "full")
+
+func test_nombre_saneado() -> void:
+	assert_eq(PlayerRegistry.sanitize_name("  <b>Ana</b>  "), "bAna/b")
+	assert_eq(PlayerRegistry.sanitize_name(""), "Jugador")
+	assert_eq(PlayerRegistry.sanitize_name("Maximiliano Gonzalez"), "Maximiliano ")
+
+func test_reconexion_con_token_conserva_slot() -> void:
+	var p: Dictionary = reg.join(100, "Ana", "").player
+	reg.disconnect_peer(100)
+	var r := reg.join(101, "Otro nombre", p.token)
+	assert_eq(r.status, "reconnected")
+	assert_eq(r.player.id, 1)
+	assert_eq(r.player.name, "Ana")
+	assert_true(r.player.connected)
+	assert_eq(reg.get_by_peer(101).id, 1)
+
+func test_desconexion_de_peer_viejo_tras_reconectar_no_afecta() -> void:
+	var p: Dictionary = reg.join(100, "Ana", "").player
+	reg.join(101, "Ana", p.token)  # reconecta sin que el viejo haya cerrado
+	assert_eq(reg.disconnect_peer(100), -1)
+	assert_true(reg.get_player(1).connected)
+
+func test_host_es_el_menor_slot_conectado() -> void:
+	reg.join(100, "Ana", "")
+	reg.join(101, "Beto", "")
+	assert_eq(reg.host_id(), 1)
+	reg.disconnect_peer(100)
+	assert_eq(reg.host_id(), 2)
+	reg.disconnect_peer(101)
+	assert_eq(reg.host_id(), -1)
+
+func test_sala_llena_libera_slots_desconectados_fuera_de_partida() -> void:
+	for i in 8:
+		reg.join(100 + i, "J%d" % i, "")
+	reg.disconnect_peer(103)
+	var r := reg.join(200, "Nuevo", "")
+	assert_eq(r.status, "new")
+	assert_eq(r.player.id, 4)
+
+func test_desconectado_en_partida_no_se_libera() -> void:
+	for i in 8:
+		reg.join(100 + i, "J%d" % i, "")
+	reg.get_player(4).in_match = true
+	reg.disconnect_peer(103)
+	assert_eq(reg.join(200, "Nuevo", "").status, "full")
+
+func test_all_ordenado_por_slot() -> void:
+	reg.join(100, "Ana", "")
+	reg.join(101, "Beto", "")
+	var ids := []
+	for p in reg.all():
+		ids.append(p.id)
+	assert_eq(ids, [1, 2])

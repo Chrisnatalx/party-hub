@@ -1,0 +1,91 @@
+## Jugadores de la sala: hasta 8 slots con color fijo, token de reconexión y host.
+## Un jugador es un Dictionary: {id, name, color, token, peer_id, connected, in_match}.
+class_name PlayerRegistry
+extends RefCounted
+
+const MAX_PLAYERS := 8
+const MAX_NAME := 12
+const COLORS := ["#e63946", "#3a86ff", "#ffbe0b", "#2ec4b6", "#9b5de5", "#fb5607", "#8ac926", "#ff70a6"]
+
+var _players := {}  # id (1..8) -> Dictionary
+
+## Entra un celular. Con token conocido recupera su slot (aunque siga marcado conectado:
+## el celular pudo reconectar antes de que se cerrara el socket viejo).
+## Devuelve {status: "new" | "reconnected" | "full", player: Dictionary}.
+func join(peer_id: int, raw_name: String, token: String) -> Dictionary:
+	if not token.is_empty():
+		for p in _players.values():
+			if p.token == token:
+				p.peer_id = peer_id
+				p.connected = true
+				return {"status": "reconnected", "player": p}
+	var slot := _free_slot()
+	if slot == -1:
+		prune_disconnected()
+		slot = _free_slot()
+	if slot == -1:
+		return {"status": "full", "player": {}}
+	var p := {
+		"id": slot,
+		"name": sanitize_name(raw_name),
+		"color": COLORS[slot - 1],
+		"token": Crypto.new().generate_random_bytes(16).hex_encode(),
+		"peer_id": peer_id,
+		"connected": true,
+		"in_match": false,
+	}
+	_players[slot] = p
+	return {"status": "new", "player": p}
+
+## Marca desconectado al jugador de ese peer. Devuelve su id o -1 si no había ninguno.
+func disconnect_peer(peer_id: int) -> int:
+	for p in _players.values():
+		if p.connected and p.peer_id == peer_id:
+			p.connected = false
+			p.peer_id = -1
+			return p.id
+	return -1
+
+func get_by_peer(peer_id: int) -> Dictionary:
+	for p in _players.values():
+		if p.connected and p.peer_id == peer_id:
+			return p
+	return {}
+
+func get_player(id: int) -> Dictionary:
+	return _players.get(id, {})
+
+func all() -> Array:
+	var ids := _players.keys()
+	ids.sort()
+	var out := []
+	for id in ids:
+		out.append(_players[id])
+	return out
+
+func host_id() -> int:
+	for p in all():
+		if p.connected:
+			return p.id
+	return -1
+
+## Libera los slots de desconectados que no están en una partida en curso.
+func prune_disconnected() -> void:
+	for id in _players.keys():
+		var p: Dictionary = _players[id]
+		if not p.connected and not p.in_match:
+			_players.erase(id)
+
+static func sanitize_name(raw: String) -> String:
+	var clean := ""
+	for c in raw.strip_edges():
+		if c.unicode_at(0) >= 32 and not c in ["<", ">", "\"", "&"]:
+			clean += c
+	clean = clean.substr(0, MAX_NAME)
+	return clean if not clean.strip_edges().is_empty() else "Jugador"
+
+func _free_slot() -> int:
+	for i in range(1, MAX_PLAYERS + 1):
+		if not _players.has(i):
+			return i
+	return -1
