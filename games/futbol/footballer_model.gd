@@ -14,13 +14,17 @@ const RING_OFF := Color("#808080")
 const KICK_TIME := 0.15
 const BAR_W := 1.2
 
+## Recursos compartidos entre todos los muñecos (10 por partido): mallas y
+## materiales iguales se crean una sola vez. Las camisetas, una por color.
+static var _shared := {}
+
 var anim := "idle"
 var _t := 0.0
 var _kick_left := 0.0
 var _ring_color := Color.WHITE
 var _yaw: Node3D       # gira hacia donde mira
 var _body: Node3D      # se inclina y salta (animaciones)
-var _shirt_mat: StandardMaterial3D
+var _torso: MeshInstance3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 var _name_label: Label3D
@@ -28,6 +32,7 @@ var _numbers: Array[Label3D] = []
 var _bar_root: Node3D
 var _bar_fill: MeshInstance3D
 var _bar_mat: StandardMaterial3D
+var _energy := -1.0
 
 ## ring: color del humano ("#rrggbb") o "" para la IA (sin aro ni barra).
 func setup(team_color: Color, number: int, label: String, ring: String) -> void:
@@ -37,36 +42,34 @@ func setup(team_color: Color, number: int, label: String, ring: String) -> void:
 	_body = Node3D.new()
 	_body.name = "Cuerpo"
 	_yaw.add_child(_body)
-	_shirt_mat = _mat(team_color)
-	var skin := _mat(SKIN)
-	var socks := _mat(SOCKS)
 	for side in [-1, 1]:
-		var leg := _capsule(0.09, 0.75, socks)
+		var leg := _instance(_res("leg", func(): return _capsule_mesh(0.09, 0.75, _mat(SOCKS))))
 		leg.position = Vector3(side * 0.13, 0.38, 0)
 		_body.add_child(leg)
-	var shorts := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.28
-	cyl.bottom_radius = 0.3
-	cyl.height = 0.25
-	cyl.material = _mat(SHORTS)
-	shorts.mesh = cyl
+	var shorts := _instance(_res("shorts", func():
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.28
+		cyl.bottom_radius = 0.3
+		cyl.height = 0.25
+		cyl.material = _mat(SHORTS)
+		return cyl))
 	shorts.position.y = 0.8
 	_body.add_child(shorts)
-	var torso := _capsule(0.3, 0.8, _shirt_mat)
-	torso.position.y = 1.15
-	_body.add_child(torso)
+	_torso = MeshInstance3D.new()
+	_torso.position.y = 1.15
+	_body.add_child(_torso)
+	set_team_color(team_color)
 	for side in [-1, 1]:
-		var arm := _capsule(0.08, 0.6, skin)
+		var arm := _instance(_res("arm", func(): return _capsule_mesh(0.08, 0.6, _res("skin", func(): return _mat(SKIN)))))
 		arm.position = Vector3(side * 0.36, 1.15, 0)
 		arm.rotation.z = side * 0.15
 		_body.add_child(arm)
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.2
-	sphere.height = 0.4
-	sphere.material = skin
-	head.mesh = sphere
+	var head := _instance(_res("head", func():
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.2
+		sphere.height = 0.4
+		sphere.material = _res("skin", func(): return _mat(SKIN))
+		return sphere))
 	head.position.y = 1.72
 	_body.add_child(head)
 	# Número en la espalda (+Z) y en el pecho (-Z), para que se lea de los dos lados.
@@ -94,14 +97,14 @@ func setup(team_color: Color, number: int, label: String, ring: String) -> void:
 	add_child(_name_label)
 	set_label(label)
 
-	_ring = MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.5
-	torus.outer_radius = 0.65
+	_ring = _instance(_res("ring", func():
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.5
+		torus.outer_radius = 0.65
+		return torus))
 	_ring_mat = StandardMaterial3D.new()
 	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	torus.material = _ring_mat
-	_ring.mesh = torus
+	_ring.material_override = _ring_mat
 	_ring.scale = Vector3(1, 0.3, 1)  # aplastado contra el piso
 	_ring.position.y = 0.03
 	add_child(_ring)
@@ -110,29 +113,29 @@ func setup(team_color: Color, number: int, label: String, ring: String) -> void:
 	_bar_root = Node3D.new()
 	_bar_root.position = Vector3(0, 0.03, 0.9)
 	add_child(_bar_root)
-	var bg := MeshInstance3D.new()
-	var bg_box := BoxMesh.new()
-	bg_box.size = Vector3(BAR_W + 0.08, 0.02, 0.26)
-	var bg_mat := StandardMaterial3D.new()
-	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bg_mat.albedo_color = Color(0.05, 0.05, 0.05)
-	bg_box.material = bg_mat
-	bg.mesh = bg_box
-	_bar_root.add_child(bg)
-	_bar_fill = MeshInstance3D.new()
-	var fill_box := BoxMesh.new()
-	fill_box.size = Vector3(BAR_W, 0.03, 0.18)
+	_bar_root.add_child(_instance(_res("bar_bg", func():
+		var bg_box := BoxMesh.new()
+		bg_box.size = Vector3(BAR_W + 0.08, 0.02, 0.26)
+		var bg_mat := StandardMaterial3D.new()
+		bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bg_mat.albedo_color = Color(0.05, 0.05, 0.05)
+		bg_box.material = bg_mat
+		return bg_box)))
+	_bar_fill = _instance(_res("bar_fill", func():
+		var fill_box := BoxMesh.new()
+		fill_box.size = Vector3(BAR_W, 0.03, 0.18)
+		return fill_box))
 	_bar_mat = StandardMaterial3D.new()
 	_bar_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fill_box.material = _bar_mat
-	_bar_fill.mesh = fill_box
+	_bar_fill.material_override = _bar_mat
 	_bar_fill.position.y = 0.01
 	_bar_root.add_child(_bar_fill)
 	set_ring(ring)
 	set_energy(1.0)
 
+## Camiseta compartida por color (no se modifica un material compartido).
 func set_team_color(c: Color) -> void:
-	_shirt_mat.albedo_color = c
+	_torso.mesh = _res("shirt_" + c.to_html(false), func(): return _capsule_mesh(0.3, 0.8, _mat(c)))
 
 ## "" = sin aro (IA): también oculta la barra de energía.
 func set_ring(color: String) -> void:
@@ -162,6 +165,9 @@ func ring_color() -> Color:
 ## ratio en [0, 1].
 func set_energy(ratio: float) -> void:
 	var r := clampf(ratio, 0.0, 1.0)
+	if not _bar_root.visible or absf(r - _energy) < 0.005:
+		return  # IA (sin barra) o sin cambio visible
+	_energy = r
 	_bar_fill.scale.x = maxf(r, 0.001)
 	_bar_fill.position.x = -BAR_W * (1.0 - r) / 2.0
 	_bar_mat.albedo_color = Color("#e63946").lerp(Color("#ffd166"), clampf(r * 2.0, 0, 1)) if r < 0.5 \
@@ -201,17 +207,25 @@ func _process(delta: float) -> void:
 	_body.rotation = rot
 	_body.position = pos
 
-func _mat(c: Color) -> StandardMaterial3D:
+static func _mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = 0.7
 	return m
 
-func _capsule(r: float, h: float, mat: StandardMaterial3D) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
+static func _res(key: String, make: Callable) -> Resource:
+	if not _shared.has(key):
+		_shared[key] = make.call()
+	return _shared[key]
+
+static func _capsule_mesh(r: float, h: float, mat: Material) -> CapsuleMesh:
 	var c := CapsuleMesh.new()
 	c.radius = r
 	c.height = h
 	c.material = mat
-	m.mesh = c
+	return c
+
+static func _instance(mesh: Mesh) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
 	return m

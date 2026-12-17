@@ -126,8 +126,10 @@ func step(delta: float) -> void:
 	_update_model()
 
 ## Humano: {x, y, a, b} → set_move + lista de intenciones. Detecta flancos de
-## A y B contra la llamada anterior; llamarla con cada input que llega (o con
-## el último del frame) funciona igual.
+## A y B contra la llamada anterior, así que hay que llamarla con CADA input que
+## llega del celular (desde on_input) y encolar las intenciones: si solo se le
+## pasa el último input del frame, un toque corto (apretar y soltar en el mismo
+## frame) se pierde.
 func read_input(input: Dictionary, has_ball: bool) -> Array:
 	var v := Vector2(float(input.get("x", 0.0)), float(input.get("y", 0.0))).limit_length(1.0)
 	var a: bool = input.get("a", false)
@@ -178,6 +180,7 @@ func knock_down(extra := 0.0) -> void:
 
 func freeze_for_restart(on: bool) -> void:
 	if on:
+		cancel_charge()
 		_set_state(State.FROZEN)
 		velocity = Vector3.ZERO
 	elif state == State.FROZEN:
@@ -200,7 +203,8 @@ func _update_model() -> void:
 	if model == null:
 		return
 	model.set_facing(facing)
-	model.set_energy(stamina / STAMINA_MAX)
+	if ring != "":
+		model.set_energy(stamina / STAMINA_MAX)  # la IA no tiene barra
 	match state:
 		State.SLIDING:
 			model.play("slide")

@@ -137,3 +137,20 @@ func test_aro_del_humano_gris_al_desconectarse_y_la_ia_sin_aro() -> void:
 	add_child(ai)
 	ai.setup({"slot": 2, "team": "blue", "role": "def", "number": 2, "human_id": -1, "name": "CPU 2", "ring": ""})
 	assert_false(ai.model.is_ring_visible())
+
+func test_congelar_cancela_la_carga() -> void:
+	var f := _f()
+	f.read_input({"x": 0.0, "y": 0.0, "a": false, "b": true}, true)
+	f.freeze_for_restart(true)
+	assert_false(f.charging)
+
+func test_los_munecos_comparten_mallas_pero_no_el_aro() -> void:
+	var a := _f()
+	var b := _f()
+	assert_true(a.model._torso.mesh == b.model._torso.mesh, "misma camiseta compartida")
+	var c := Footballer.new()
+	add_child(c)
+	c.setup({"slot": 6, "team": "blue", "role": "def", "number": 2, "human_id": 3, "name": "Beto", "ring": "#00ff00"})
+	assert_true(a.model._torso.mesh != c.model._torso.mesh, "otra camiseta para otro equipo")
+	a.human_connected = false
+	assert_eq(b.model.ring_color(), Color("#ff0000"), "desconectar a uno no cambia el aro del otro")
