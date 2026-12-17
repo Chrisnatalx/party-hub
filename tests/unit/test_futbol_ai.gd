@@ -391,3 +391,27 @@ func test_el_que_saca_camina_hasta_la_pelota() -> void:
 	var to_ball: Vector2 = (Vector2(0, -12.7) - (taker.pos as Vector2)).normalized()
 	assert_true(d.move.normalized().dot(to_ball) > 0.99)
 	assert_eq(d.intent, {})
+
+func test_recien_recibida_no_pasa_presionado_y_despues_si() -> void:
+	var me := _p(1, "red", "mid", 0, 0)
+	var mate := _p(4, "red", "fwd", 8, 6)
+	var rival := _p(6, "blue", "mid", 1.0, 0.5)
+	var s := _snap(Vector2(0.7, 0), 1, [me, mate, rival])
+	s.owner_time = 0.1
+	var d := AiBrain.decide(me, s)
+	assert_true(d.intent.is_empty(), "primer toque: conduce")
+	assert_true(d.move.length() > 0.5, "se mueve con la pelota")
+	s.owner_time = AiBrain.FIRST_TOUCH
+	assert_eq(AiBrain.decide(me, s).intent.get("kind", ""), "pass", "pasado el primer toque pasa")
+
+func test_pase_desviado_ya_no_tiene_destinatario() -> void:
+	var target := _p(4, "red", "fwd", 8, 3)
+	var nearer := _p(2, "red", "mid", 2, 0)
+	var s := _snap(Vector2(0, 0), -1, [target, nearer])
+	s.pass_target = 4
+	s.kick_age = 0.3
+	s.last_kick_slot = 1
+	s.ball_vel = Vector2(10, 0)
+	assert_true(AiBrain.decide(nearer, s).move.x <= 0.5, "va hacia el destinatario: el compañero no la busca")
+	s.ball_vel = Vector2(-10, 0)  # rebotó: se aleja del destinatario
+	assert_true(AiBrain.decide(nearer, s).move.x < -0.9, "pelota suelta: va el más cercano")

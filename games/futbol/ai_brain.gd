@@ -5,11 +5,13 @@
 ##   players: [{slot, team, role, pos: Vector2, facing: Vector2, human: bool}],
 ##   restart: {} | {kind, team, taker_slot, point},
 ##   ball_vel: Vector2, last_kick_slot: int (-1 nadie), kick_age: float (s desde
-##   esa patada), pass_target: int (-1 ninguno)}.
+##   esa patada), pass_target: int (-1 ninguno), owner_time: float (s que el
+##   dueño actual lleva con la pelota)}.
 ## `human` = humano conectado. En `restart`, `kind` hace falta para que la IA tire
 ## en córner y falta; sin él, el que saca siempre pasa. Los cuatro últimos campos
 ## son opcionales (se leen con .get): sin ellos la IA funciona, pero el que patea
 ## puede volver a perseguir su propio pase y el destinatario no sale a cortarlo.
+## Sin `owner_time` se asume que la tiene hace rato (puede pasar presionado).
 ## Devuelve {move: Vector2, sprint: bool, intent: {} | {kind:"pass", target: slot}
 ##   | {kind:"shoot", charge, stick: Vector2} | {kind:"tackle"}}.
 ## Nunca barre (la barrida es una herramienta de los humanos). Retener la pelota
@@ -31,6 +33,9 @@ const DRIBBLE_SPRINT_CLEAR := 5.0 # sprint conduciendo si no hay rivales adelant
 const FORWARD_WEIGHT := 0.35      # puntos por metro hacia el arco rival al elegir pase
 const BACK_PASS_PENALTY := 4.0    # pase hacia atrás, salvo con un rival encima
 const KICKER_NO_CHASE := 0.5      # el que pateó no persigue la pelota suelta por este tiempo
+## Primer toque: recién recibida, la conduce un poco antes de pasar presionado
+## (si no, dos IA pegadas se la devuelven en ping-pong cada frame).
+const FIRST_TOUCH := 0.3
 const PASS_TARGET_TIME := 2.0     # el destinatario del pase la busca durante este tiempo
 const INTERCEPT_SPEED := 7.0      # t de intercepción = distancia / esto
 const TACKLE_DIST := 1.2
@@ -107,7 +112,10 @@ static func _loose_ball(me: Dictionary, s: Dictionary, out: Dictionary) -> Dicti
 	var pass_target: int = int(s.get("pass_target", -1))
 	if pass_target >= 0 and kick_age < PASS_TARGET_TIME:
 		var receiver := _find(s.players, pass_target)
-		if not receiver.is_empty() and receiver.team == my_team:
+		# Solo mientras la pelota todavía va hacia el destinatario: si rebotó o se
+		# desvió, vuelve a ser una pelota suelta cualquiera.
+		var heading := not receiver.is_empty() and ball_vel.dot((receiver.pos as Vector2) - ball) > 0.0
+		if heading and receiver.team == my_team:
 			if pass_target == my_slot:
 				var t := my_pos.distance_to(ball) / INTERCEPT_SPEED
 				out.move = _dir(my_pos, _clamp_field(ball + ball_vel * t))
@@ -166,7 +174,7 @@ static func _with_ball(me: Dictionary, s: Dictionary, out: Dictionary) -> Dictio
 	if can_shoot(me.team, ball):
 		out.intent = _shot(me, s)
 		return out
-	if _under_pressure(me, s):
+	if _under_pressure(me, s) and float(s.get("owner_time", INF)) >= FIRST_TOUCH:
 		var mate := _most_open_mate(me, s, MIN_PASS_DIST)
 		if mate != -1:
 			out.intent = {"kind": "pass", "target": mate}
