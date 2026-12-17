@@ -12,6 +12,7 @@
 ## - `finished` se emite UNA sola vez con [{id, place}] del 1.º al último (otras claves,
 ##   como score, se ignoran). Después main libera el juego.
 ## - El juego arma su propia cámara, entorno y HUD (CanvasLayer); main no pone nada en 3D.
+## - on_controller_ready(player_id): ver su comentario; es donde se mandan labels y team.
 ## - controller_layout() puede devolver "joystick_button" o "joystick_2buttons".
 ## - El juego puede mandar a un jugador {"t":"labels","a":"Pase","b":"Tiro"} (texto de los
 ##   botones) y {"t":"team","color":"#rrggbb","name":"Rojo"} (barra de color del equipo).
@@ -34,6 +35,14 @@ func start(p_players: Array) -> void:
 	players = p_players
 
 func on_input(_player_id: int, _input: Dictionary) -> void:
+	pass
+
+## Session la llama justo después de CADA mensaje "layout" enviado a ese jugador (inicio de
+## la partida, reconexión, o join sobre un socket viejo). El celular resetea textos de botones
+## y barra de equipo con el layout, así que acá se manda todo lo que deba mostrar
+## ({"t":"labels",...}, {"t":"team",...}). Tiene que ser idempotente. En una reconexión real
+## se llama DESPUÉS de on_player_reconnected.
+func on_controller_ready(_player_id: int) -> void:
 	pass
 
 func on_player_disconnected(_player_id: int) -> void:

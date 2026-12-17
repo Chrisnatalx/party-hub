@@ -68,6 +68,9 @@ func start_game(game_id: String) -> bool:
 	for p in registry.all():
 		if p.in_match:
 			_send(p.peer_id, {"t": "layout", "name": layout})
+			game.on_controller_ready(p.id)
+			if state != State.PLAYING:
+				return false  # el juego terminó dentro de on_controller_ready()
 	return state == State.PLAYING
 
 func abort_game() -> void:
@@ -95,8 +98,11 @@ func _on_join(peer_id: int, msg: Dictionary) -> void:
 	if state == State.PLAYING:
 		if p.in_match:
 			_send(peer_id, {"t": "layout", "name": current_game.controller_layout()})
+			# Orden: on_player_reconnected (solo si de verdad se reconecta) y luego on_controller_ready.
 			if not was_connected:
 				current_game.on_player_reconnected(p.id)
+			if state == State.PLAYING:  # el juego pudo terminar dentro de on_player_reconnected()
+				current_game.on_controller_ready(p.id)
 		else:
 			_send(peer_id, {"t": "wait_next"})
 	_broadcast_lobby()

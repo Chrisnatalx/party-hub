@@ -159,6 +159,38 @@ func test_join_repetido_del_mismo_socket_no_reconecta_al_juego() -> void:
 	_join(10, "Ana")
 	assert_eq(game.reconnected, [])
 
+func _idx(peer_id: int, t: String) -> int:
+	for i in sent.size():
+		if sent[i][0] == peer_id and sent[i][1].t == t:
+			return i
+	return -1
+
+func test_controller_ready_una_vez_por_jugador_y_despues_del_layout() -> void:
+	_join(10, "Ana")
+	_join(11, "Beto")
+	session.start_game("fake")
+	assert_eq(game.controller_ready, [1, 2])
+	assert_true(_idx(10, "layout") >= 0 and _idx(10, "layout") < _idx(10, "ready_probe"))
+	assert_true(_idx(11, "layout") >= 0 and _idx(11, "layout") < _idx(11, "ready_probe"))
+
+func test_controller_ready_en_join_repetido_con_socket_viejo() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	_join(10, "Ana")
+	assert_eq(game.reconnected, [])
+	assert_eq(game.controller_ready, [1, 1])
+	assert_eq(_msgs(10, "layout").size(), 2)
+
+func test_controller_ready_en_reconexion_real() -> void:
+	_join(10, "Ana")
+	var token: String = _msgs(10, "welcome")[0].token
+	session.start_game("fake")
+	session.handle_disconnect(10)
+	_join(20, "Ana", token)
+	assert_eq(game.reconnected, [1])
+	assert_eq(game.controller_ready, [1, 1])
+	assert_true(_idx(20, "layout") < _idx(20, "ready_probe"))
+
 func test_start_durante_partida_se_ignora() -> void:
 	_join(10, "Ana")
 	session.start_game("fake")

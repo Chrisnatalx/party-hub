@@ -134,6 +134,7 @@ function handle(msg) {
       if (typeof msg.b === 'string') $('btn-b').textContent = msg.b;
       break;
     case 'team':
+      if (typeof msg.color !== 'string') break;
       $('team-bar').style.background = msg.color;
       $('team-bar').hidden = false;
       break;
@@ -184,6 +185,7 @@ function queueSend() {
   else if (!sendTimer) sendTimer = setTimeout(flush, wait);
 }
 function flush() {
+  clearTimeout(sendTimer);
   sendTimer = null;
   lastSent = Date.now();
   send({ t: 'input', x: +input.x.toFixed(2), y: +input.y.toFixed(2), a: input.a, b: input.b });
@@ -237,7 +239,7 @@ function bindButton(el, key) {
     else { if (e.pointerId !== btnPointer[key]) return; btnPointer[key] = null; }
     input[key] = down;
     el.classList.toggle('down', down);
-    queueSend();
+    flush(); // inmediato: un toque rápido no se pierde por el límite de frecuencia
   };
   el.addEventListener('pointerdown', press(true));
   el.addEventListener('pointerup', press(false));

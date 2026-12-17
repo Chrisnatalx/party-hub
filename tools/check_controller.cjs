@@ -1,6 +1,6 @@
 // Abre la página del control como iPhone 13 (host) y Pixel 7, se une y arranca la partida.
 // Requiere una instancia de Godot recién arrancada (godot --headless --path .): la sala debe estar vacía.
-// Uso: node tools/check_controller.cjs   (capturas en SHOTS_DIR o en el directorio temporal del sistema)
+// Uso: node tools/check_controller.cjs   (GAME=arena por defecto, GAME=futbol prueba los dos botones; capturas en SHOTS_DIR o en el directorio temporal del sistema)
 const { chromium, devices } = require('playwright');
 const BASE = 'http://127.0.0.1:8080/';
 const GAME = process.env.GAME || 'arena';
@@ -46,18 +46,21 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
   console.log('  ok  joystick y botón A responden');
   await a.waitForTimeout(300);
 
+  // Un solo wrapper de WebSocket.send: guarda el último input y todos los inputs.
+  await a.evaluate(() => {
+    const orig = WebSocket.prototype.send;
+    window.__inputs = [];
+    WebSocket.prototype.send = function (data) {
+      const m = JSON.parse(data);
+      if (m.t === 'input') { window.__lastInput = m; window.__inputs.push(m); }
+      return orig.call(this, data);
+    };
+  });
+
   // El layout depende del juego: Arena un botón, Fútbol dos.
   if (GAME === 'futbol') {
     if (!(await a.isVisible('#btn-b'))) throw new Error('#btn-b debería verse en futbol');
     if (!(await a.evaluate(() => document.body.classList.contains('two-buttons')))) throw new Error('falta body.two-buttons');
-    await a.evaluate(() => {
-      const orig = WebSocket.prototype.send;
-      WebSocket.prototype.send = function (data) {
-        const m = JSON.parse(data);
-        if (m.t === 'input') (window.__inputs = window.__inputs || []).push(m);
-        return orig.call(this, data);
-      };
-    });
     const box = await a.locator('#btn-b').boundingBox();
     await a.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await a.mouse.down();
     await a.waitForTimeout(100);
@@ -83,14 +86,6 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     (ev === 'pagehide' ? window : document).dispatchEvent(new Event(ev));
   }, [state, eventName]);
   const lastInput = () => a.evaluate(() => window.__lastInput);
-  await a.evaluate(() => {
-    const orig = WebSocket.prototype.send;
-    WebSocket.prototype.send = function (data) {
-      const m = JSON.parse(data);
-      if (m.t === 'input') window.__lastInput = m;
-      return orig.call(this, data);
-    };
-  });
   for (const ev of ['visibilitychange', 'pagehide']) {
     await a.mouse.move(200, 200); await a.mouse.down(); await a.mouse.move(250, 170, { steps: 5 });
     await a.waitForTimeout(100);
@@ -98,7 +93,7 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     if (!held || (held.x === 0 && held.y === 0)) throw new Error('el joystick no mandó input antes de ocultar');
     await setVisibility('hidden', ev);
     const after = await lastInput();
-    if (after.x !== 0 || after.y !== 0 || after.a !== false) throw new Error(`${ev}: no mandó input en cero: ` + JSON.stringify(after));
+    if (after.x !== 0 || after.y !== 0 || after.a !== false || after.b !== false) throw new Error(`${ev}: no mandó input en cero: ` + JSON.stringify(after));
     await a.mouse.up();
   }
   console.log('  ok  al ocultarse manda input en cero (visibilitychange y pagehide)');
