@@ -56,3 +56,25 @@ func test_error_del_tiro_crece_con_la_sobrecarga() -> void:
 	assert_true(absf(d.z - c.z) > 1.0)
 	var e := PassLogic.shot_target(20.0, 0.0, 0.95, 0.0)
 	assert_true(absf(e.z) < absf(c.z))
+
+func _polar(deg: float, dist: float) -> Vector2:
+	return Vector2.from_angle(deg_to_rad(deg)) * dist
+
+func test_tie_break_no_depende_del_orden_de_la_lista() -> void:
+	var a := _m(1, 20, 0)
+	var b := {"id": 2, "pos": _polar(4.0, 6.0)}
+	var c := {"id": 3, "pos": _polar(8.0, 3.0)}
+	assert_eq(PassLogic.pick_receiver(Vector2.ZERO, Vector2(1, 0), Vector2(1, 0), [a, b, c]), 2)
+	assert_eq(PassLogic.pick_receiver(Vector2.ZERO, Vector2(1, 0), Vector2(1, 0), [c, b, a]), 2)
+
+func test_3_grados_contra_0_gana_el_mas_cercano() -> void:
+	var mates := [_m(1, 20, 0), {"id": 2, "pos": _polar(3.0, 6.0)}]
+	assert_eq(PassLogic.pick_receiver(Vector2.ZERO, Vector2(1, 0), Vector2(1, 0), mates), 2)
+
+func test_borde_del_cono() -> void:
+	assert_eq(PassLogic.pick_receiver(Vector2.ZERO, Vector2(1, 0), Vector2(1, 0), [{"id": 1, "pos": _polar(40.0, 10.0)}]), 1)
+	assert_eq(PassLogic.pick_receiver(Vector2.ZERO, Vector2(1, 0), Vector2(1, 0), [{"id": 1, "pos": _polar(50.0, 10.0)}]), -1)
+
+func test_misma_distancia_gana_el_id_menor() -> void:
+	var mates := [_m(5, 10, 0), _m(2, 10, 0)]
+	assert_eq(PassLogic.pick_receiver(Vector2.ZERO, Vector2(1, 0), Vector2(1, 0), mates), 2)

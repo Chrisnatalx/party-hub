@@ -10,15 +10,17 @@ const SHOT_SIDE_Z := 1.8
 const SHOT_LOW_Y := 0.5
 const OVERCHARGE_FROM := 0.9
 
-## mates: [{id, pos: Vector2}]. dir: joystick; si es casi cero se usa attack_dir.
-## Devuelve el id del receptor o -1.
+## mates: [{id, pos: Vector2}]. dir: joystick; si es casi cero se usa el compañero
+## más cercano hacia adelante (attack_dir). Devuelve el id del receptor o -1
+## (-1 = el que llama hace el pase hacia adelante).
+## Con joystick: entre los del cono y el alcance, los de ángulo a menos de 5° del
+## mejor compiten por cercanía; a igual distancia gana el id menor.
 static func pick_receiver(from: Vector2, dir: Vector2, attack_dir: Vector2, mates: Array) -> int:
 	if dir.length() < 0.2:
 		return _closest_ahead(from, attack_dir, mates)
 	var d := dir.normalized()
-	var best := -1
-	var best_angle := INF
-	var best_dist := INF
+	var cands := []
+	var min_angle := INF
 	for m in mates:
 		var to: Vector2 = m.pos - from
 		var dist := to.length()
@@ -27,10 +29,16 @@ static func pick_receiver(from: Vector2, dir: Vector2, attack_dir: Vector2, mate
 		var angle := rad_to_deg(absf(d.angle_to(to)))
 		if angle > PASS_CONE_DEG:
 			continue
-		if angle < best_angle - 5.0 or (absf(angle - best_angle) <= 5.0 and dist < best_dist):
-			best = m.id
-			best_angle = angle
-			best_dist = dist
+		cands.append({"id": m.id, "angle": angle, "dist": dist})
+		min_angle = minf(min_angle, angle)
+	var best := -1
+	var best_dist := INF
+	for c in cands:
+		if c.angle > min_angle + 5.0:
+			continue
+		if c.dist < best_dist or (c.dist == best_dist and c.id < best):
+			best = c.id
+			best_dist = c.dist
 	return best
 
 ## Sin joystick: el compañero más cercano que está hacia adelante.
@@ -42,7 +50,7 @@ static func _closest_ahead(from: Vector2, attack_dir: Vector2, mates: Array) -> 
 		var dist := to.length()
 		if dist < 0.5 or dist > MAX_PASS_DIST or to.dot(attack_dir) <= 0.0:
 			continue
-		if dist < best_dist:
+		if dist < best_dist or (dist == best_dist and m.id < best):
 			best = m.id
 			best_dist = dist
 	return best
@@ -50,8 +58,10 @@ static func _closest_ahead(from: Vector2, attack_dir: Vector2, mates: Array) -> 
 static func pass_speed(dist: float) -> float:
 	return clampf(6.0 + dist * 0.6, 8.0, 18.0)
 
+## Devuelve el punto al que apuntar (la gravedad la resuelve quien dispara).
 ## stick_z: componente Z del joystick (elige palo). rng: valor en [0,1) para el error.
 static func shot_target(goal_x: float, stick_z: float, charge: float, rng: float) -> Vector3:
+	charge = clampf(charge, 0.0, 1.0)
 	var z := 0.0
 	if stick_z < -0.3:
 		z = -SHOT_SIDE_Z

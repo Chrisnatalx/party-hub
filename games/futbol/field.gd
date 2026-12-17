@@ -16,7 +16,7 @@ const BALL_MARGIN := 0.3  # la pelota tiene que cruzar entera la línea
 static func classify(p: Vector3) -> Dictionary:
 	var xs := 1 if p.x > 0 else -1
 	if absf(p.x) > HALF_L + BALL_MARGIN:
-		if absf(p.z) < GOAL_HALF_W and p.y < GOAL_H:
+		if absf(p.z) < GOAL_HALF_W and p.y < GOAL_H and absf(p.x) < HALF_L + GOAL_DEPTH + BALL_MARGIN:
 			return {"kind": "goal", "team": "red" if xs > 0 else "blue", "x_sign": xs}
 		return {"kind": "end", "team": "", "x_sign": xs}
 	if absf(p.z) > HALF_W + BALL_MARGIN:
@@ -27,6 +27,8 @@ static func restart_point(kind: String, exit_pos: Vector3) -> Vector3:
 	var xs := 1.0 if exit_pos.x > 0 else -1.0
 	var zs := 1.0 if exit_pos.z > 0 else -1.0
 	match kind:
+		"kickoff":
+			return Vector3.ZERO
 		"throw_in":
 			return Vector3(clampf(exit_pos.x, -HALF_L + 0.5, HALF_L - 0.5), 0, zs * (HALF_W - 0.3))
 		"corner":
@@ -72,7 +74,7 @@ func _line(pos: Vector3, size: Vector2) -> void:
 	var p := PlaneMesh.new()
 	p.size = size
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1, 1, 1, 0.9)
+	mat.albedo_color = Color.WHITE
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	p.material = mat
 	m.mesh = p
@@ -80,7 +82,7 @@ func _line(pos: Vector3, size: Vector2) -> void:
 	add_child(m)
 
 func _add_lines() -> void:
-	var t := 0.12
+	var t := 0.18
 	_line(Vector3(0, 0, -HALF_W), Vector2(HALF_L * 2, t))
 	_line(Vector3(0, 0, HALF_W), Vector2(HALF_L * 2, t))
 	_line(Vector3(-HALF_L, 0, 0), Vector2(t, HALF_W * 2))
@@ -101,14 +103,22 @@ func _add_goal(node_name: String, xs: int) -> void:
 	net.albedo_color = Color(1, 1, 1, 0.25)
 	net.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var x := xs * HALF_L
+	var net_body := StaticBody3D.new()
+	net_body.name = "Red" + node_name.trim_prefix("Arco")
+	var net_phys := PhysicsMaterial.new()
+	net_phys.bounce = 0.0
+	net_phys.absorbent = true
+	net_phys.friction = 1.0
+	net_body.physics_material_override = net_phys
 	_box(goal, Vector3(x, GOAL_H / 2, -GOAL_HALF_W), Vector3(0.12, GOAL_H, 0.12), white)
 	_box(goal, Vector3(x, GOAL_H / 2, GOAL_HALF_W), Vector3(0.12, GOAL_H, 0.12), white)
 	_box(goal, Vector3(x, GOAL_H, 0), Vector3(0.12, 0.12, GOAL_HALF_W * 2), white)
-	_box(goal, Vector3(x + xs * GOAL_DEPTH, GOAL_H / 2, 0), Vector3(0.05, GOAL_H, GOAL_HALF_W * 2), net)
-	_box(goal, Vector3(x + xs * GOAL_DEPTH / 2, GOAL_H / 2, -GOAL_HALF_W), Vector3(GOAL_DEPTH, GOAL_H, 0.05), net)
-	_box(goal, Vector3(x + xs * GOAL_DEPTH / 2, GOAL_H / 2, GOAL_HALF_W), Vector3(GOAL_DEPTH, GOAL_H, 0.05), net)
-	_box(goal, Vector3(x + xs * GOAL_DEPTH / 2, GOAL_H, 0), Vector3(GOAL_DEPTH, 0.05, GOAL_HALF_W * 2), net)
+	_box(net_body, Vector3(x + xs * GOAL_DEPTH, GOAL_H / 2, 0), Vector3(0.05, GOAL_H, GOAL_HALF_W * 2), net)
+	_box(net_body, Vector3(x + xs * GOAL_DEPTH / 2, GOAL_H / 2, -GOAL_HALF_W), Vector3(GOAL_DEPTH, GOAL_H, 0.05), net)
+	_box(net_body, Vector3(x + xs * GOAL_DEPTH / 2, GOAL_H / 2, GOAL_HALF_W), Vector3(GOAL_DEPTH, GOAL_H, 0.05), net)
+	_box(net_body, Vector3(x + xs * GOAL_DEPTH / 2, GOAL_H, 0), Vector3(GOAL_DEPTH, 0.05, GOAL_HALF_W * 2), net)
 	add_child(goal)
+	add_child(net_body)
 
 func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
 	var shape := CollisionShape3D.new()
@@ -130,10 +140,10 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
 func _add_outer_walls() -> void:
 	var walls := StaticBody3D.new()
 	walls.name = "ParedesExteriores"
-	var L := HALF_L + 6.0
-	var W := HALF_W + 6.0
-	for spec in [[Vector3(0, 2, -W), Vector3(L * 2, 4, 0.5)], [Vector3(0, 2, W), Vector3(L * 2, 4, 0.5)],
-			[Vector3(-L, 2, 0), Vector3(0.5, 4, W * 2)], [Vector3(L, 2, 0), Vector3(0.5, 4, W * 2)]]:
+	var wall_l := HALF_L + 6.0
+	var wall_w := HALF_W + 6.0
+	for spec in [[Vector3(0, 5, -wall_w), Vector3(wall_l * 2, 10, 0.5)], [Vector3(0, 5, wall_w), Vector3(wall_l * 2, 10, 0.5)],
+			[Vector3(-wall_l, 5, 0), Vector3(0.5, 10, wall_w * 2)], [Vector3(wall_l, 5, 0), Vector3(0.5, 10, wall_w * 2)]]:
 		var shape := CollisionShape3D.new()
 		var b := BoxShape3D.new()
 		b.size = spec[1]

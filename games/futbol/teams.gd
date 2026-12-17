@@ -5,10 +5,10 @@
 class_name FutbolTeams
 extends RefCounted
 
-const ROLES := ["gk", "def", "mid", "mid", "fwd"]
-const NUMBERS := [1, 2, 6, 8, 9]
+const ROLES: Array[String] = ["gk", "def", "mid", "mid", "fwd"]
+const NUMBERS: Array[int] = [1, 2, 6, 8, 9]
 ## Orden en que los humanos ocupan los índices de campo (fwd, mid, mid, def).
-const HUMAN_ORDER := [4, 3, 2, 1]
+const HUMAN_ORDER: Array[int] = [4, 3, 2, 1]
 const TEAM_COLORS := {"red": "#d62828", "blue": "#1d4ed8"}
 const TEAM_NAMES := {"red": "Rojo", "blue": "Azul"}
 
@@ -32,3 +32,13 @@ static func build(humans: Array) -> Dictionary:
 
 static func other(team: String) -> String:
 	return "blue" if team == "red" else "red"
+
+## {"red": [ids], "blue": [ids]} de los humanos, en el orden en que ocuparon los slots.
+static func human_ids_by_team(teams: Dictionary) -> Dictionary:
+	var out := {"red": [], "blue": []}
+	for key in ["red", "blue"]:
+		for idx in HUMAN_ORDER:
+			var id: int = teams[key][idx].human_id
+			if id != -1:
+				out[key].append(id)
+	return out

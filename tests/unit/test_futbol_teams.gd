@@ -60,3 +60,29 @@ func test_mas_de_8_humanos_ignora_el_sobrante() -> void:
 		hs.append(_h(i))
 	var t := FutbolTeams.build(hs)
 	assert_eq(_humans(t.red).size() + _humans(t.blue).size(), 8)
+
+func test_siete_humanos_rojo_ocupa_fwd_mid_mid_def_en_orden() -> void:
+	var hs := []
+	for i in range(1, 8):
+		hs.append(_h(i))
+	var t := FutbolTeams.build(hs)
+	var roles := []
+	for id in [1, 3, 5, 7]:
+		roles.append(t.red.filter(func(s): return s.human_id == id)[0].role)
+	assert_eq(roles, ["fwd", "mid", "mid", "def"])
+
+func test_ocho_humanos_el_arquero_sigue_siendo_ia() -> void:
+	var hs := []
+	for i in range(1, 9):
+		hs.append(_h(i))
+	var t := FutbolTeams.build(hs)
+	assert_eq(t.red[0].human_id, -1)
+	assert_eq(t.blue[0].human_id, -1)
+
+func test_human_ids_by_team_en_orden_de_asignacion() -> void:
+	var hs := []
+	for i in range(1, 8):
+		hs.append(_h(i))
+	var ids := FutbolTeams.human_ids_by_team(FutbolTeams.build(hs))
+	assert_eq(ids.red, [1, 3, 5, 7])
+	assert_eq(ids.blue, [2, 4, 6])

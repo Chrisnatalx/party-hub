@@ -37,3 +37,17 @@ func test_build_crea_piso_y_dos_arcos() -> void:
 	assert_true(f.get_node_or_null("Piso") != null)
 	assert_true(f.get_node_or_null("ArcoRojo") != null)
 	assert_true(f.get_node_or_null("ArcoAzul") != null)
+
+func test_borde_de_la_linea_sigue_dentro() -> void:
+	assert_eq(FutbolField.classify(Vector3(20.2, 0.5, 0.0)).kind, "in")
+	assert_eq(FutbolField.classify(Vector3(5, 0.3, 13.2)).kind, "in")
+
+func test_mas_alla_de_la_red_es_fondo() -> void:
+	assert_eq(FutbolField.classify(Vector3(20.0 + FutbolField.GOAL_DEPTH + 0.5, 0.5, 0.0)).kind, "end")
+
+func test_red_con_su_propio_cuerpo() -> void:
+	var f := FutbolField.new()
+	add_child(f)
+	f.build()
+	assert_true(f.get_node_or_null("RedRojo") != null)
+	assert_true(f.get_node_or_null("RedAzul") != null)

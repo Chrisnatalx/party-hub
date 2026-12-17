@@ -22,6 +22,7 @@ func tick(delta: float) -> void:
 			over = true
 
 func goal(team: String) -> void:
+	assert(score.has(team), "equipo desconocido: %s" % team)
 	if over:
 		return
 	score[team] += 1

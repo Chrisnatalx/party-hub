@@ -56,3 +56,15 @@ func test_resultados_por_equipo() -> void:
 func test_equipo_que_ataca_hacia_x() -> void:
 	assert_eq(FutbolRules.attack_sign("red"), 1)
 	assert_eq(FutbolRules.attack_sign("blue"), -1)
+
+func test_resultados_en_empate_todos_primero() -> void:
+	var r := FutbolRules.new()
+	var res := r.results({"red": [1], "blue": [2]})
+	assert_eq(res, [{"id": 1, "place": 1}, {"id": 2, "place": 1}])
+
+func test_gol_en_tiempo_reglamentario_no_termina_el_partido() -> void:
+	var r := FutbolRules.new()
+	r.goal("red")
+	assert_false(r.over)
+	assert_false(r.golden_goal)
+	assert_eq(r.score, {"red": 1, "blue": 0})
