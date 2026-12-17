@@ -1,0 +1,130 @@
+## Cerebro de la sala: jugadores, lobby y partida actual.
+## No sabe nada de red: recibe mensajes ya validados (handle_message) y
+## responde por `send_peer`. Por eso se testea sin sockets.
+class_name Session
+extends Node
+
+signal lobby_changed
+signal game_started(game: PartyGame)  # main lo agrega al árbol
+signal game_finished(results: Array)  # main lo libera
+
+enum State { LOBBY, PLAYING }
+
+var registry := PlayerRegistry.new()
+var state := State.LOBBY
+var current_game: PartyGame = null
+var send_peer: Callable = Callable()  # (peer_id: int, msg: Dictionary) -> void
+var _games := {}  # id -> {name: String, factory: Callable}
+var _game_order: Array = []
+
+func register_game(id: String, display_name: String, factory: Callable) -> void:
+	_games[id] = {"name": display_name, "factory": factory}
+	_game_order.append(id)
+
+func handle_message(peer_id: int, msg: Dictionary) -> void:
+	match msg.t:
+		"join":
+			_on_join(peer_id, msg)
+		"start":
+			var p := registry.get_by_peer(peer_id)
+			if not p.is_empty() and p.id == registry.host_id():
+				start_game(msg.game)
+		"input":
+			var p := registry.get_by_peer(peer_id)
+			if state == State.PLAYING and not p.is_empty() and p.in_match:
+				current_game.on_input(p.id, {"x": msg.x, "y": msg.y, "a": msg.a})
+		"ping":
+			_send(peer_id, {"t": "pong"})
+
+func handle_disconnect(peer_id: int) -> void:
+	var id := registry.disconnect_peer(peer_id)
+	if id == -1:
+		return
+	if state == State.PLAYING and registry.get_player(id).in_match:
+		current_game.on_player_disconnected(id)
+	_broadcast_lobby()
+	lobby_changed.emit()
+
+func start_game(game_id: String) -> bool:
+	if state != State.LOBBY or not _games.has(game_id):
+		return false
+	var match_players := []
+	for p in registry.all():
+		p.in_match = p.connected
+		if p.connected:
+			match_players.append({"id": p.id, "name": p.name, "color": p.color})
+	if match_players.is_empty():
+		return false
+	var game: PartyGame = _games[game_id].factory.call()
+	game.send = send_to_player
+	game.finished.connect(_on_game_finished)
+	current_game = game
+	state = State.PLAYING
+	game_started.emit(game)
+	game.start(match_players)
+	var layout := game.controller_layout()
+	for p in registry.all():
+		if p.in_match:
+			_send(p.peer_id, {"t": "layout", "name": layout})
+	return true
+
+func abort_game() -> void:
+	if state == State.PLAYING:
+		_end_game([])
+
+func send_to_player(player_id: int, msg: Dictionary) -> void:
+	var p := registry.get_player(player_id)
+	if not p.is_empty() and p.connected:
+		_send(p.peer_id, msg)
+
+func _on_join(peer_id: int, msg: Dictionary) -> void:
+	var r := registry.join(peer_id, msg.name, msg.token)
+	if r.status == "full":
+		_send(peer_id, {"t": "full"})
+		return
+	var p: Dictionary = r.player
+	_send(peer_id, {"t": "welcome", "id": p.id, "token": p.token, "color": p.color, "name": p.name})
+	if state == State.PLAYING:
+		if p.in_match:
+			_send(peer_id, {"t": "layout", "name": current_game.controller_layout()})
+			current_game.on_player_reconnected(p.id)
+		else:
+			_send(peer_id, {"t": "wait_next"})
+	_broadcast_lobby()
+	lobby_changed.emit()
+
+func _on_game_finished(results: Array) -> void:
+	for r in results:
+		send_to_player(r.id, {"t": "result", "place": r.place, "of": results.size()})
+	_end_game(results)
+
+func _end_game(results: Array) -> void:
+	var game := current_game
+	if game.finished.is_connected(_on_game_finished):
+		game.finished.disconnect(_on_game_finished)
+	current_game = null
+	state = State.LOBBY
+	for p in registry.all():
+		p.in_match = false
+	registry.prune_disconnected()
+	game_finished.emit(results)
+	_broadcast_lobby()
+	lobby_changed.emit()
+
+func _broadcast_lobby() -> void:
+	if state != State.LOBBY:
+		return
+	var host := registry.host_id()
+	var games := []
+	for id in _game_order:
+		games.append({"id": id, "name": _games[id].name})
+	var players := []
+	for p in registry.all():
+		players.append({"id": p.id, "name": p.name, "color": p.color, "connected": p.connected})
+	for p in registry.all():
+		if p.connected:
+			_send(p.peer_id, {"t": "lobby", "host": p.id == host, "games": games, "players": players})
+
+func _send(peer_id: int, msg: Dictionary) -> void:
+	if send_peer.is_valid():
+		send_peer.call(peer_id, msg)

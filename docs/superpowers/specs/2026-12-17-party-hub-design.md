@@ -62,9 +62,9 @@ Celular → PC:
 - `{"t":"ping"}`
 
 PC → celular:
-- `{"t":"welcome","id":3,"token":"...","color":"#e63946","host":false}`
+- `{"t":"welcome","id":3,"token":"...","color":"#e63946","name":"Ana"}`. El rol de host viaja en el mensaje `lobby` (`host: true/false`), porque cambia cuando el host se va.
 - `{"t":"full"}`, `{"t":"wait_next"}` (partida en curso)
-- `{"t":"lobby","host":true,"games":[{"id":"arena","name":"Arena"}]}`
+- `{"t":"lobby","host":true,"games":[{"id":"arena","name":"Arena"}],"players":[{"id":1,"name":"Ana","color":"#e63946","connected":true}]}`
 - `{"t":"layout","name":"joystick_button"}`
 - `{"t":"state","text":"¡Eliminado!"}`
 - `{"t":"result","place":2,"of":5}`

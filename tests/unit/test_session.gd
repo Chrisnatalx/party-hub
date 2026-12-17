@@ -1,0 +1,122 @@
+## Tests de Session: lobby, host, inicio, inputs, desconexiones y fin de partida.
+extends TestCase
+
+const FakeGame := preload("res://tests/fakes/fake_game.gd")
+
+var session: Session
+var sent: Array = []  # [[peer_id, msg]]
+var game: PartyGame
+
+func _init() -> void:
+	session = Session.new()
+	session.send_peer = func(peer_id: int, msg: Dictionary) -> void: sent.append([peer_id, msg])
+	session.register_game("fake", "Falso", func() -> PartyGame:
+		game = FakeGame.new()
+		return game)
+
+func _msgs(peer_id: int, t: String) -> Array:
+	var out := []
+	for s in sent:
+		if s[0] == peer_id and s[1].t == t:
+			out.append(s[1])
+	return out
+
+func _join(peer_id: int, name: String, token := "") -> void:
+	session.handle_message(peer_id, {"t": "join", "name": name, "token": token})
+
+func test_join_envia_welcome_y_lobby_con_host() -> void:
+	_join(10, "Ana")
+	var w: Dictionary = _msgs(10, "welcome")[0]
+	assert_eq(w.id, 1)
+	assert_eq(w.name, "Ana")
+	var lobby: Dictionary = _msgs(10, "lobby").back()
+	assert_true(lobby.host)
+	assert_eq(lobby.games, [{"id": "fake", "name": "Falso"}])
+	assert_eq(lobby.players.size(), 1)
+
+func test_segundo_no_es_host_y_todos_reciben_lobby() -> void:
+	_join(10, "Ana")
+	_join(11, "Beto")
+	assert_false(_msgs(11, "lobby").back().host)
+	assert_eq(_msgs(10, "lobby").back().players.size(), 2)
+
+func test_noveno_recibe_full() -> void:
+	for i in 8:
+		_join(10 + i, "J%d" % i)
+	_join(99, "Nueve")
+	assert_eq(_msgs(99, "full").size(), 1)
+
+func test_start_solo_del_host() -> void:
+	_join(10, "Ana")
+	_join(11, "Beto")
+	session.handle_message(11, {"t": "start", "game": "fake"})
+	assert_eq(session.state, Session.State.LOBBY)
+	session.handle_message(10, {"t": "start", "game": "fake"})
+	assert_eq(session.state, Session.State.PLAYING)
+	assert_eq(_msgs(10, "layout")[0].name, "joystick_button")
+	assert_eq(_msgs(11, "layout").size(), 1)
+	assert_eq(game.players.size(), 2)
+
+func test_juego_desconocido_no_arranca() -> void:
+	_join(10, "Ana")
+	assert_false(session.start_game("nope"))
+	assert_eq(session.state, Session.State.LOBBY)
+
+func test_input_llega_al_juego_con_id_de_jugador() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	session.handle_message(10, {"t": "input", "x": 0.5, "y": -1.0, "a": true})
+	assert_eq(game.inputs, [[1, {"x": 0.5, "y": -1.0, "a": true}]])
+
+func test_quien_entra_en_partida_espera_y_su_input_se_ignora() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	_join(11, "Tarde")
+	assert_eq(_msgs(11, "wait_next").size(), 1)
+	session.handle_message(11, {"t": "input", "x": 1.0, "y": 0.0, "a": false})
+	assert_eq(game.inputs.size(), 0)
+
+func test_desconexion_y_reconexion_en_partida() -> void:
+	_join(10, "Ana")
+	var token: String = _msgs(10, "welcome")[0].token
+	session.start_game("fake")
+	session.handle_disconnect(10)
+	assert_eq(game.disconnected, [1])
+	_join(20, "Ana", token)
+	assert_eq(game.reconnected, [1])
+	assert_eq(_msgs(20, "welcome")[0].id, 1)
+	assert_eq(_msgs(20, "layout").size(), 1)
+
+func test_fin_de_partida_envia_resultados_y_vuelve_al_lobby() -> void:
+	_join(10, "Ana")
+	_join(11, "Beto")
+	_join(12, "Caro")
+	session.start_game("fake")
+	session.handle_disconnect(12)
+	var finished := []
+	session.game_finished.connect(func(r): finished.append(r))
+	game.finished.emit([{"id": 2, "place": 1}, {"id": 1, "place": 2}, {"id": 3, "place": 3}])
+	assert_eq(_msgs(11, "result")[0], {"t": "result", "place": 1, "of": 3})
+	assert_eq(_msgs(10, "result")[0], {"t": "result", "place": 2, "of": 3})
+	assert_eq(session.state, Session.State.LOBBY)
+	assert_eq(finished.size(), 1)
+	assert_eq(session.registry.get_player(3), {}, "desconectado liberado al terminar")
+	assert_eq(_msgs(10, "lobby").back().players.size(), 2)
+
+func test_abortar_vuelve_al_lobby() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	session.abort_game()
+	assert_eq(session.state, Session.State.LOBBY)
+	game.finished.emit([{"id": 1, "place": 1}])
+	assert_eq(_msgs(10, "result").size(), 0, "el juego abortado ya no reporta")
+
+func test_ping_pong() -> void:
+	session.handle_message(10, {"t": "ping"})
+	assert_eq(_msgs(10, "pong").size(), 1)
+
+func test_si_el_host_se_va_el_siguiente_es_host() -> void:
+	_join(10, "Ana")
+	_join(11, "Beto")
+	session.handle_disconnect(10)
+	assert_true(_msgs(11, "lobby").back().host)
