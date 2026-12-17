@@ -1,5 +1,20 @@
-## Contrato que cumple todo juego. Session lo crea, lo agrega al árbol,
-## llama a start() y le reenvía inputs. El juego avisa el final con `finished`.
+## Contrato que cumple todo juego.
+##
+## Ciclo de vida:
+## - Session crea el juego con la fábrica registrada y emite `game_started`; main.gd lo
+##   agrega al árbol ANTES de que Session llame a start(), así que _ready() corre primero.
+## - Las subclases que redefinen start() tienen que llamar a super.start(p_players).
+## - players = [{id: int, name: String, color: "#rrggbb"}]. Un jugador que se desconecta
+##   sigue en la lista (se avisa con on_player_disconnected / on_player_reconnected).
+## - on_input recibe {x: float, y: float, a: bool} con x, y en [-1, 1]. y positivo =
+##   joystick hacia abajo = +Z en el mundo (hacia la cámara). a = botón A apretado.
+## - `finished` se emite UNA sola vez con [{id, place}] del 1.º al último (otras claves,
+##   como score, se ignoran). Después main libera el juego.
+## - El juego arma su propia cámara, entorno y HUD (CanvasLayer); main no pone nada en 3D.
+## - controller_layout(): hoy el celular solo dibuja "joystick_button".
+## - Para que aparezca en el lobby se registra en main.gd:
+##   session.register_game("id", "Nombre", func() -> PartyGame: return MiJuego.new())
+##   (ver games/arena/arena.gd como ejemplo).
 class_name PartyGame
 extends Node3D
 
@@ -27,3 +42,8 @@ func on_player_reconnected(_player_id: int) -> void:
 func send_to_player(player_id: int, msg: Dictionary) -> void:
 	if send.is_valid():
 		send.call(player_id, msg)
+
+## Manda el mismo mensaje a todos los jugadores de la partida (los desconectados se descartan en Session).
+func broadcast(msg: Dictionary) -> void:
+	for p in players:
+		send_to_player(p.id, msg)

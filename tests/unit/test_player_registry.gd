@@ -48,6 +48,26 @@ func test_host_es_el_menor_slot_conectado() -> void:
 	reg.disconnect_peer(101)
 	assert_eq(reg.host_id(), -1)
 
+func test_host_no_se_pierde_si_entra_alguien_en_un_slot_menor() -> void:
+	reg.join(100, "Ana", "")
+	reg.join(101, "Beto", "")
+	reg.disconnect_peer(100)
+	assert_eq(reg.host_id(), 2)
+	reg.prune_disconnected()  # libera el slot 1
+	var r := reg.join(102, "Caro", "")
+	assert_eq(r.player.id, 1)
+	assert_eq(reg.host_id(), 2, "Beto sigue siendo host")
+
+func test_host_no_se_pierde_si_vuelve_el_host_anterior() -> void:
+	var ana: Dictionary = reg.join(100, "Ana", "").player
+	reg.join(101, "Beto", "")
+	reg.disconnect_peer(100)
+	assert_eq(reg.host_id(), 2)
+	reg.join(103, "Ana", ana.token)
+	assert_eq(reg.host_id(), 2, "Ana vuelve pero Beto sigue siendo host")
+	reg.disconnect_peer(101)
+	assert_eq(reg.host_id(), 1, "si Beto se va, pasa al menor conectado")
+
 func test_sala_llena_libera_slots_desconectados_fuera_de_partida() -> void:
 	for i in 8:
 		reg.join(100 + i, "J%d" % i, "")
