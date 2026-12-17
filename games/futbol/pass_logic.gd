@@ -13,8 +13,9 @@ const OVERCHARGE_FROM := 0.9
 ## mates: [{id, pos: Vector2}]. dir: joystick; si es casi cero se usa attack_dir.
 ## Devuelve el id del receptor o -1.
 static func pick_receiver(from: Vector2, dir: Vector2, attack_dir: Vector2, mates: Array) -> int:
-	var d := dir if dir.length() >= 0.2 else attack_dir
-	d = d.normalized()
+	if dir.length() < 0.2:
+		return _closest_ahead(from, attack_dir, mates)
+	var d := dir.normalized()
 	var best := -1
 	var best_angle := INF
 	var best_dist := INF
@@ -32,6 +33,20 @@ static func pick_receiver(from: Vector2, dir: Vector2, attack_dir: Vector2, mate
 			best_dist = dist
 	return best
 
+## Sin joystick: el compañero más cercano que está hacia adelante.
+static func _closest_ahead(from: Vector2, attack_dir: Vector2, mates: Array) -> int:
+	var best := -1
+	var best_dist := INF
+	for m in mates:
+		var to: Vector2 = m.pos - from
+		var dist := to.length()
+		if dist < 0.5 or dist > MAX_PASS_DIST or to.dot(attack_dir) <= 0.0:
+			continue
+		if dist < best_dist:
+			best = m.id
+			best_dist = dist
+	return best
+
 static func pass_speed(dist: float) -> float:
 	return clampf(6.0 + dist * 0.6, 8.0, 18.0)
 
@@ -43,8 +58,8 @@ static func shot_target(goal_x: float, stick_z: float, charge: float, rng: float
 	elif stick_z > 0.3:
 		z = SHOT_SIDE_Z
 	var y := SHOT_LOW_Y + maxf(0.0, charge - OVERCHARGE_FROM) * 25.0
-	if charge > OVERCHARGE_FROM:
-		z += (rng - 0.5) * 1.2
+	var over := clampf((charge - OVERCHARGE_FROM) / (1.0 - OVERCHARGE_FROM), 0.0, 1.0)
+	z += (rng - 0.5) * 1.2 * over
 	return Vector3(goal_x, y, z)
 
 static func shot_speed(charge: float) -> float:

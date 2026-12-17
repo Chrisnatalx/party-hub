@@ -38,3 +38,21 @@ func test_tiro_pasado_de_carga_sale_alto() -> void:
 func test_velocidad_de_tiro() -> void:
 	assert_eq(PassLogic.shot_speed(0.0), 14.0)
 	assert_eq(PassLogic.shot_speed(1.0), 26.0)
+
+func test_sin_joystick_va_al_mas_cercano_hacia_adelante() -> void:
+	var mates := [_m(1, 3, 1.7), _m(2, 20, 0)]
+	assert_eq(PassLogic.pick_receiver(Vector2.ZERO, Vector2.ZERO, Vector2(1, 0), mates), 1)
+
+func test_sin_joystick_solo_hay_compañeros_atras() -> void:
+	var mates := [_m(1, -5, 0), _m(2, -10, 2)]
+	assert_eq(PassLogic.pick_receiver(Vector2.ZERO, Vector2.ZERO, Vector2(1, 0), mates), -1)
+
+func test_error_del_tiro_crece_con_la_sobrecarga() -> void:
+	var a := PassLogic.shot_target(20.0, 0.0, 0.5, 0.0)
+	var b := PassLogic.shot_target(20.0, 0.0, 0.5, 1.0)
+	assert_eq(a.z, b.z)
+	var c := PassLogic.shot_target(20.0, 0.0, 1.0, 0.0)
+	var d := PassLogic.shot_target(20.0, 0.0, 1.0, 1.0)
+	assert_true(absf(d.z - c.z) > 1.0)
+	var e := PassLogic.shot_target(20.0, 0.0, 0.95, 0.0)
+	assert_true(absf(e.z) < absf(c.z))
