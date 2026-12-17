@@ -16,6 +16,10 @@ func _run() -> void:
 		if not (file.begins_with("test_") and file.ends_with(".gd")):
 			continue
 		var script: GDScript = load(TEST_DIR + file)
+		if script == null or not script.can_instantiate():
+			failed += 1
+			print("  FAIL %s :: no se pudo cargar (error de parseo)" % file)
+			continue
 		var seen := {}
 		for m in script.get_script_method_list():
 			var method: String = m.name
