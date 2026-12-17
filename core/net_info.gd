@@ -5,8 +5,12 @@ extends RefCounted
 
 static func candidates(addresses: Array) -> Array:
 	var buckets := [[], [], [], []]
+	var seen := {}
 	for a in addresses:
 		var ip := str(a)
+		if seen.has(ip):
+			continue
+		seen[ip] = true
 		if not _is_ipv4(ip) or ip.begins_with("127.") or ip.begins_with("169.254."):
 			continue
 		if ip.begins_with("192.168."):

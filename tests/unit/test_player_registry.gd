@@ -70,3 +70,16 @@ func test_all_ordenado_por_slot() -> void:
 	for p in reg.all():
 		ids.append(p.id)
 	assert_eq(ids, [1, 2])
+
+func test_mismo_peer_no_ocupa_otro_slot() -> void:
+	for i in 8:
+		var r := reg.join(100, "Ana", "")
+		assert_eq(r.player.id, 1)
+		assert_eq(r.status, "new" if i == 0 else "reconnected")
+	assert_eq(reg.all().size(), 1)
+	assert_eq(reg.join(101, "Beto", "").status, "new")
+	assert_eq(reg.all().size(), 2)
+
+func test_nombre_sin_invisibles_ni_controles() -> void:
+	assert_eq(PlayerRegistry.sanitize_name("A" + char(0x200B) + "n" + char(0x202E) + "a" + char(0x7F) + char(0x85) + char(0x2066)), "Ana")
+	assert_eq(PlayerRegistry.sanitize_name(char(0x200B) + char(0x202E) + char(0x2069) + char(0x9F)), "Jugador")

@@ -13,3 +13,6 @@ func test_sin_red_devuelve_localhost() -> void:
 
 func test_url_del_control() -> void:
 	assert_eq(NetInfo.controller_url("192.168.1.20", 8080), "http://192.168.1.20:8080/")
+
+func test_sin_duplicados() -> void:
+	assert_eq(NetInfo.candidates(["192.168.1.5", "10.0.0.2", "192.168.1.5", "10.0.0.2"]), ["192.168.1.5", "10.0.0.2"])

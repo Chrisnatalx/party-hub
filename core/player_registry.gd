@@ -1,5 +1,7 @@
 ## Jugadores de la sala: hasta 8 slots con color fijo, token de reconexión y host.
 ## Un jugador es un Dictionary: {id, name, color, token, peer_id, connected, in_match}.
+## Ojo: los Dictionary que devuelven join/get_by_peer/get_player/all son los internos,
+## no copias. Mutarlos muta el registro (Session depende de eso, p. ej. in_match).
 class_name PlayerRegistry
 extends RefCounted
 
@@ -13,6 +15,9 @@ var _players := {}  # id (1..8) -> Dictionary
 ## el celular pudo reconectar antes de que se cerrara el socket viejo).
 ## Devuelve {status: "new" | "reconnected" | "full", player: Dictionary}.
 func join(peer_id: int, raw_name: String, token: String) -> Dictionary:
+	var existing := get_by_peer(peer_id)
+	if not existing.is_empty():
+		return {"status": "reconnected", "player": existing}
 	if not token.is_empty():
 		for p in _players.values():
 			if p.token == token:
@@ -79,10 +84,18 @@ func prune_disconnected() -> void:
 static func sanitize_name(raw: String) -> String:
 	var clean := ""
 	for c in raw.strip_edges():
-		if c.unicode_at(0) >= 32 and not c in ["<", ">", "\"", "&"]:
+		if not _is_forbidden_char(c.unicode_at(0)) and not c in ["<", ">", "\"", "&"]:
 			clean += c
 	clean = clean.substr(0, MAX_NAME)
 	return clean if not clean.strip_edges().is_empty() else "Jugador"
+
+## Controles, invisibles y marcas de dirección de texto.
+static func _is_forbidden_char(code: int) -> bool:
+	return code < 32 \
+		or (code >= 0x7F and code <= 0x9F) \
+		or (code >= 0x200B and code <= 0x200F) \
+		or (code >= 0x202A and code <= 0x202E) \
+		or (code >= 0x2066 and code <= 0x2069)
 
 func _free_slot() -> int:
 	for i in range(1, MAX_PLAYERS + 1):
