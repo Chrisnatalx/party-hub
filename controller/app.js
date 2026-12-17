@@ -1,1 +1,185 @@
-// provisorio
+// Control del celular: se conecta por WebSocket a la PC (mismo host, puerto 8081),
+// muestra la vista que corresponde y manda joystick + botón. Sin dependencias.
+'use strict';
+const WS_PORT = 8081;
+const STICK_RADIUS = 60; // px de recorrido máximo del joystick
+const SEND_EVERY_MS = 33; // ~30 mensajes por segundo como máximo
+const VIEWS = ['join', 'waiting', 'pad', 'result', 'full', 'wait-next'];
+const $ = (id) => document.getElementById(id);
+
+let ws = null;
+let retryMs = 500;
+let lastLobby = null;
+let resultUntil = 0;
+const input = { x: 0, y: 0, a: false };
+let lastSent = 0;
+let sendTimer = null;
+
+function show(view) {
+  for (const v of VIEWS) $('view-' + v).hidden = v !== view;
+  document.body.classList.toggle('pad-mode', view === 'pad');
+}
+
+function setStatus(text) {
+  $('status').textContent = text;
+  $('status').hidden = !text;
+}
+
+function connect() {
+  ws = new WebSocket(`ws://${location.hostname}:${WS_PORT}`);
+  ws.onopen = () => {
+    retryMs = 500;
+    setStatus('');
+    const name = localStorage.getItem('ph_name');
+    if (name) join(name); else show('join');
+  };
+  ws.onmessage = (e) => handle(JSON.parse(e.data));
+  ws.onclose = () => {
+    setStatus('Reconectando…');
+    setTimeout(connect, retryMs);
+    retryMs = Math.min(retryMs * 2, 5000);
+  };
+}
+
+function send(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function join(name) {
+  send({ t: 'join', name, token: localStorage.getItem('ph_token') || '' });
+}
+
+function handle(msg) {
+  switch (msg.t) {
+    case 'welcome':
+      localStorage.setItem('ph_token', msg.token);
+      document.documentElement.style.setProperty('--me', msg.color);
+      $('me-name').textContent = msg.name;
+      break;
+    case 'full': show('full'); break;
+    case 'wait_next': show('wait-next'); break;
+    case 'lobby':
+      lastLobby = msg;
+      if (Date.now() >= resultUntil) renderLobby();
+      break;
+    case 'layout':
+      resetInput();
+      $('pad-msg').textContent = '';
+      show('pad');
+      break;
+    case 'state':
+      $('pad-msg').textContent = msg.text || '';
+      if (msg.vibrate && navigator.vibrate) navigator.vibrate(200);
+      break;
+    case 'result':
+      resultUntil = Date.now() + 4000;
+      $('result-text').textContent = msg.place === 1 ? '¡Ganaste! 🏆' : `Puesto ${msg.place} de ${msg.of}`;
+      show('result');
+      setTimeout(() => { if (lastLobby) renderLobby(); }, 4000);
+      break;
+  }
+}
+
+function renderLobby() {
+  const msg = lastLobby;
+  show('waiting');
+  $('host-controls').hidden = !msg.host;
+  $('waiting-text').hidden = msg.host;
+  const list = $('game-list');
+  list.replaceChildren();
+  for (const g of msg.games) {
+    const b = document.createElement('button');
+    b.textContent = g.name;
+    b.addEventListener('click', () => send({ t: 'start', game: g.id }));
+    list.appendChild(b);
+  }
+  const players = $('player-list');
+  players.replaceChildren();
+  for (const p of msg.players) {
+    const li = document.createElement('li');
+    li.textContent = p.name;
+    li.style.background = p.color;
+    if (!p.connected) li.className = 'off';
+    players.appendChild(li);
+  }
+}
+
+// --- Envío de input con límite de frecuencia ---
+function queueSend() {
+  const wait = SEND_EVERY_MS - (Date.now() - lastSent);
+  if (wait <= 0) flush();
+  else if (!sendTimer) sendTimer = setTimeout(flush, wait);
+}
+function flush() {
+  sendTimer = null;
+  lastSent = Date.now();
+  send({ t: 'input', x: +input.x.toFixed(2), y: +input.y.toFixed(2), a: input.a });
+}
+function resetInput() {
+  input.x = 0; input.y = 0; input.a = false;
+  $('stick-base').hidden = true;
+  $('btn-a').classList.remove('down');
+}
+
+// --- Joystick: aparece donde apoyás el dedo en la mitad izquierda ---
+const stick = { id: null, ox: 0, oy: 0 };
+const padLeft = $('pad-left');
+padLeft.addEventListener('pointerdown', (e) => {
+  stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY;
+  padLeft.setPointerCapture(e.pointerId);
+  const r = padLeft.getBoundingClientRect();
+  const base = $('stick-base');
+  base.style.left = (e.clientX - r.left) + 'px';
+  base.style.top = (e.clientY - r.top) + 'px';
+  base.hidden = false;
+  moveStick(e);
+});
+padLeft.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) moveStick(e); });
+const endStick = (e) => {
+  if (e.pointerId !== stick.id) return;
+  stick.id = null; input.x = 0; input.y = 0;
+  $('stick-base').hidden = true;
+  queueSend();
+};
+padLeft.addEventListener('pointerup', endStick);
+padLeft.addEventListener('pointercancel', endStick);
+
+function moveStick(e) {
+  let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
+  const len = Math.hypot(dx, dy);
+  if (len > STICK_RADIUS) { dx *= STICK_RADIUS / len; dy *= STICK_RADIUS / len; }
+  $('stick-knob').style.transform = `translate(${dx}px, ${dy}px)`;
+  input.x = dx / STICK_RADIUS; input.y = dy / STICK_RADIUS;
+  queueSend();
+}
+
+// --- Botón A ---
+const btn = $('btn-a');
+const press = (down) => (e) => {
+  e.preventDefault();
+  input.a = down;
+  btn.classList.toggle('down', down);
+  queueSend();
+};
+btn.addEventListener('pointerdown', press(true));
+btn.addEventListener('pointerup', press(false));
+btn.addEventListener('pointercancel', press(false));
+btn.addEventListener('pointerleave', press(false));
+
+// --- Unirse ---
+$('join-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  if (!name) return;
+  localStorage.setItem('ph_name', name);
+  join(name);
+  show('waiting');
+});
+
+// Evitar zoom y gestos del navegador (iOS ignora user-scalable)
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
+
+setInterval(() => send({ t: 'ping' }), 5000);
+setStatus('Conectando…');
+connect();

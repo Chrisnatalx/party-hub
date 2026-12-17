@@ -1,1 +1,33 @@
-/* provisorio */
+/* Estilos del control del celular. --me es el color del jugador. */
+:root { --me: #888; --bg: #14162b; --fg: #f1f1f1; }
+* { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font-family: system-ui, -apple-system, sans-serif; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+.view { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); text-align: center; gap: 16px; }
+.view[hidden] { display: none; }
+h1 { margin: 0; font-size: 2rem; }
+input, button { font-size: 1.3rem; padding: 14px 18px; border-radius: 14px; border: 0; }
+input { width: 70vw; max-width: 320px; -webkit-user-select: text; user-select: text; }
+button { background: var(--me); color: #fff; font-weight: 700; }
+#join-form { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+#join-btn { background: #3a86ff; }
+#status { position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: #e63946; text-align: center; padding: 6px; }
+.me-badge { display: flex; align-items: center; gap: 10px; font-size: 1.6rem; font-weight: 700; }
+.dot { width: 28px; height: 28px; border-radius: 50%; background: var(--me); display: inline-block; }
+#game-list { display: flex; flex-direction: column; gap: 10px; }
+#player-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#player-list li { padding: 4px 10px; border-radius: 10px; font-size: 0.9rem; }
+#player-list li.off { opacity: 0.4; }
+#view-pad { flex-direction: row; justify-content: space-between; padding: 0; }
+#pad-left { position: relative; width: 55%; height: 100%; display: flex; align-items: center; justify-content: center; }
+#pad-left .hint { opacity: 0.3; }
+#pad-right { width: 45%; height: 100%; display: flex; align-items: center; justify-content: center; }
+#btn-a { width: 38vmin; height: 38vmin; border-radius: 50%; font-size: 3rem; box-shadow: 0 6px 0 rgba(0,0,0,.35); }
+#btn-a.down { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+#stick-base { position: absolute; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%;
+  border: 3px solid rgba(255,255,255,.3); pointer-events: none; }
+#stick-knob { position: absolute; left: 40px; top: 40px; width: 60px; height: 60px; border-radius: 50%; background: var(--me); }
+#pad-msg { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-size: 1.5rem; font-weight: 700; pointer-events: none; }
+#rotate { display: none; position: fixed; inset: 0; z-index: 20; background: var(--bg); align-items: center; justify-content: center; font-size: 1.6rem; }
+@media (orientation: portrait) { body.pad-mode #rotate { display: flex; } }
