@@ -12,6 +12,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 2. Apretá **F5** (o el botón ▶). La primera vez:
    - **Windows**: va a aparecer un aviso del Firewall. Marcá **Redes privadas** y aceptá.
    - **Mac**: aceptá "permitir conexiones entrantes".
+   - Si el juego aparece **dentro del editor** (en la pestaña "Game") en vez de en una ventana aparte: en esa pestaña desactivá la opción de incrustar el juego (suele llamarse **"Embed Game on Next Play"**), o en Editor > Editor Settings > Run > Window Placement poné **Game Embed Mode** en **Disabled**, y apretá **F5** de nuevo. Así se puede pasar a la tele y poner en pantalla completa.
 3. Pasá la ventana a la tele (por HDMI o con la proyección inalámbrica) y apretá **F11** (o **Alt+Enter**) para pantalla completa.
 4. Cada invitado escanea el QR con la cámara del celular y escribe su nombre.
 5. El primero en entrar (★) elige el juego desde su celular. También se puede arrancar con **Enter** en la PC.
@@ -25,6 +26,22 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 
 ## Juegos
 - **Arena**: empujá a los demás fuera de la plataforma. Joystick para moverte y **A** para embestir. Gana el primero en llegar a 3 rondas.
+
+## Si el celular no conecta (Windows)
+1. **Probá primero desde la misma PC**: abrí el navegador y entrá a la dirección que muestra la tele (por ejemplo `http://192.168.0.10:8080`). Si ahí tampoco abre, el problema es de la PC, no del WiFi.
+2. **Red "Pública"**: Windows bloquea más las redes públicas. En Configuración > Red e Internet > WiFi > (propiedades de tu red), elegí **Red privada**. Otra opción es permitir Godot también en redes públicas (paso 3).
+3. **Cerraste el aviso del Firewall sin aceptar**: Seguridad de Windows > Firewall y protección de red > **Permitir una aplicación a través del firewall** > Cambiar la configuración > buscá **Godot** y marcá **Privada**. Volvé a abrir el juego.
+4. **El QR muestra una IP que no es la de tu WiFi** (pasa si tenés VirtualBox, VMware o una VPN instalados): apretá **Tab** en la PC hasta que aparezca la IP de tu red (casi siempre empieza con `192.168.`).
+
+## Cómo agregar un juego
+Cada juego es un script que extiende `PartyGame` (`core/party_game.gd`). Ahí está documentado el contrato: qué recibe (`start`, `on_input`, desconexiones), qué tiene que emitir al terminar (`finished`) y qué arma por su cuenta (cámara, luces, HUD). El ejemplo completo es el Arena (`games/arena/arena.gd`, con sus reglas en `arena_rules.gd`).
+
+Para que aparezca en el lobby, se registra en `main.gd`:
+```gdscript
+const MiJuego := preload("res://games/mi_juego/mi_juego.gd")
+...
+session.register_game("mi_juego", "Mi juego", func() -> PartyGame: return MiJuego.new())
+```
 
 ## Checklist de la primera prueba en casa
 - [ ] El QR abre la página en un **iPhone**.
@@ -40,7 +57,10 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 godot --headless --path . --import
 godot --headless --path . -s res://tests/run_tests.gd
 ```
-Integración (con el juego corriendo en otra terminal con `godot --headless --path .`):
+Integración (con el juego corriendo en otra terminal con `godot --headless --path .`). Hace falta Node 22; `check_controller` usa Playwright, que se instala una sola vez y solo para desarrollo (para jugar no hace falta):
+```bash
+npm i -D playwright && npx playwright install chromium
+```
 ```bash
 node tools/sim_phones.mjs
 node tools/check_controller.cjs

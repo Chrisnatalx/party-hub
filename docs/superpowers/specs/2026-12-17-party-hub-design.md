@@ -138,3 +138,15 @@ Pruebas manuales del usuario: gráficos 3D, rendimiento, celulares reales, tele 
 - Falta verificar la librería de QR con licencia MIT.
 - La versión exacta de Godot 4 se fija al implementar.
 - El código se lleva a la PC del usuario mediante el repositorio privado de GitHub `party-hub`.
+
+## 10. Desviaciones de la implementación
+
+Lo que quedó distinto de este diseño al implementar Plataforma + Arena:
+
+- **Sin autoloads.** HttpServer, WsServer, Session y LobbyView son nodos que crea `main.gd`.
+- **Sin GameManager.** Su trabajo lo hacen `Session` (lobby, partida, enrutar inputs) y `main.gd` (agrega el juego al árbol y lo libera al terminar). El contrato se llama `PartyGame` (no GameContract).
+- **PlayerRegistry no tiene señales** (ni `is_host`). Es un objeto de datos; `Session` emite `lobby_changed` cuando algo cambia y el host se consulta con `host_id()`.
+- **El host se mantiene hasta que se desconecta.** Recién ahí pasa al menor slot conectado; alguien que entra o vuelve a un slot menor no se lo saca (la tabla de la sección 6 decía "el siguiente jugador conectado").
+- **El mensaje `state` puede traer `vibrate: true`** para que el celular vibre (p. ej. al ser eliminado).
+- **`PartyGame.broadcast(msg)`** manda un mensaje a todos los jugadores de la partida.
+- **El celular solo dibuja el layout `joystick_button` por ahora.** Los otros layouts del contrato quedan para cuando lleguen los juegos que los usen.
