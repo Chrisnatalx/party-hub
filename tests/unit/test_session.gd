@@ -68,7 +68,13 @@ func test_input_llega_al_juego_con_id_de_jugador() -> void:
 	_join(10, "Ana")
 	session.start_game("fake")
 	session.handle_message(10, {"t": "input", "x": 0.5, "y": -1.0, "a": true})
-	assert_eq(game.inputs, [[1, {"x": 0.5, "y": -1.0, "a": true}]])
+	assert_eq(game.inputs, [[1, {"x": 0.5, "y": -1.0, "a": true, "b": false}]])
+
+func test_input_reenvia_boton_b() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	session.handle_message(10, {"t": "input", "x": 0.0, "y": 0.0, "a": false, "b": true})
+	assert_eq(game.inputs, [[1, {"x": 0.0, "y": 0.0, "a": false, "b": true}]])
 
 func test_quien_entra_en_partida_espera_y_su_input_se_ignora() -> void:
 	_join(10, "Ana")

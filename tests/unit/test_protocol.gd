@@ -20,10 +20,17 @@ func test_tipo_desconocido_es_invalido() -> void:
 	assert_eq(Protocol.parse('{"t":"hackear"}'), {})
 
 func test_input_se_recorta_a_menos1_y_1() -> void:
-	assert_eq(Protocol.parse('{"t":"input","x":5,"y":-3,"a":true}'), {"t": "input", "x": 1.0, "y": -1.0, "a": true})
+	assert_eq(Protocol.parse('{"t":"input","x":5,"y":-3,"a":true}'), {"t": "input", "x": 1.0, "y": -1.0, "a": true, "b": false})
 
 func test_input_campos_faltantes_o_raros() -> void:
-	assert_eq(Protocol.parse('{"t":"input","x":"mucho","a":"si"}'), {"t": "input", "x": 0.0, "y": 0.0, "a": false})
+	assert_eq(Protocol.parse('{"t":"input","x":"mucho","a":"si"}'), {"t": "input", "x": 0.0, "y": 0.0, "a": false, "b": false})
+
+func test_input_con_boton_b() -> void:
+	assert_eq(Protocol.parse('{"t":"input","x":0,"y":0,"a":false,"b":true}'), {"t": "input", "x": 0.0, "y": 0.0, "a": false, "b": true})
+
+func test_input_sin_b_o_b_invalido_es_false() -> void:
+	assert_eq(Protocol.parse('{"t":"input","x":0,"y":0,"a":true}').b, false)
+	assert_eq(Protocol.parse('{"t":"input","b":"si"}').b, false)
 
 func test_start_requiere_juego() -> void:
 	assert_eq(Protocol.parse('{"t":"start"}'), {})

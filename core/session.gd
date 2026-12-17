@@ -32,7 +32,7 @@ func handle_message(peer_id: int, msg: Dictionary) -> void:
 		"input":
 			var p := registry.get_by_peer(peer_id)
 			if state == State.PLAYING and not p.is_empty() and p.in_match:
-				current_game.on_input(p.id, {"x": msg.x, "y": msg.y, "a": msg.a})
+				current_game.on_input(p.id, {"x": msg.x, "y": msg.y, "a": msg.a, "b": msg.get("b", false)})
 		"ping":
 			_send(peer_id, {"t": "pong"})
 

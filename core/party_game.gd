@@ -6,12 +6,15 @@
 ## - Las subclases que redefinen start() tienen que llamar a super.start(p_players).
 ## - players = [{id: int, name: String, color: "#rrggbb"}]. Un jugador que se desconecta
 ##   sigue en la lista (se avisa con on_player_disconnected / on_player_reconnected).
-## - on_input recibe {x: float, y: float, a: bool} con x, y en [-1, 1]. y positivo =
-##   joystick hacia abajo = +Z en el mundo (hacia la cámara). a = botón A apretado.
+## - on_input recibe {x: float, y: float, a: bool, b: bool} con x, y en [-1, 1]. y positivo =
+##   joystick hacia abajo = +Z en el mundo (hacia la cámara). a = botón A apretado;
+##   b = segundo botón (false si el layout no lo tiene).
 ## - `finished` se emite UNA sola vez con [{id, place}] del 1.º al último (otras claves,
 ##   como score, se ignoran). Después main libera el juego.
 ## - El juego arma su propia cámara, entorno y HUD (CanvasLayer); main no pone nada en 3D.
-## - controller_layout(): hoy el celular solo dibuja "joystick_button".
+## - controller_layout() puede devolver "joystick_button" o "joystick_2buttons".
+## - El juego puede mandar a un jugador {"t":"labels","a":"Pase","b":"Tiro"} (texto de los
+##   botones) y {"t":"team","color":"#rrggbb","name":"Rojo"} (barra de color del equipo).
 ## - Para que aparezca en el lobby se registra en main.gd:
 ##   session.register_game("id", "Nombre", func() -> PartyGame: return MiJuego.new())
 ##   (ver games/arena/arena.gd como ejemplo).

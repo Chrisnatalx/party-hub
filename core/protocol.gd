@@ -27,7 +27,9 @@ static func parse(text: String) -> Dictionary:
 			return {"t": "join", "name": name, "token": token}
 		"input":
 			var a = data.get("a", false)
-			return {"t": "input", "x": _axis(data.get("x", 0)), "y": _axis(data.get("y", 0)), "a": typeof(a) == TYPE_BOOL and a}
+			var b = data.get("b", false)
+			return {"t": "input", "x": _axis(data.get("x", 0)), "y": _axis(data.get("y", 0)),
+				"a": typeof(a) == TYPE_BOOL and a, "b": typeof(b) == TYPE_BOOL and b}
 		"start":
 			var game = data.get("game", "")
 			if typeof(game) != TYPE_STRING or game.is_empty():
