@@ -187,6 +187,16 @@ func freeze_for_restart(on: bool) -> void:
 		_set_state(State.NORMAL)
 	_update_model()
 
+## Ubica al futbolista en p (plano XZ) quieto. Reglas medidas con la física:
+## - nunca teletransportarlo encima de la pelota: para un saque, ponerlo
+##   CARRY_DIST detrás de ella y después llamar a ball.take();
+## - a un futbolista nuevo, darle la posición ANTES de add_child (si no, el
+##   servidor lo tiene un paso en el origen y puede lanzar la pelota);
+## - seguir llamando a step() en cada frame a todos, también a los congelados.
+func place_at(p: Vector2) -> void:
+	global_position = Vector3(p.x, HEIGHT_Y, p.y)
+	velocity = Vector3.ZERO
+
 func plane_pos() -> Vector2:
 	return Vector2(global_position.x, global_position.z)
 

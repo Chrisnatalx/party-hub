@@ -154,3 +154,12 @@ func test_los_munecos_comparten_mallas_pero_no_el_aro() -> void:
 	assert_true(a.model._torso.mesh != c.model._torso.mesh, "otra camiseta para otro equipo")
 	a.human_connected = false
 	assert_eq(b.model.ring_color(), Color("#ff0000"), "desconectar a uno no cambia el aro del otro")
+
+func test_place_at_ubica_y_frena() -> void:
+	var f := _f()
+	f.set_move(Vector2(1, 0), false)
+	await get_tree().physics_frame
+	f.step(1.0 / 60.0)
+	f.place_at(Vector2(4, -2))
+	assert_eq(f.global_position, Vector3(4, Footballer.HEIGHT_Y, -2))
+	assert_eq(f.velocity, Vector3.ZERO)

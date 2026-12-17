@@ -136,6 +136,20 @@ func test_llevada_no_atraviesa_la_red_lateral() -> void:
 			goals += 1
 	assert_eq(goals, 0, "frames con la pelota dentro del arco")
 
+func test_soltar_contra_la_red_no_hunde_la_pelota() -> void:
+	_field()
+	var b := _ball()
+	b.place(Vector3(0, 0, 0))
+	var f := _player(Vector3(20.6, 0, 3.4), Vector2(-1, 0))
+	b.take(f)
+	await _frames(1, [f], b)
+	f.set_move(Vector2(0, -1), false)
+	await _frames(20, [f], b)
+	f.set_move(Vector2.ZERO, false)
+	b.release()
+	await _frames(60, [f], b)
+	assert_true(b.global_position.y > 0.0, "la pelota no se hundió (y=%.2f)" % b.global_position.y)
+
 func test_get_velocity_es_la_del_duenio_si_la_lleva() -> void:
 	_field()
 	var b := _ball()

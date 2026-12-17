@@ -23,7 +23,8 @@ var last_touch_team := ""        # "red" | "blue" | ""
 var last_touch_slot := -1
 var cooldown := 0.0              # tras patear, nadie la toma
 var _carrying := false           # distingue "sin dueño" de "dueño liberado"
-var _excepted: PhysicsBody3D = null  # el que pateó: no choca con él durante la recarga
+var _excepted: PhysicsBody3D = null
+var _sweep: PhysicsShapeQueryParameters3D = null  # se crea una vez  # el que pateó: no choca con él durante la recarga
 
 func setup() -> void:
 	name = "Pelota"
@@ -73,9 +74,17 @@ func take(player: Node3D) -> void:
 ## linear_velocity el salto/delta (cientos de m/s) y la conservaría al soltarse.
 func release() -> void:
 	var v := Vector3.ZERO
-	if _carrying and is_instance_valid(owner_player) and "velocity" in owner_player:
-		var ov: Vector3 = owner_player.velocity
-		v = Vector3(ov.x, 0.0, ov.z)
+	if _carrying and is_instance_valid(owner_player):
+		if "velocity" in owner_player:
+			var ov: Vector3 = owner_player.velocity
+			v = Vector3(ov.x, 0.0, ov.z)
+		# Contra la red o un poste la pelota puede quedar dentro de la cápsula del
+		# dueño: sin esta excepción la expulsión la hunde en el piso. Dura lo que
+		# la recarga (kick() la reemplaza por la del que patea).
+		if owner_player is PhysicsBody3D:
+			_clear_exception()
+			add_collision_exception_with(owner_player)
+			_excepted = owner_player
 	owner_player = null
 	_carrying = false
 	freeze = false
@@ -138,16 +147,17 @@ func carry_step(delta: float) -> void:
 func _safe_fraction(from: Vector3, motion: Vector3) -> float:
 	if not is_inside_tree():
 		return 1.0
-	var q := PhysicsShapeQueryParameters3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = RADIUS * 0.9
-	q.shape = sphere
+	if _sweep == null:
+		_sweep = PhysicsShapeQueryParameters3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = RADIUS * 0.9
+		_sweep.shape = sphere
+		_sweep.collision_mask = LAYER_WORLD
+		_sweep.exclude = [get_rid()]
 	# Un poco levantada para no "tocar" el piso durante el barrido.
-	q.transform = Transform3D(Basis(), from + Vector3(0, SWEEP_LIFT, 0))
-	q.motion = motion
-	q.collision_mask = LAYER_WORLD
-	q.exclude = [get_rid()]
-	var r := get_world_3d().direct_space_state.cast_motion(q)
+	_sweep.transform = Transform3D(Basis(), from + Vector3(0, SWEEP_LIFT, 0))
+	_sweep.motion = motion
+	var r := get_world_3d().direct_space_state.cast_motion(_sweep)
 	return r[0] if r.size() > 0 else 1.0
 
 func _set_velocity(v: Vector3) -> void:
