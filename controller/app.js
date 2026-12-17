@@ -1,5 +1,5 @@
 // Control del celular: se conecta por WebSocket a la PC (mismo host, puerto 8081),
-// muestra la vista que corresponde y manda joystick + botón. Sin dependencias.
+// muestra la vista que corresponde y manda joystick + botones A y B. Sin dependencias.
 'use strict';
 const WS_PORT = 8081;
 const STICK_RADIUS = 60; // px de recorrido máximo del joystick
@@ -16,7 +16,7 @@ let resultTimer = null;
 let reconnectTimer = null;
 let failures = 0;
 let fullTimer = null;
-const input = { x: 0, y: 0, a: false };
+const input = { x: 0, y: 0, a: false, b: false };
 let lastSent = 0;
 let sendTimer = null;
 let lastMsgAt = Date.now(); // último mensaje recibido de la PC
@@ -62,7 +62,8 @@ function scheduleReconnect() {
 function releaseAll() {
   resetInput();
   stick.id = null;
-  btnPointer = null;
+  btnPointer.a = null;
+  btnPointer.b = null;
   flush();
 }
 
@@ -116,10 +117,25 @@ function handle(msg) {
       resultUntil = 0;
       resetInput();
       stick.id = null;
-      btnPointer = null;
-      flush(); // el servidor recibe x=0,y=0,a=false (sin input viejo tras reconectar)
+      btnPointer.a = null;
+      btnPointer.b = null;
+      flush(); // el servidor recibe x=0,y=0,a=false,b=false (sin input viejo tras reconectar)
+      const two = msg.name === 'joystick_2buttons';
+      document.body.classList.toggle('two-buttons', two);
+      $('btn-b').hidden = !two;
+      $('btn-a').textContent = 'A';
+      $('btn-b').textContent = 'B';
+      $('team-bar').hidden = true;
       $('pad-msg').textContent = '';
       show('pad');
+      break;
+    case 'labels':
+      if (typeof msg.a === 'string') $('btn-a').textContent = msg.a;
+      if (typeof msg.b === 'string') $('btn-b').textContent = msg.b;
+      break;
+    case 'team':
+      $('team-bar').style.background = msg.color;
+      $('team-bar').hidden = false;
       break;
     case 'state':
       $('pad-msg').textContent = msg.text || '';
@@ -170,12 +186,13 @@ function queueSend() {
 function flush() {
   sendTimer = null;
   lastSent = Date.now();
-  send({ t: 'input', x: +input.x.toFixed(2), y: +input.y.toFixed(2), a: input.a });
+  send({ t: 'input', x: +input.x.toFixed(2), y: +input.y.toFixed(2), a: input.a, b: input.b });
 }
 function resetInput() {
-  input.x = 0; input.y = 0; input.a = false;
+  input.x = 0; input.y = 0; input.a = false; input.b = false;
   $('stick-base').hidden = true;
   $('btn-a').classList.remove('down');
+  $('btn-b').classList.remove('down');
 }
 
 // --- Joystick: aparece donde apoyás el dedo en la mitad izquierda ---
@@ -211,21 +228,24 @@ function moveStick(e) {
   queueSend();
 }
 
-// --- Botón A ---
-const btn = $('btn-a');
-let btnPointer = null;
-const press = (down) => (e) => {
-  e.preventDefault();
-  if (down) { if (btnPointer !== null) return; btnPointer = e.pointerId; }
-  else { if (e.pointerId !== btnPointer) return; btnPointer = null; }
-  input.a = down;
-  btn.classList.toggle('down', down);
-  queueSend();
-};
-btn.addEventListener('pointerdown', press(true));
-btn.addEventListener('pointerup', press(false));
-btn.addEventListener('pointercancel', press(false));
-btn.addEventListener('pointerleave', press(false));
+// --- Botones A y B: cada uno sigue su propio dedo ---
+const btnPointer = { a: null, b: null };
+function bindButton(el, key) {
+  const press = (down) => (e) => {
+    e.preventDefault();
+    if (down) { if (btnPointer[key] !== null) return; btnPointer[key] = e.pointerId; }
+    else { if (e.pointerId !== btnPointer[key]) return; btnPointer[key] = null; }
+    input[key] = down;
+    el.classList.toggle('down', down);
+    queueSend();
+  };
+  el.addEventListener('pointerdown', press(true));
+  el.addEventListener('pointerup', press(false));
+  el.addEventListener('pointercancel', press(false));
+  el.addEventListener('pointerleave', press(false));
+}
+bindButton($('btn-a'), 'a');
+bindButton($('btn-b'), 'b');
 
 // --- Unirse ---
 $('join-form').addEventListener('submit', (e) => {

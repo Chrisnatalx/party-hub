@@ -3,6 +3,9 @@
 // Uso: node tools/check_controller.cjs   (capturas en SHOTS_DIR o en el directorio temporal del sistema)
 const { chromium, devices } = require('playwright');
 const BASE = 'http://127.0.0.1:8080/';
+const GAME = process.env.GAME || 'arena';
+const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol' }[GAME];
+if (!GAME_NAME) throw new Error('GAME debe ser arena o futbol');
 const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
 
 (async () => {
@@ -29,7 +32,7 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
   if (await b.isVisible('#host-controls')) throw new Error('Pixel no debería ser host');
   console.log('  ok  Pixel no es host');
   await a.screenshot({ path: `${OUT}/ctrl-lobby-iphone.png` });
-  await a.click('#game-list button');
+  await a.click(`#game-list button:text-is("${GAME_NAME}")`);
   await a.waitForSelector('#view-pad:not([hidden])');
   await b.waitForSelector('#view-pad:not([hidden])');
   console.log('  ok  ambos pasan al joystick');
@@ -42,6 +45,32 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
   await a.click('#btn-a');
   console.log('  ok  joystick y botón A responden');
   await a.waitForTimeout(300);
+
+  // El layout depende del juego: Arena un botón, Fútbol dos.
+  if (GAME === 'futbol') {
+    if (!(await a.isVisible('#btn-b'))) throw new Error('#btn-b debería verse en futbol');
+    if (!(await a.evaluate(() => document.body.classList.contains('two-buttons')))) throw new Error('falta body.two-buttons');
+    await a.evaluate(() => {
+      const orig = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (data) {
+        const m = JSON.parse(data);
+        if (m.t === 'input') (window.__inputs = window.__inputs || []).push(m);
+        return orig.call(this, data);
+      };
+    });
+    const box = await a.locator('#btn-b').boundingBox();
+    await a.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await a.mouse.down();
+    await a.waitForTimeout(100);
+    await a.mouse.up();
+    await a.waitForTimeout(100);
+    const bs = (await a.evaluate(() => window.__inputs)).map((m) => m.b);
+    if (!bs.includes(true) || bs[bs.length - 1] !== false) throw new Error('B no mandó true y luego false: ' + bs);
+    console.log('  ok  futbol: B visible y manda b:true / b:false');
+  } else {
+    if (await a.isVisible('#btn-b')) throw new Error('#btn-b debería estar oculto en arena');
+    if (await a.evaluate(() => document.body.classList.contains('two-buttons'))) throw new Error('body.two-buttons no va en arena');
+    console.log('  ok  arena: B oculto');
+  }
 
   // Al ocultarse la página (bloqueo, cambio de app) manda input en cero.
   const sockets = [];
