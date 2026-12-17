@@ -257,3 +257,137 @@ func test_saque_sin_companeros_a_tiro_igual_saca() -> void:
 	var s := _restart_snap(Vector2(-10, -12.5), 2, [taker], "throw_in", 2)
 	var d := AiBrain.decide(taker, s)
 	assert_eq(d.intent.kind, "shoot", "despeje: un saque nunca queda colgado")
+
+# --- Avance, tiro y pases (revisión de f4cd144) ---
+
+func test_conduce_con_sprint_si_no_hay_rivales_adelante() -> void:
+	var me := _p(1, "red", "mid", 0, 0)
+	var behind := _p(6, "blue", "def", -4, 0)  # atrás: no lo frena
+	var d := AiBrain.decide(me, _snap(Vector2(0.7, 0), 1, [me, behind]))
+	assert_true(d.move.x > 0.9)
+	assert_true(d.sprint, "campo libre adelante: sprint")
+
+func test_conduce_sin_sprint_con_un_rival_adelante() -> void:
+	var me := _p(1, "red", "mid", 0, 0)
+	var ahead := _p(6, "blue", "def", 4, 1)  # a 4 m, adelante: no presiona pero frena el sprint
+	var d := AiBrain.decide(me, _snap(Vector2(0.7, 0), 1, [me, ahead]))
+	assert_eq(d.intent, {})
+	assert_false(d.sprint)
+
+func test_rival_a_3m_por_detras_no_es_presion() -> void:
+	var me := _p(1, "red", "mid", 0, 0)
+	var chaser := _p(6, "blue", "def", -2.5, 0.5)
+	var mate := _p(2, "red", "fwd", 8, 4)
+	var d := AiBrain.decide(me, _snap(Vector2(0.7, 0), 1, [me, chaser, mate]))
+	assert_eq(d.intent, {}, "sigue conduciendo")
+	assert_true(d.move.x > 0.9)
+
+func test_rival_pegado_por_detras_si_es_presion() -> void:
+	var me := _p(1, "red", "mid", 0, 0)
+	var chaser := _p(6, "blue", "def", -1.2, 0)
+	var mate := _p(2, "red", "fwd", 8, 4)
+	var d := AiBrain.decide(me, _snap(Vector2(0.7, 0), 1, [me, chaser, mate]))
+	assert_eq(d.intent.kind, "pass")
+	assert_eq(d.intent.target, 2)
+
+func test_presionado_de_frente_prefiere_el_pase_adelante() -> void:
+	# Los dos compañeros están igual de libres; uno adelante y otro atrás.
+	var me := _p(1, "red", "mid", 0, 0)
+	var rival := _p(6, "blue", "def", 2.5, 0)  # de frente, a 2,5 m: presión pero no encima
+	var back := _p(2, "red", "def", -7, -6)
+	var fwd := _p(4, "red", "fwd", 7, -6)
+	var d := AiBrain.decide(me, _snap(Vector2(0.7, 0), 1, [me, rival, back, fwd]))
+	assert_eq(d.intent.kind, "pass")
+	assert_eq(d.intent.target, 4)
+
+func test_el_que_pateo_no_persigue_su_pelota_enseguida() -> void:
+	var a := _p(1, "red", "mid", 0, 0)
+	var b := _p(2, "red", "def", -6, 0)
+	var s := _snap(Vector2(2, 0), -1, [a, b])
+	s.ball_vel = Vector2(10, 0)
+	s.last_kick_slot = 1
+	s.kick_age = 0.2
+	var da := AiBrain.decide(a, s)
+	assert_true(da.move.x < 0.5, "el que pateó no la persigue")
+	assert_true(AiBrain.decide(b, s).move.x > 0.9, "va el siguiente más cercano")
+	s.kick_age = 0.8
+	assert_true(AiBrain.decide(a, s).move.x > 0.9, "pasado 0,5 s vuelve a ser candidato")
+
+func test_el_destinatario_del_pase_va_a_cortarla() -> void:
+	var target := _p(4, "red", "fwd", 8, 3)
+	var nearer := _p(2, "red", "mid", 2, 2)
+	var s := _snap(Vector2(0, 0), -1, [target, nearer])
+	s.ball_vel = Vector2(10, 0)
+	s.last_kick_slot = 1
+	s.kick_age = 0.3
+	s.pass_target = 4
+	var d := AiBrain.decide(target, s)
+	var t := 8.0 * sqrt(73.0) / 8.0 / 7.0  # distancia / 7
+	var intercept := Vector2(10.0 * t, 0)
+	assert_true(d.move.normalized().dot((intercept - (target.pos as Vector2)).normalized()) > 0.99,
+		"corre a donde va a estar la pelota")
+	assert_true(d.move.x > 0.0, "no vuelve hacia la pelota")
+	var dn := AiBrain.decide(nearer, s)
+	var to_ball: Vector2 = (Vector2.ZERO - (nearer.pos as Vector2)).normalized()
+	assert_true(dn.move.length() < 0.9 or dn.move.normalized().dot(to_ball) < 0.9, "el compañero no le roba el pase")
+
+func test_pase_viejo_ya_no_tiene_destinatario() -> void:
+	var target := _p(4, "red", "fwd", 8, 3)
+	var nearer := _p(2, "red", "mid", 2, 0)
+	var s := _snap(Vector2(0, 0), -1, [target, nearer])
+	s.pass_target = 4
+	s.kick_age = 2.5
+	assert_true(AiBrain.decide(nearer, s).move.x < -0.9, "pasados 2 s va el más cercano")
+
+func test_dueno_que_no_esta_en_la_lista_es_pelota_suelta() -> void:
+	var a := _p(1, "red", "mid", 0, 0)
+	var d := AiBrain.decide(a, _snap(Vector2(3, 0), 42, [a]))
+	assert_true(d.move.x > 0.9, "va a la pelota")
+	assert_eq(d.intent, {})
+
+func test_no_presiona_al_arquero_rival_con_la_pelota() -> void:
+	var me := _p(1, "red", "fwd", 14, 0)
+	var gk := _p(5, "blue", "gk", 19, 0)
+	var ball := Vector2(18.3, 0)
+	var d := AiBrain.decide(me, _snap(ball, 5, [me, gk]))
+	assert_eq(d.intent, {})
+	assert_true(d.move.x < 0.0, "se retira hacia su base")
+
+func test_arquero_sin_companero_lejos_pasa_al_mas_cercano() -> void:
+	var gk := _p(0, "red", "gk", -19, 0)
+	var mate := _p(1, "red", "def", -17, 1)  # a menos de MIN_PASS_DIST
+	var d := AiBrain.decide(gk, _snap(Vector2(-18.3, 0), 0, [gk, mate]))
+	assert_eq(d.intent.kind, "pass")
+	assert_eq(d.intent.target, 1)
+
+func test_arquero_sin_companeros_despeja() -> void:
+	var gk := _p(0, "red", "gk", -19, 0)
+	var d := AiBrain.decide(gk, _snap(Vector2(-18.3, 0), 0, [gk]))
+	assert_eq(d.intent.kind, "shoot")
+	assert_eq(d.intent.charge, AiBrain.CLEAR_CHARGE)
+
+func test_saque_prefiere_un_companero_no_pegado() -> void:
+	var taker := _p(2, "red", "mid", 0, -13)
+	var stuck := _p(3, "red", "mid", 1, -12, true)  # pegado, aunque humano y libre
+	var far := _p(4, "red", "fwd", 6, -6)
+	var s := _restart_snap(Vector2(0, -12.5), 2, [taker, stuck, far], "throw_in", 2)
+	assert_eq(AiBrain.decide(taker, s).intent.target, 4)
+	var s2 := _restart_snap(Vector2(0, -12.5), 2, [taker, stuck], "throw_in", 2)
+	assert_eq(AiBrain.decide(taker, s2).intent.target, 3, "si es el único, igual se la da")
+
+func test_saque_sin_kind_pasa_aunque_haya_tiro() -> void:
+	# Sin kind no se sabe si es córner o falta: se pasa (no se tira).
+	var taker := _p(4, "red", "fwd", 9, 1)
+	var mate := _p(2, "red", "mid", 4, 6)
+	var s := _snap(Vector2(9.7, 1), 4, [taker, mate])
+	s.restart = {"taker_slot": 4}
+	var d := AiBrain.decide(taker, s)
+	assert_eq(d.intent.kind, "pass")
+
+func test_el_que_saca_camina_hasta_la_pelota() -> void:
+	var taker := _p(2, "red", "mid", -3, -10)
+	var s := _restart_snap(Vector2(0, -12.7), -1, [taker], "throw_in", 2)
+	var d := AiBrain.decide(taker, s)
+	var to_ball: Vector2 = (Vector2(0, -12.7) - (taker.pos as Vector2)).normalized()
+	assert_true(d.move.normalized().dot(to_ball) > 0.99)
+	assert_eq(d.intent, {})

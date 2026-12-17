@@ -3,7 +3,13 @@
 ## nunca los mueve.
 ## Snapshot: {ball: Vector2, owner_slot: int (-1 suelta),
 ##   players: [{slot, team, role, pos: Vector2, facing: Vector2, human: bool}],
-##   restart: {} | {taker_slot, kind?, ...}}.
+##   restart: {} | {kind, team, taker_slot, point},
+##   ball_vel: Vector2, last_kick_slot: int (-1 nadie), kick_age: float (s desde
+##   esa patada), pass_target: int (-1 ninguno)}.
+## `human` = humano conectado. En `restart`, `kind` hace falta para que la IA tire
+## en córner y falta; sin él, el que saca siempre pasa. Los cuatro últimos campos
+## son opcionales (se leen con .get): sin ellos la IA funciona, pero el que patea
+## puede volver a perseguir su propio pase y el destinatario no sale a cortarlo.
 ## Devuelve {move: Vector2, sprint: bool, intent: {} | {kind:"pass", target: slot}
 ##   | {kind:"shoot", charge, stick: Vector2} | {kind:"tackle"}}.
 ## Nunca barre (la barrida es una herramienta de los humanos). Retener la pelota
@@ -15,8 +21,18 @@ const SHOOT_RANGE := 14.0
 ## Ángulo mínimo con que se ve la boca del arco (entre los dos palos) para tirar.
 const SHOOT_MIN_ANGLE_DEG := 12.0
 const SHOOT_CHARGE := 0.7         # < PassLogic.OVERCHARGE_FROM: tiro sin error, a ras
-const CLEAR_CHARGE := 0.5         # despeje de un saque sin compañeros a tiro
+const CLEAR_CHARGE := 0.5         # despeje (saque o arquero) sin compañeros a tiro
+## Presión para pasar: un rival a ≤ HEAVY_PRESSURE_DIST en cualquier dirección,
+## o a ≤ PRESSURE_DIST adelante (hacia el arco rival). Uno que viene de atrás a
+## 3 m no alcanza: mejor seguir conduciendo.
 const PRESSURE_DIST := 3.0
+const HEAVY_PRESSURE_DIST := 1.5
+const DRIBBLE_SPRINT_CLEAR := 5.0 # sprint conduciendo si no hay rivales adelante a menos de esto
+const FORWARD_WEIGHT := 0.35      # puntos por metro hacia el arco rival al elegir pase
+const BACK_PASS_PENALTY := 4.0    # pase hacia atrás, salvo con un rival encima
+const KICKER_NO_CHASE := 0.5      # el que pateó no persigue la pelota suelta por este tiempo
+const PASS_TARGET_TIME := 2.0     # el destinatario del pase la busca durante este tiempo
+const INTERCEPT_SPEED := 7.0      # t de intercepción = distancia / esto
 const TACKLE_DIST := 1.2
 const MIN_PASS_DIST := 3.0        # no pasarla a uno pegado
 const FREE_SPACE := 3.0           # un compañero está "libre" sin rivales a menos de esto
@@ -56,21 +72,13 @@ static func decide(me: Dictionary, s: Dictionary) -> Dictionary:
 		return _with_ball(me, s, out)
 	var owner := _find(s.players, owner_slot)
 	if owner.is_empty():
-		# Pelota suelta: va la IA más cercana del equipo, salvo que haya un humano
-		# del equipo más cerca (ese la busca solo).
-		var chaser := _nearest(s.players, ball, my_team, false)
-		var nearest_any := _nearest(s.players, ball, my_team, true)
-		if chaser.get("slot", -2) == my_slot and nearest_any.get("slot", -2) == my_slot:
-			out.move = _dir(my_pos, ball)
-			out.sprint = my_pos.distance_to(ball) > CHASE_SPRINT_DIST
-			return out
-		out.move = _dir_soft(my_pos, base_pos(me, ball))
-		return out
+		return _loose_ball(me, s, out)
 	var owner_pos: Vector2 = owner.pos
 	if owner.team != my_team:
 		# Defendiendo: presiona la IA más cercana al poseedor (un humano del equipo
-		# presiona por su cuenta y no cuenta acá); el resto vuelve a su base.
-		var presser := _nearest(s.players, owner_pos, my_team, false)
+		# presiona por su cuenta y no cuenta acá; supuesto a confirmar). Al arquero
+		# rival con la pelota no se lo presiona: todos a su base. El resto, a su base.
+		var presser := {} if owner.role == "gk" else _nearest(s.players, owner_pos, my_team, false)
 		if presser.get("slot", -2) == my_slot:
 			out.move = _dir(my_pos, owner_pos)
 			out.sprint = true
@@ -83,27 +91,65 @@ static func decide(me: Dictionary, s: Dictionary) -> Dictionary:
 	out.move = _dir_soft(my_pos, base_pos(me, ball, SUPPORT_FORWARD))
 	return out
 
+## Pelota suelta.
+## - Si es un pase reciente (< PASS_TARGET_TIME) de mi equipo: el destinatario
+##   corre a cortarla donde va a estar; el resto de mi equipo no se la roba.
+## - Si no: va la IA más cercana del equipo, salvo que haya un humano del equipo
+##   más cerca (ese la busca solo). El que la pateó hace < KICKER_NO_CHASE no
+##   cuenta, así no persigue su propio pase.
+static func _loose_ball(me: Dictionary, s: Dictionary, out: Dictionary) -> Dictionary:
+	var my_slot: int = me.slot
+	var my_team: String = me.team
+	var my_pos: Vector2 = me.pos
+	var ball: Vector2 = s.ball
+	var ball_vel: Vector2 = s.get("ball_vel", Vector2.ZERO)
+	var kick_age: float = float(s.get("kick_age", INF))
+	var pass_target: int = int(s.get("pass_target", -1))
+	if pass_target >= 0 and kick_age < PASS_TARGET_TIME:
+		var receiver := _find(s.players, pass_target)
+		if not receiver.is_empty() and receiver.team == my_team:
+			if pass_target == my_slot:
+				var t := my_pos.distance_to(ball) / INTERCEPT_SPEED
+				out.move = _dir(my_pos, _clamp_field(ball + ball_vel * t))
+				out.sprint = true
+				return out
+			out.move = _dir_soft(my_pos, base_pos(me, ball, SUPPORT_FORWARD))
+			return out
+	var excluded: int = int(s.get("last_kick_slot", -1)) if kick_age < KICKER_NO_CHASE else -1
+	var chaser := _nearest(s.players, ball, my_team, false, excluded)
+	var nearest_any := _nearest(s.players, ball, my_team, true, excluded)
+	if chaser.get("slot", -2) == my_slot and nearest_any.get("slot", -2) == my_slot:
+		out.move = _dir(my_pos, ball)
+		out.sprint = my_pos.distance_to(ball) > CHASE_SPRINT_DIST
+		return out
+	out.move = _dir_soft(my_pos, base_pos(me, ball))
+	return out
+
 ## El que saca ya tiene la pelota: córner y falta van al arco si hay tiro;
-## si no (y en lateral y saque de arco), pase al más libre. Sin compañeros a
-## tiro, despeje hacia el arco rival: un saque nunca queda colgado.
+## si no (y en lateral, saque de arco o sin `kind`), pase al más libre, primero
+## sin los pegados y si no hay otro, a cualquiera. Sin compañeros a tiro,
+## despeje hacia el arco rival: un saque nunca queda colgado.
 static func _take_restart(me: Dictionary, s: Dictionary, out: Dictionary, kind: String) -> Dictionary:
 	var ball: Vector2 = s.ball
 	if kind in ["corner", "free_kick"] and can_shoot(me.team, ball):
 		out.intent = _shot(me, s)
 		return out
-	var mate := _most_open_mate(me, s, 0.0)
-	if mate != -1:
-		out.intent = {"kind": "pass", "target": mate}
-	else:
-		out.intent = {"kind": "shoot", "charge": CLEAR_CHARGE, "stick": Vector2.ZERO}
+	out.intent = _pass_or_clear(me, s)
 	return out
+
+## Pase al más libre (sin pegados; si no hay, cualquiera) o despeje.
+static func _pass_or_clear(me: Dictionary, s: Dictionary) -> Dictionary:
+	var mate := _most_open_mate(me, s, MIN_PASS_DIST)
+	if mate == -1:
+		mate = _most_open_mate(me, s, 0.0)
+	if mate != -1:
+		return {"kind": "pass", "target": mate}
+	return {"kind": "shoot", "charge": CLEAR_CHARGE, "stick": Vector2.ZERO}
 
 static func _goalkeeper(me: Dictionary, s: Dictionary, out: Dictionary) -> Dictionary:
 	var my_pos: Vector2 = me.pos
 	if s.owner_slot == me.slot:
-		var mate := _most_open_mate(me, s, MIN_PASS_DIST)
-		if mate != -1:
-			out.intent = {"kind": "pass", "target": mate}
+		out.intent = _pass_or_clear(me, s)
 		return out
 	out.move = _dir_soft(my_pos, gk_target(me, s.ball))
 	return out
@@ -120,15 +166,33 @@ static func _with_ball(me: Dictionary, s: Dictionary, out: Dictionary) -> Dictio
 	if can_shoot(me.team, ball):
 		out.intent = _shot(me, s)
 		return out
-	if _nearest_opponent_dist(me, s) <= PRESSURE_DIST:
+	if _under_pressure(me, s):
 		var mate := _most_open_mate(me, s, MIN_PASS_DIST)
 		if mate != -1:
 			out.intent = {"kind": "pass", "target": mate}
 			return out
-	# Avanza hacia un punto frente al arco, desde donde el tiro tiene ángulo.
-	var dx := FutbolRules.attack_sign(me.team) * (FutbolField.HALF_L - 5.0)
-	out.move = _dir(my_pos, Vector2(dx, 0.0))
+	# Avanza hacia un punto frente al arco, desde donde el tiro tiene ángulo; con
+	# sprint si no hay rivales adelante cerca.
+	var att := FutbolRules.attack_sign(me.team)
+	out.move = _dir(my_pos, Vector2(att * (FutbolField.HALF_L - 5.0), 0.0))
+	out.sprint = true
+	for p in s.players:
+		var rel: Vector2 = (p.pos as Vector2) - my_pos
+		if p.team != me.team and rel.x * att > 0.0 and rel.length() <= DRIBBLE_SPRINT_CLEAR:
+			out.sprint = false
 	return out
+
+## Rival a ≤ HEAVY_PRESSURE_DIST, o a ≤ PRESSURE_DIST adelante (hacia el ataque).
+static func _under_pressure(me: Dictionary, s: Dictionary) -> bool:
+	var my_pos: Vector2 = me.pos
+	var att := FutbolRules.attack_sign(me.team)
+	for p in s.players:
+		if p.team == me.team:
+			continue
+		var rel: Vector2 = (p.pos as Vector2) - my_pos
+		if rel.length() <= HEAVY_PRESSURE_DIST or (rel.length() <= PRESSURE_DIST and rel.x * att > 0.0):
+			return true
+	return false
 
 ## Tira si está a ≤ SHOOT_RANGE del arco rival y ve la boca del arco con un
 ## ángulo de al menos SHOOT_MIN_ANGLE_DEG (desde muy abierto no tira).
@@ -172,10 +236,13 @@ static func base_pos(me: Dictionary, ball: Vector2, forward := 0.0) -> Vector2:
 		clampf(bz, -FutbolField.HALF_W + 1.0, FutbolField.HALF_W - 1.0))
 
 ## Compañero de campo más libre a distancia de pase; los humanos libres tienen
-## bonus, los marcados no. Penaliza líneas de pase tapadas. -1 si no hay.
+## bonus, los marcados no. Premia avanzar (FORWARD_WEIGHT por metro), castiga el
+## pase hacia atrás salvo con un rival encima, y las líneas de pase tapadas.
+## -1 si no hay.
 static func _most_open_mate(me: Dictionary, s: Dictionary, min_dist: float) -> int:
 	var my_pos: Vector2 = me.pos
 	var att := FutbolRules.attack_sign(me.team)
+	var heavy := _nearest_opponent_dist(me, s) <= HEAVY_PRESSURE_DIST
 	var best := -1
 	var best_score := -INF
 	for p in s.players:
@@ -194,7 +261,10 @@ static func _most_open_mate(me: Dictionary, s: Dictionary, min_dist: float) -> i
 			space = minf(space, pos.distance_to(qpos))
 			if _dist_to_segment(qpos, my_pos, pos) < LANE_WIDTH:
 				lane_blocked = true
-		var score := minf(space, 10.0) + pos.x * att * 0.1
+		var gain := (pos.x - my_pos.x) * att
+		var score := minf(space, 10.0) + gain * FORWARD_WEIGHT
+		if gain < 0.0 and not heavy:
+			score -= BACK_PASS_PENALTY
 		if p.human and space >= FREE_SPACE:
 			score += HUMAN_BONUS
 		if lane_blocked:
@@ -203,6 +273,9 @@ static func _most_open_mate(me: Dictionary, s: Dictionary, min_dist: float) -> i
 			best_score = score
 			best = p.slot
 	return best
+
+static func _clamp_field(p: Vector2) -> Vector2:
+	return Vector2(clampf(p.x, -FutbolField.HALF_L, FutbolField.HALF_L), clampf(p.y, -FutbolField.HALF_W, FutbolField.HALF_W))
 
 static func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
@@ -217,12 +290,13 @@ static func _nearest_opponent_dist(me: Dictionary, s: Dictionary) -> float:
 			d = minf(d, my_pos.distance_to(p.pos))
 	return d
 
-## Más cercano a `to` del equipo `team` (sin arqueros). include_humans=false: solo IA.
-static func _nearest(players: Array, to: Vector2, team: String, include_humans: bool) -> Dictionary:
+## Más cercano a `to` del equipo `team` (sin arqueros ni `exclude`).
+## include_humans=false: solo IA.
+static func _nearest(players: Array, to: Vector2, team: String, include_humans: bool, exclude := -1) -> Dictionary:
 	var best := {}
 	var bd := INF
 	for p in players:
-		if p.team != team or p.role == "gk" or (not include_humans and p.human):
+		if p.team != team or p.role == "gk" or p.slot == exclude or (not include_humans and p.human):
 			continue
 		var d: float = (p.pos as Vector2).distance_to(to)
 		if d < bd:
