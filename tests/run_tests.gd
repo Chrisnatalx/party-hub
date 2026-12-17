@@ -3,8 +3,30 @@
 extends SceneTree
 
 const TEST_DIR := "res://tests/unit/"
+const WATCHDOG_SECONDS := 180.0
+
+## Captura errores de runtime (script errors, push_error). Los warnings no cuentan.
+class ErrorCatcher extends Logger:
+	var count := 0
+	var messages: Array[String] = []
+
+	func reset() -> void:
+		count = 0
+		messages.clear()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array) -> void:
+		if error_type == Logger.ERROR_TYPE_WARNING:
+			return
+		count += 1
+		messages.append("%s (%s:%d en %s)" % [rationale if not rationale.is_empty() else code, file, line, function])
+
+var _catcher := ErrorCatcher.new()
 
 func _initialize() -> void:
+	OS.add_logger(_catcher)
+	create_timer(WATCHDOG_SECONDS).timeout.connect(func() -> void:
+		print("TIMEOUT: los tests tardaron más de %d s" % int(WATCHDOG_SECONDS))
+		quit(1))
 	_run.call_deferred()
 
 func _run() -> void:
@@ -21,14 +43,28 @@ func _run() -> void:
 			print("  FAIL %s :: no se pudo cargar (error de parseo)" % file)
 			continue
 		var seen := {}
+		var found := 0
 		for m in script.get_script_method_list():
 			var method: String = m.name
 			if not method.begins_with("test_") or seen.has(method):
 				continue
 			seen[method] = true
-			var t: TestCase = script.new()
+			found += 1
+			var inst = script.new()
+			if not (inst is TestCase):
+				failed += 1
+				print("  FAIL %s :: no extiende TestCase" % file)
+				if inst is Node:
+					inst.free()
+				elif inst is Object and not (inst is RefCounted):
+					inst.free()
+				break
+			var t: TestCase = inst
 			root.add_child(t)
+			_catcher.reset()
 			await t.call(method)
+			for msg in _catcher.messages:
+				t._errors.append("error de ejecución: " + msg)
 			if t._errors.is_empty():
 				passed += 1
 				print("  ok   %s :: %s" % [file, method])
@@ -39,5 +75,8 @@ func _run() -> void:
 					print("         " + e)
 			t.queue_free()
 			await process_frame
+		if found == 0:
+			failed += 1
+			print("  FAIL %s :: sin tests" % file)
 	print("\n%d ok, %d fallaron" % [passed, failed])
 	quit(1 if failed > 0 else 0)
