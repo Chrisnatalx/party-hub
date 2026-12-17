@@ -9,7 +9,8 @@ const BALL_RADIUS := 0.6
 const MOVE_FORCE := 14.0
 const DASH_IMPULSE := 9.0
 const DASH_COOLDOWN := 1.5
-const FALL_Y := -6.0
+const FALL_Y := -1.0  # la bolita apoyada está en y≈0,6: debajo de -1 ya se cayó
+const HIDE_Y := -8.0  # se la deja ver caer y se oculta acá
 const COUNTDOWN := 3.0
 const ROUND_END_PAUSE := 3.0
 const ROUND_TIME_LIMIT := 60.0
@@ -61,6 +62,7 @@ func _physics_process(delta: float) -> void:
 	if rules == null:
 		return
 	phase_time += delta
+	_hide_fallen()
 	match phase:
 		Phase.COUNTDOWN:
 			_hud.text = str(ceili(COUNTDOWN - phase_time))
@@ -73,9 +75,10 @@ func _physics_process(delta: float) -> void:
 			if phase_time > 0.8:
 				_hud.text = ""
 			for id in rules.alive.duplicate():
-				_drive(id, delta)
 				if balls[id].global_position.y < FALL_Y:
 					_eliminate(id)
+				else:
+					_drive(id, delta)
 			if phase_time >= ROUND_TIME_LIMIT:
 				rules.timeout_round()
 			if rules.round_over:
@@ -91,8 +94,12 @@ func _physics_process(delta: float) -> void:
 func _drive(id: int, delta: float) -> void:
 	var st: Dictionary = inputs[id]
 	var ball: RigidBody3D = balls[id]
-	ball.apply_central_force(Vector3(st.dir.x, 0, st.dir.y) * MOVE_FORCE)
 	st.cooldown = maxf(st.cooldown - delta, 0.0)
+	# En el aire (fuera de la plataforma) el joystick y la embestida no empujan.
+	if Vector2(ball.global_position.x, ball.global_position.z).length() > PLATFORM_RADIUS:
+		st.dash = false
+		return
+	ball.apply_central_force(Vector3(st.dir.x, 0, st.dir.y) * MOVE_FORCE)
 	if st.dash:
 		st.dash = false
 		if st.cooldown <= 0.0:
@@ -104,9 +111,8 @@ func _drive(id: int, delta: float) -> void:
 				st.cooldown = DASH_COOLDOWN
 
 func _eliminate(id: int) -> void:
+	# Deja de contar y de recibir input, pero sigue cayendo a la vista (_hide_fallen la oculta).
 	rules.eliminate(id)
-	balls[id].freeze = true
-	balls[id].visible = false
 	send_to_player(id, {"t": "state", "text": "¡Eliminado!", "vibrate": true})
 
 func _begin_round() -> void:
@@ -127,8 +133,19 @@ func _begin_round() -> void:
 	_update_score()
 	_set_phase(Phase.COUNTDOWN)
 
+## Oculta y congela a las que ya cayeron lejos.
+func _hide_fallen() -> void:
+	for id in balls:
+		var ball: RigidBody3D = balls[id]
+		if ball.visible and ball.global_position.y < HIDE_Y:
+			ball.freeze = true
+			ball.visible = false
+
 func _end_round() -> void:
 	_set_phase(Phase.ROUND_END)
+	# Ganador decidido: los que siguen en pie se congelan hasta la próxima cuenta.
+	for id in rules.alive:
+		balls[id].freeze = true
 	var w := rules.last_round_winner
 	_hud.text = "¡Gana %s!" % _names[w] if w != -1 else ("¡Te caíste!" if rules.practice else "Empate")
 	if rules.is_match_over() and not rules.practice:
