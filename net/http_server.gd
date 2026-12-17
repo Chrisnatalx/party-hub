@@ -36,6 +36,7 @@ func _process(_delta: float) -> void:
 		var complete: bool = p.buf.contains("\r\n\r\n")
 		if complete or p.buf.length() > MAX_REQUEST or Time.get_ticks_msec() - p.since > TIMEOUT_MS:
 			if complete:
+				# put_data bloquea hasta enviar todo: los archivos de controller/ deben ser chicos (unos KB).
 				conn.put_data(build_response(p.buf))
 			conn.disconnect_from_host()
 			_pending.erase(p)
