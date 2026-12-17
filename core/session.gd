@@ -62,11 +62,13 @@ func start_game(game_id: String) -> bool:
 	state = State.PLAYING
 	game_started.emit(game)
 	game.start(match_players)
+	if state != State.PLAYING:
+		return false  # el juego terminó dentro de start()
 	var layout := game.controller_layout()
 	for p in registry.all():
 		if p.in_match:
 			_send(p.peer_id, {"t": "layout", "name": layout})
-	return true
+	return state == State.PLAYING
 
 func abort_game() -> void:
 	if state == State.PLAYING:
@@ -78,6 +80,12 @@ func send_to_player(player_id: int, msg: Dictionary) -> void:
 		_send(p.peer_id, msg)
 
 func _on_join(peer_id: int, msg: Dictionary) -> void:
+	# ¿Ese jugador ya figuraba conectado? (mismo socket que repite join, o socket viejo sin cerrar)
+	var was_connected := not registry.get_by_peer(peer_id).is_empty()
+	if not was_connected and not msg.token.is_empty():
+		for q in registry.all():
+			if q.token == msg.token:
+				was_connected = q.connected
 	var r := registry.join(peer_id, msg.name, msg.token)
 	if r.status == "full":
 		_send(peer_id, {"t": "full"})
@@ -87,15 +95,23 @@ func _on_join(peer_id: int, msg: Dictionary) -> void:
 	if state == State.PLAYING:
 		if p.in_match:
 			_send(peer_id, {"t": "layout", "name": current_game.controller_layout()})
-			current_game.on_player_reconnected(p.id)
+			if not was_connected:
+				current_game.on_player_reconnected(p.id)
 		else:
 			_send(peer_id, {"t": "wait_next"})
 	_broadcast_lobby()
 	lobby_changed.emit()
 
 func _on_game_finished(results: Array) -> void:
+	var valid := []
 	for r in results:
-		send_to_player(r.id, {"t": "result", "place": r.place, "of": results.size()})
+		if not r is Dictionary:
+			continue
+		var p := registry.get_player(int(r.get("id", -1)))
+		if not p.is_empty() and p.in_match:
+			valid.append({"id": p.id, "place": int(r.get("place", 0))})
+	for r in valid:
+		send_to_player(r.id, {"t": "result", "place": r.place, "of": valid.size()})
 	_end_game(results)
 
 func _end_game(results: Array) -> void:

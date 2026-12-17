@@ -9,9 +9,11 @@ var game: PartyGame
 
 func _init() -> void:
 	session = Session.new()
+	add_child(session)  # el runner libera el TestCase y con él a sus hijos
 	session.send_peer = func(peer_id: int, msg: Dictionary) -> void: sent.append([peer_id, msg])
 	session.register_game("fake", "Falso", func() -> PartyGame:
 		game = FakeGame.new()
+		add_child(game)
 		return game)
 
 func _msgs(peer_id: int, t: String) -> Array:
@@ -120,3 +122,61 @@ func test_si_el_host_se_va_el_siguiente_es_host() -> void:
 	_join(11, "Beto")
 	session.handle_disconnect(10)
 	assert_true(_msgs(11, "lobby").back().host)
+
+func test_resultado_malformado_no_deja_la_partida_colgada() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	game.finished.emit([{"place": 1}])
+	assert_eq(session.state, Session.State.LOBBY)
+	assert_eq(_msgs(10, "result").size(), 0)
+
+func test_of_cuenta_solo_jugadores_de_la_partida() -> void:
+	_join(10, "Ana")
+	_join(11, "Beto")
+	session.start_game("fake")
+	game.finished.emit([{"id": 2, "place": 1}, {"id": 99, "place": 2}, {"id": 1, "place": 3}])
+	assert_eq(_msgs(11, "result")[0], {"t": "result", "place": 1, "of": 2})
+	assert_eq(_msgs(10, "result")[0], {"t": "result", "place": 3, "of": 2})
+
+func test_start_game_false_si_el_juego_termina_dentro_de_start() -> void:
+	_join(10, "Ana")
+	session.register_game("instant", "Instantáneo", func() -> PartyGame:
+		var g := InstantGame.new()
+		add_child(g)
+		return g)
+	assert_false(session.start_game("instant"))
+	assert_eq(session.state, Session.State.LOBBY)
+
+func test_join_repetido_del_mismo_socket_no_reconecta_al_juego() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	_join(10, "Ana")
+	assert_eq(game.reconnected, [])
+
+func test_start_durante_partida_se_ignora() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	var first := game
+	session.handle_message(10, {"t": "start", "game": "fake"})
+	assert_true(game == first)
+	assert_eq(session.state, Session.State.PLAYING)
+
+func test_host_se_va_en_partida_y_el_siguiente_es_host_al_terminar() -> void:
+	_join(10, "Ana")
+	_join(11, "Beto")
+	session.start_game("fake")
+	session.handle_disconnect(10)
+	game.finished.emit([{"id": 2, "place": 1}, {"id": 1, "place": 2}])
+	assert_true(_msgs(11, "lobby").back().host)
+
+func test_desconexion_de_quien_entro_tarde_no_llega_al_juego() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	_join(11, "Tarde")
+	session.handle_disconnect(11)
+	assert_eq(game.disconnected, [])
+
+class InstantGame extends PartyGame:
+	func start(p_players: Array) -> void:
+		super.start(p_players)
+		finished.emit([{"id": p_players[0].id, "place": 1}])
