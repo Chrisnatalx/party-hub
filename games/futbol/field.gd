@@ -106,7 +106,9 @@ func _add_goal(node_name: String, xs: int) -> void:
 	var net_body := StaticBody3D.new()
 	net_body.name = "Red" + node_name.trim_prefix("Arco")
 	var net_phys := PhysicsMaterial.new()
-	net_phys.bounce = 0.0
+	# absorbent resta el rebote de esta superficie al de la pelota (0.5): con 0.0 no
+	# restaba nada y la pelota rebotaba; con 1.0 el rebote total queda en 0 (verificado).
+	net_phys.bounce = 1.0
 	net_phys.absorbent = true
 	net_phys.friction = 1.0
 	net_body.physics_material_override = net_phys

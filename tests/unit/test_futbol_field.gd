@@ -51,3 +51,29 @@ func test_red_con_su_propio_cuerpo() -> void:
 	f.build()
 	assert_true(f.get_node_or_null("RedRojo") != null)
 	assert_true(f.get_node_or_null("RedAzul") != null)
+
+func _tirar_a_la_red(speed: float) -> FutbolBall:
+	var f := FutbolField.new()
+	add_child(f)
+	f.build()
+	var ball := FutbolBall.new()
+	ball.setup()
+	add_child(ball)
+	ball.place(Vector3(18, 0.5, 0))
+	ball.global_position = Vector3(18, 0.5, 0)
+	ball.release()
+	ball.gravity_scale = 0.0
+	ball.linear_velocity = Vector3(speed, 0, 0)
+	for i in 30:
+		await get_tree().physics_frame
+	return ball
+
+func test_la_red_absorbe_la_pelota_a_8_ms() -> void:
+	var ball := await _tirar_a_la_red(8.0)
+	assert_eq(FutbolField.classify(ball.global_position).kind, "goal")
+	assert_true(ball.linear_velocity.x >= -0.1, "rebota: vx=%s" % ball.linear_velocity.x)
+
+func test_la_red_absorbe_la_pelota_a_26_ms() -> void:
+	var ball := await _tirar_a_la_red(26.0)
+	assert_eq(FutbolField.classify(ball.global_position).kind, "goal")
+	assert_true(ball.linear_velocity.x >= -0.1, "rebota: vx=%s" % ball.linear_velocity.x)
