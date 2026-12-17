@@ -83,6 +83,17 @@ Los mensajes inválidos o desconocidos se ignoran y se registran en el log. Nunc
 - Pantallas: cuenta regresiva 3-2-1, juego, marcador entre rondas, ganador y vuelta al lobby.
 - Los valores numéricos (fuerza, masa, radio, recarga) van en constantes ajustables. Se calibran jugando.
 
+## 4b. Juego 2: Fútbol (después de Arena)
+
+Se implementa cuando Arena esté probado en casa. Reutiliza el layout `joystick_button` y la física de bolitas.
+
+- Equipos automáticos y balanceados (con 2 a 8 jugadores, de 1 contra 1 a 4 contra 4), con colores de equipo. El nombre se mantiene encima.
+- Cancha rectangular con paredes invisibles, sin laterales ni saques: la pelota rebota. Un arco en cada extremo.
+- Botón A: **patear**. Si la pelota está cerca, recibe un impulso en la dirección del joystick. Si no, es un pique corto. Recarga de 1 s.
+- Gol: suma un punto, se muestra el festejo y todo vuelve a la posición inicial.
+- Fin: el primero en llegar a **3 goles** o el que gane a los **3 minutos**. Si hay empate, gana el próximo gol.
+- Con 1 solo jugador: modo práctica (patear al arco).
+
 ## 5. Experiencia en el celular
 
 - Unirse: nombre más botón "Entrar". El token se guarda en `localStorage` para reconectar.
@@ -116,7 +127,7 @@ Pruebas manuales del usuario: gráficos 3D, rendimiento, celulares reales, tele 
 
 ## 8. Fuera de alcance (v1)
 
-- Juegos Reflejos y Trivia (sí se dejan previstos sus layouts en el contrato).
+- Juegos Reflejos y Trivia (sí se dejan previstos sus layouts en el contrato). Fútbol se hace inmediatamente después de Arena (ver 4b).
 - Ejecutable exportado con instalador. En v1 se corre desde el editor de Godot; exportar es un paso posterior.
 - Juego por internet (solo red local).
 - Sonido y música, más allá de lo mínimo si sobra tiempo.
@@ -126,4 +137,4 @@ Pruebas manuales del usuario: gráficos 3D, rendimiento, celulares reales, tele 
 - Todos los dispositivos están en la misma red WiFi, sin aislamiento de clientes. Algunos routers o redes de invitados bloquean la comunicación entre dispositivos.
 - Falta verificar la librería de QR con licencia MIT.
 - La versión exacta de Godot 4 se fija al implementar.
-- El código se lleva a la PC del usuario mediante un repositorio de GitHub (nombre a definir).
+- El código se lleva a la PC del usuario mediante el repositorio privado de GitHub `party-hub`.
