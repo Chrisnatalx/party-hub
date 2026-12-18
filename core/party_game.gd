@@ -11,6 +11,9 @@
 ##   b = segundo botón (false si el layout no lo tiene).
 ## - `finished` se emite UNA sola vez con [{id, place}] del 1.º al último (otras claves,
 ##   como score, se ignoran). Después main libera el juego.
+## - team_game = true en juegos por equipos (Fútbol): el resultado al celular lleva
+##   team: true y place 1 = ganó su equipo, place 2 = perdió (of sigue siendo la
+##   cantidad de jugadores de la partida, que no sirve como "de N" en ese caso).
 ## - El juego arma su propia cámara, entorno y HUD (CanvasLayer); main no pone nada en 3D.
 ## - on_controller_ready(player_id): ver su comentario; es donde se mandan labels y team.
 ## - controller_layout() puede devolver "joystick_button" o "joystick_2buttons".
@@ -27,6 +30,7 @@ signal finished(results: Array)
 
 var players: Array = []  # [{id, name, color}]
 var send: Callable = Callable()  # (player_id: int, msg: Dictionary) -> void
+var team_game := false  # ver el contrato arriba
 
 func controller_layout() -> String:
 	return "joystick_button"

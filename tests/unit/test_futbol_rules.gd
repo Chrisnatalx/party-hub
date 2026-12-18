@@ -1,13 +1,14 @@
 ## Tests de las reglas del Fútbol (sin física).
 extends TestCase
 
-func test_reloj_avanza_solo_si_corre_y_muestra_minutos() -> void:
+## La pausa del reloj (festejo y preparación de saques) la decide futbol.gd:
+## test_futbol_game.gd :: test_reloj_parado_en_gol_y_preparando_saque.
+func test_reloj_muestra_minutos() -> void:
 	var r := FutbolRules.new()
 	r.tick(120.0)
 	assert_eq(r.display_minute(), 45)
-	r.clock_running = false
 	r.tick(60.0)
-	assert_eq(r.display_minute(), 45)
+	assert_eq(r.display_minute(), 67)
 
 func test_fin_con_ganador() -> void:
 	var r := FutbolRules.new()

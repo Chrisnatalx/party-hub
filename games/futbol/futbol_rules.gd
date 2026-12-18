@@ -7,12 +7,11 @@ const MATCH_SECONDS := 240.0
 
 var score := {"red": 0, "blue": 0}
 var elapsed := 0.0
-var clock_running := true
 var golden_goal := false
 var over := false
 
 func tick(delta: float) -> void:
-	if over or not clock_running:
+	if over:
 		return
 	elapsed += delta
 	if not golden_goal and elapsed >= MATCH_SECONDS:

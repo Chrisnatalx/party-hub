@@ -262,6 +262,24 @@ func test_join_con_token_desde_otro_socket_mientras_el_viejo_sigue_vivo() -> voi
 	assert_eq(game.disconnected, [])
 	assert_true(session.registry.get_player(1).connected)
 
+func test_resultado_de_juego_por_equipos_lleva_team() -> void:
+	_join(10, "Ana")
+	session.register_game("teams", "Por equipos", func() -> PartyGame:
+		game = FakeGame.new()
+		game.team_game = true
+		add_child(game)
+		return game)
+	session.start_game("teams")
+	game.finished.emit([{"id": 1, "place": 2}])
+	assert_eq(_msgs(10, "result")[0], {"t": "result", "place": 2, "of": 1, "team": true})
+
+func test_resultado_de_juego_individual_no_lleva_team() -> void:
+	_join(10, "Ana")
+	session.start_game("fake")
+	assert_false(game.team_game, "por defecto no es por equipos")
+	game.finished.emit([{"id": 1, "place": 1}])
+	assert_false(_msgs(10, "result")[0].has("team"))
+
 class EndOnReadyGame extends PartyGame:
 	func on_controller_ready(player_id: int) -> void:
 		finished.emit([{"id": player_id, "place": 1}])

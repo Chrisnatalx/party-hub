@@ -76,9 +76,6 @@ func show_message(text: String, seconds := 1.5) -> void:
 func message() -> String:
 	return _message.text
 
-func score_text() -> String:
-	return _score.text
-
 ## Llamar una vez por frame con la X de la pelota.
 func update(delta: float, ball_x: float) -> void:
 	if _message_left != INF:

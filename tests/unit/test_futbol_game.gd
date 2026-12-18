@@ -419,3 +419,53 @@ func test_humano_que_saca_se_desconecta_saca_la_ia() -> void:
 		if g.phase == g.Phase.PLAY:
 			break
 	assert_eq(g.phase, g.Phase.PLAY)
+
+func test_es_juego_por_equipos() -> void:
+	var g: PartyGame = Futbol.new()
+	add_child(g)
+	assert_true(g.team_game)
+
+## Con Session real: nadie recibe labels antes de su propio layout (el layout los
+## resetea en el celular) y on_controller_ready solo le manda a ese jugador.
+func test_labels_de_cada_jugador_llegan_despues_de_su_layout() -> void:
+	var log := []  # [peer, t]
+	var s := Session.new()
+	add_child(s)
+	s.send_peer = func(peer: int, msg: Dictionary) -> void: log.append([peer, msg.t])
+	s.register_game("futbol", "Fútbol", func() -> PartyGame:
+		var g: PartyGame = Futbol.new()
+		add_child(g)
+		return g)
+	for i in 3:
+		s.handle_message(10 + i, {"t": "join", "name": "J%d" % i, "token": ""})
+	assert_true(s.start_game("futbol"))
+	for peer in [10, 11, 12]:
+		var layout_at := -1
+		var first_labels := -1
+		var labels_count := 0
+		for i in log.size():
+			if log[i][0] != peer:
+				continue
+			if log[i][1] == "layout" and layout_at == -1:
+				layout_at = i
+			if log[i][1] == "labels":
+				labels_count += 1
+				if first_labels == -1:
+					first_labels = i
+		assert_true(layout_at >= 0 and first_labels > layout_at, "peer %d: labels después de su layout" % peer)
+		assert_eq(labels_count, 1, "peer %d: un solo labels al arrancar" % peer)
+	s.abort_game()
+
+## El reloj no corre en el festejo del gol ni mientras se prepara un saque.
+func test_reloj_parado_en_gol_y_preparando_saque() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	g._score_goal("red")
+	var t: float = g.rules.elapsed
+	await _wait(30)
+	assert_eq(g.phase, g.Phase.GOAL)
+	assert_eq(g.rules.elapsed, t, "parado en el festejo")
+	g.ball.release()
+	g.begin_restart("throw_in", "red", Vector3(5, 0, 12.7))
+	await _wait(int(g.RESTART_SETUP * 60) - 10)
+	assert_eq(g.rules.elapsed, t, "parado preparando el saque")

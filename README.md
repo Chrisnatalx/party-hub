@@ -26,6 +26,8 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 | Tab | Probar otra dirección IP (si el QR no conecta) |
 | F11 o Alt+Enter | Pantalla completa (entrar y salir) |
 
+1 y 2 se pueden apretar en cualquier momento, también durante una partida: cuentan para la próxima. Las del teclado numérico andan solo con Bloq Num activado.
+
 ## Juegos
 - **Arena**: empujá a los demás fuera de la plataforma. Joystick para moverte y **A** para embestir. Gana el primero en llegar a 3 rondas.
 - **Fútbol**: de 1 a 8 personas, repartidas en Rojo y Azul. Cada una maneja un futbolista; la IA completa los equipos (4 de campo y arquero por lado) y ataja en los dos arcos. El celular muestra el color de tu equipo y el texto de los botones cambia según la situación.

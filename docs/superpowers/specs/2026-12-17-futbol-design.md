@@ -1,7 +1,7 @@
 # Fútbol: diseño (juego 2 de Party Hub)
 
 Fecha: 2026-12-17
-Estado: aprobado en conversación, pendiente de revisión escrita
+Estado: implementado (etapa A), 2026-12-18
 Reemplaza la sección 4b del diseño de la plataforma (`2026-12-17-party-hub-design.md`).
 
 ## 1. Objetivo
@@ -203,4 +203,4 @@ Lo que quedó distinto del diseño (verificado contra el código en `games/futbo
 - Los saques de arco son raros (observado en las pruebas; no hay un conteo medido).
 - Los nombres se pisan cuando los futbolistas están amontonados.
 - En un lateral cercano a la cámara, el que saca tapa la pelota.
-- No está verificado con qué motor de física 3D corre la plataforma por defecto (Jolt o Godot Physics): `project.godot` no lo fija y el comportamiento medido (rodado, red, CCD) podría cambiar en la PC del usuario.
+- Motor de física 3D medido y fijado: las pruebas corrieron con Godot Physics, y `project.godot` lo fija (`[physics] 3d/physics_engine="GodotPhysics3D"`) para que el comportamiento medido (rodado, red, CCD) sea el mismo en la PC del usuario.

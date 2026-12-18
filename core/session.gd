@@ -123,7 +123,10 @@ func _on_game_finished(results: Array) -> void:
 		if not p.is_empty() and p.in_match:
 			valid.append({"id": p.id, "place": int(r.get("place", 0))})
 	for r in valid:
-		send_to_player(r.id, {"t": "result", "place": r.place, "of": valid.size()})
+		var msg := {"t": "result", "place": r.place, "of": valid.size()}
+		if current_game != null and current_game.team_game:
+			msg.team = true
+		send_to_player(r.id, msg)
 	_end_game(results)
 
 func _end_game(results: Array) -> void:

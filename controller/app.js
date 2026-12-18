@@ -21,6 +21,15 @@ let lastSent = 0;
 let sendTimer = null;
 let lastMsgAt = Date.now(); // último mensaje recibido de la PC
 
+// Texto del resultado. En juegos por equipos (team) place 1 = ganó el equipo.
+// Sin team: puesto individual; un place mayor que of no se muestra como "Puesto 2 de 1".
+function resultText(msg) {
+  if (msg.team) return msg.place === 1 ? '¡Ganó tu equipo! 🏆' : 'Perdió tu equipo';
+  if (msg.place === 1) return '¡Ganaste! 🏆';
+  if (msg.place > msg.of) return 'Perdiste';
+  return `Puesto ${msg.place} de ${msg.of}`;
+}
+
 function show(view) {
   for (const v of VIEWS) $('view-' + v).hidden = v !== view;
   document.body.classList.toggle('pad-mode', view === 'pad');
@@ -144,7 +153,7 @@ function handle(msg) {
       break;
     case 'result':
       resultUntil = Date.now() + 4000;
-      $('result-text').textContent = msg.place === 1 ? '¡Ganaste! 🏆' : `Puesto ${msg.place} de ${msg.of}`;
+      $('result-text').textContent = resultText(msg);
       show('result');
       clearTimeout(resultTimer);
       resultTimer = setTimeout(() => {

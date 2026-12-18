@@ -70,6 +70,9 @@ var _last_scorer := ""
 var _finished_emitted := false
 var _overlap_excepted := {}      # slot -> true: la pelota no choca con él hasta separarse
 
+func _init() -> void:
+	team_game = true
+
 func controller_layout() -> String:
 	return "joystick_2buttons"
 
@@ -118,8 +121,9 @@ func on_controller_ready(player_id: int) -> void:
 		return
 	var team: String = footballers[human_slot[player_id]].team
 	send_to_player(player_id, {"t": "team", "color": FutbolTeams.TEAM_COLORS[team], "name": FutbolTeams.TEAM_NAMES[team]})
+	# Solo a este jugador: a los demás todavía puede no haberles llegado su layout.
 	_labels_sent.erase(player_id)
-	_sync_labels()
+	_send_labels(player_id)
 
 func on_player_disconnected(player_id: int) -> void:
 	if not human_slot.has(player_id):
@@ -171,7 +175,7 @@ func _physics_process(delta: float) -> void:
 	if rules == null:
 		return
 	phase_time += delta
-	# Única compuerta del reloj (rules.clock_running queda siempre en true): corre en juego y
+	# Única compuerta del reloj: corre en juego y
 	# durante el saque, no en festejos ni mientras se prepara un saque (spec 4.5).
 	if phase == Phase.PLAY or (phase == Phase.RESTART and phase_time >= RESTART_SETUP):
 		rules.tick(delta)
@@ -602,13 +606,19 @@ func _labels_for(f: Footballer) -> Array:
 
 func _sync_labels() -> void:
 	for id in human_slot:
-		var f: Footballer = footballers[human_slot[id]]
-		if not f.human_connected:
-			continue
-		var want := _labels_for(f)
-		if _labels_sent.get(id, []) != want:
-			_labels_sent[id] = want
-			send_to_player(id, {"t": "labels", "a": want[0], "b": want[1]})
+		_send_labels(id)
+
+## Manda los textos de los botones a un humano conectado si cambiaron.
+func _send_labels(id: int) -> void:
+	if not human_slot.has(id):
+		return
+	var f: Footballer = footballers[human_slot[id]]
+	if not f.human_connected:
+		return
+	var want := _labels_for(f)
+	if _labels_sent.get(id, []) != want:
+		_labels_sent[id] = want
+		send_to_player(id, {"t": "labels", "a": want[0], "b": want[1]})
 
 func _update_hud(delta: float) -> void:
 	var clock := "GOL DE ORO" if rules.golden_goal else "%d'" % rules.display_minute()

@@ -23,8 +23,8 @@ var last_touch_team := ""        # "red" | "blue" | ""
 var last_touch_slot := -1
 var cooldown := 0.0              # tras patear, nadie la toma
 var _carrying := false           # distingue "sin dueño" de "dueño liberado"
-var _excepted: PhysicsBody3D = null
-var _sweep: PhysicsShapeQueryParameters3D = null  # se crea una vez  # el que pateó: no choca con él durante la recarga
+var _excepted: PhysicsBody3D = null  # el que pateó: no choca con él durante la recarga
+var _sweep: PhysicsShapeQueryParameters3D = null  # consulta de barrido; se crea una vez
 
 func setup() -> void:
 	name = "Pelota"
