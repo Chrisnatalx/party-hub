@@ -20,7 +20,8 @@ const SLIDE_HIT_DIST := 1.0
 const SLIDE_KICK_SPEED := 8.0
 const LOST_BALL_TACKLE_CD := 0.6  # el que pierde la pelota en un quite no puede devolverlo enseguida
 const FORWARD_PASS_SPEED := 12.0  # pase sin receptor
-const PASS_LEAD := 1.0            # el pase va un poco adelante del receptor
+const PASS_LEAD := 1.0            # el pase va hasta esto adelante del receptor...
+const PASS_LEAD_FULL_AT := 10.0   # ...si está a esta distancia o más (cerca, a los pies)
 const GK_HOLD := 1.0              # el arquero IA retiene la pelota antes de pasar
 const GK_SAVE_RADIUS := 1.6
 const GK_SAFE_SPEED := 24.0       # más rápido: ataja con GK_FAST_SAVE_CHANCE
@@ -30,6 +31,9 @@ const TAKE_MAX_Y := 1.0           # más alta no se controla
 const AI_SHOT_CHARGE_MIN := 0.6
 const AI_SHOT_CHARGE_MAX := 0.85
 const AI_NEAR_POST_CHANCE := 0.25
+const CLEAR_SPEED := 16.0         # despeje de la IA: horizontal
+const CLEAR_UP := 6.0             # y hacia arriba (~1,2 s de vuelo)
+const CLEAR_WING := 0.8           # cuánto se abre a la banda
 const KICKOFF_DIST := 0.7         # el que saca, detrás de la pelota (no encima)
 const LABELS_PLAY_BALL := ["Pase", "Tiro"]
 const LABELS_PLAY_NO_BALL := ["Quitar", "Barrida"]
@@ -280,7 +284,8 @@ func _do_pass(f: Footballer, it: Dictionary) -> void:
 	var v: Vector2
 	if target >= 0 and footballers.has(target):
 		var r: Footballer = footballers[target]
-		var aim := r.plane_pos() + r.facing * PASS_LEAD
+		var lead := PASS_LEAD * clampf(from.distance_to(r.plane_pos()) / PASS_LEAD_FULL_AT, 0.0, 1.0)
+		var aim := r.plane_pos() + r.facing * lead
 		v = (aim - from).normalized() * PassLogic.pass_speed(from.distance_to(aim))
 	else:
 		target = -1
@@ -292,6 +297,9 @@ func _do_shoot(f: Footballer, it: Dictionary) -> void:
 		return
 	var charge: float = float(it.get("charge", 0.0))
 	var stick: Vector2 = it.get("stick", Vector2.ZERO)
+	if f.is_ai() and is_equal_approx(charge, AiBrain.CLEAR_CHARGE):
+		_clear(f, stick.y)
+		return
 	if f.is_ai() and is_equal_approx(charge, AiBrain.SHOOT_CHARGE):
 		charge = rng.randf_range(AI_SHOT_CHARGE_MIN, AI_SHOT_CHARGE_MAX)
 		if absf(stick.y) > 0.3 and rng.randf() < AI_NEAR_POST_CHANCE:
@@ -300,6 +308,14 @@ func _do_shoot(f: Footballer, it: Dictionary) -> void:
 	var target := PassLogic.shot_target(goal_x, stick.y, charge, rng.randf())
 	var dir := (target - ball.global_position).normalized()
 	_kick(f, dir * PassLogic.shot_speed(charge), -1)
+
+## Despeje de la IA: por arriba (pasa sobre los que están cerca) hacia adelante
+## y hacia la banda side (signo de z; 0 = la del lado de la pelota).
+func _clear(f: Footballer, side: float) -> void:
+	if absf(side) < 0.3:
+		side = 1.0 if ball.global_position.z >= 0.0 else -1.0
+	var dir := (FutbolPlacement.attack_dir(f.team) + Vector2(0.0, signf(side) * CLEAR_WING)).normalized()
+	_kick(f, Vector3(dir.x, 0.0, dir.y) * CLEAR_SPEED + Vector3.UP * CLEAR_UP, -1)
 
 ## El arquero IA no suelta la pelota antes de GK_HOLD.
 func _gk_holding(f: Footballer) -> bool:

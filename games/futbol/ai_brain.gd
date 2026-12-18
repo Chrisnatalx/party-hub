@@ -22,8 +22,10 @@ extends RefCounted
 const SHOOT_RANGE := 14.0
 ## Ángulo mínimo con que se ve la boca del arco (entre los dos palos) para tirar.
 const SHOOT_MIN_ANGLE_DEG := 12.0
+const SHOT_LANE_WIDTH := 1.0     # rival a menos de esto de la línea de tiro la tapa
 const SHOOT_CHARGE := 0.7         # < PassLogic.OVERCHARGE_FROM: tiro sin error, a ras
 const CLEAR_CHARGE := 0.5         # despeje (saque o arquero) sin compañeros a tiro
+const GK_PRESSURE_DIST := 6.0     # arquero con un rival a esto o menos: despeja por arriba
 ## Presión para pasar: un rival a ≤ HEAVY_PRESSURE_DIST en cualquier dirección,
 ## o a ≤ PRESSURE_DIST adelante (hacia el arco rival). Uno que viene de atrás a
 ## 3 m no alcanza: mejor seguir conduciendo.
@@ -157,10 +159,33 @@ static func _pass_or_clear(me: Dictionary, s: Dictionary) -> Dictionary:
 static func _goalkeeper(me: Dictionary, s: Dictionary, out: Dictionary) -> Dictionary:
 	var my_pos: Vector2 = me.pos
 	if s.owner_slot == me.slot:
-		out.intent = _pass_or_clear(me, s)
+		out.intent = _gk_distribute(me, s)
 		return out
 	out.move = _dir_soft(my_pos, gk_target(me, s.ball))
 	return out
+
+## Arquero con la pelota: con un rival a ≤ GK_PRESSURE_DIST despeja hacia el lado
+## contrario a ese rival; si no, pasa al más libre con la línea de pase libre; sin
+## ninguno, despeja. (Medido: con pase corto obligado, el delantero rival parado
+## al lado del arquero lo cortaba y tiraba en un ciclo sin fin.)
+static func _gk_distribute(me: Dictionary, s: Dictionary) -> Dictionary:
+	var my_pos: Vector2 = me.pos
+	var opp := {}
+	var opp_d := INF
+	for p in s.players:
+		if p.team != me.team and my_pos.distance_to(p.pos) < opp_d:
+			opp = p
+			opp_d = my_pos.distance_to(p.pos)
+	var side := 1.0
+	if not opp.is_empty() and absf((opp.pos as Vector2).y - my_pos.y) > 0.05:
+		side = -signf((opp.pos as Vector2).y - my_pos.y)
+	if opp_d > GK_PRESSURE_DIST:
+		var mate := _most_open_mate(me, s, MIN_PASS_DIST, true)
+		if mate == -1:
+			mate = _most_open_mate(me, s, 0.0, true)
+		if mate != -1:
+			return {"kind": "pass", "target": mate}
+	return {"kind": "shoot", "charge": CLEAR_CHARGE, "stick": Vector2(0.0, side)}
 
 ## Sobre su línea, siguiendo la Z de la pelota dentro del ancho del arco.
 static func gk_target(me: Dictionary, ball: Vector2) -> Vector2:
@@ -172,8 +197,15 @@ static func _with_ball(me: Dictionary, s: Dictionary, out: Dictionary) -> Dictio
 	var my_pos: Vector2 = me.pos
 	var ball: Vector2 = s.ball
 	if can_shoot(me.team, ball):
-		out.intent = _shot(me, s)
-		return out
+		# Con un rival de campo tapando la línea al palo elegido prueba el otro;
+		# si los dos están tapados no tira (el tiro rebotaría en él: córner).
+		var shot := _shot(me, s)
+		var side: float = (shot.stick as Vector2).y
+		for z in [side, -side]:
+			if _shot_lane_clear(me, s, z):
+				shot.stick = Vector2(0.0, z)
+				out.intent = shot
+				return out
 	if _under_pressure(me, s) and float(s.get("owner_time", INF)) >= FIRST_TOUCH:
 		var mate := _most_open_mate(me, s, MIN_PASS_DIST)
 		if mate != -1:
@@ -232,6 +264,16 @@ static func _shot(me: Dictionary, s: Dictionary) -> Dictionary:
 		side = 1.0 if int(me.slot) % 2 == 0 else -1.0
 	return {"kind": "shoot", "charge": SHOOT_CHARGE, "stick": Vector2(0.0, side)}
 
+## ¿Ningún rival de campo a menos de SHOT_LANE_WIDTH de la línea entre la pelota
+## y el palo `side` (signo de z; 0 = centro)? El arquero no cuenta: para eso tira.
+static func _shot_lane_clear(me: Dictionary, s: Dictionary, side: float) -> bool:
+	var ball: Vector2 = s.ball
+	var target := Vector2(FutbolRules.attack_sign(me.team) * FutbolField.HALF_L, side * PassLogic.SHOT_SIDE_Z)
+	for p in s.players:
+		if p.team != me.team and p.role != "gk" and _dist_to_segment(p.pos, ball, target) < SHOT_LANE_WIDTH:
+			return false
+	return true
+
 ## Base por rol, en coordenadas del equipo, desplazada hacia la pelota. `forward`
 ## la adelanta en el sentido de ataque. Siempre dentro de la cancha.
 static func base_pos(me: Dictionary, ball: Vector2, forward := 0.0) -> Vector2:
@@ -247,7 +289,8 @@ static func base_pos(me: Dictionary, ball: Vector2, forward := 0.0) -> Vector2:
 ## bonus, los marcados no. Premia avanzar (FORWARD_WEIGHT por metro), castiga el
 ## pase hacia atrás salvo con un rival encima, y las líneas de pase tapadas.
 ## -1 si no hay.
-static func _most_open_mate(me: Dictionary, s: Dictionary, min_dist: float) -> int:
+## clear_lane: descarta (no solo castiga) las líneas de pase tapadas.
+static func _most_open_mate(me: Dictionary, s: Dictionary, min_dist: float, clear_lane := false) -> int:
 	var my_pos: Vector2 = me.pos
 	var att := FutbolRules.attack_sign(me.team)
 	var heavy := _nearest_opponent_dist(me, s) <= HEAVY_PRESSURE_DIST
@@ -276,6 +319,8 @@ static func _most_open_mate(me: Dictionary, s: Dictionary, min_dist: float) -> i
 		if p.human and space >= FREE_SPACE:
 			score += HUMAN_BONUS
 		if lane_blocked:
+			if clear_lane:
+				continue
 			score -= LANE_PENALTY
 		if score > best_score:
 			best_score = score

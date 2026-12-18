@@ -415,3 +415,36 @@ func test_pase_desviado_ya_no_tiene_destinatario() -> void:
 	assert_true(AiBrain.decide(nearer, s).move.x <= 0.5, "va hacia el destinatario: el compañero no la busca")
 	s.ball_vel = Vector2(-10, 0)  # rebotó: se aleja del destinatario
 	assert_true(AiBrain.decide(nearer, s).move.x < -0.9, "pelota suelta: va el más cercano")
+
+func test_no_tira_si_un_defensor_tapa_los_dos_palos() -> void:
+	var me := _p(1, "red", "fwd", 10, 0)
+	var wall := _p(6, "blue", "def", 12, 0)  # pegado a la línea de tiro de los dos palos
+	var d := AiBrain.decide(me, _snap(Vector2(10.7, 0), 1, [me, wall]))
+	assert_true(d.intent.get("kind", "") != "shoot", "no tira contra el defensor")
+
+func test_con_un_palo_tapado_tira_al_otro() -> void:
+	var me := _p(1, "red", "fwd", 10, 0)
+	var gk := _p(5, "blue", "gk", 19.2, -1.0)        # elige el palo +z (lejos del arquero)
+	var wall := _p(6, "blue", "def", 15.5, 0.9)      # tapa el palo +z
+	var d := AiBrain.decide(me, _snap(Vector2(10.7, 0), 1, [me, gk, wall]))
+	assert_eq(d.intent.get("kind", ""), "shoot")
+	assert_true(d.intent.stick.y < 0.0, "tira al palo libre")
+
+## Arquero con la pelota y un rival encima: despeja (por arriba, en futbol.gd)
+## hacia el lado contrario al rival, en vez de un pase corto que le cortan.
+func test_arquero_presionado_despeja_lejos_del_rival() -> void:
+	var gk := _p(5, "blue", "gk", 19.2, -1.0)
+	var mate := _p(7, "blue", "mid", 10, 5)
+	var rival := _p(4, "red", "fwd", 18.0, -1.5)
+	var d := AiBrain.decide(gk, _snap(Vector2(18.5, -1.0), 5, [gk, mate, rival]))
+	assert_eq(d.intent.get("kind", ""), "shoot")
+	assert_eq(d.intent.charge, AiBrain.CLEAR_CHARGE)
+	assert_true(d.intent.stick.y > 0.0, "hacia el lado sin rival (+z)")
+
+## Sin rival cerca pero con la línea de pase tapada, tampoco pasa por ahí.
+func test_arquero_no_pasa_por_una_linea_tapada() -> void:
+	var gk := _p(0, "red", "gk", -19, 0)
+	var mate := _p(1, "red", "def", -10, 0)
+	var rival := _p(9, "blue", "fwd", -14, 0.3)  # en la línea, a 5 m del arquero
+	var d := AiBrain.decide(gk, _snap(Vector2(-18.3, 0), 0, [gk, mate, rival]))
+	assert_true(d.intent.get("kind", "") != "pass" or d.intent.target != 1, "no pasa por la línea tapada")

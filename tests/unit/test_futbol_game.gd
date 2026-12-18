@@ -331,3 +331,37 @@ func test_tiro_desviado_por_defensor_al_fondo_es_corner() -> void:
 	assert_eq(g.phase, g.Phase.RESTART)
 	assert_eq(g.restart.kind, "corner")
 	assert_eq(g.restart.team, "red")
+
+## El despeje de la IA sale por arriba y hacia una banda (no al medio).
+func test_despeje_de_la_ia_va_por_arriba_y_a_la_banda() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var ai: Footballer = _find(g, "blue", "def")  # el arquero además retiene 1 s
+	ai.place_at(Vector2(16, 0))
+	g.ball.release()
+	g.ball.place(Vector3(15.3, 0, 0))
+	g.ball.take(ai)
+	g._exec(ai, {"kind": "shoot", "charge": AiBrain.CLEAR_CHARGE, "stick": Vector2(0, 1)})
+	var v: Vector3 = g.ball.get_velocity()
+	assert_true(v.y > 3.0, "por arriba")
+	assert_true(v.x < -5.0, "hacia adelante (Azul ataca a -X)")
+	assert_true(v.z > 3.0, "hacia la banda pedida")
+
+## Un pase corto llega al compañero (la anticipación no lo manda de largo).
+func test_pase_corto_llega_al_companero() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var mate: Footballer = _find(g, "red", "def")
+	me.place_at(Vector2(-10, 8))
+	mate.place_at(Vector2(-8, 8))
+	mate.facing = Vector2(0, -1)  # mira de costado: la anticipación lo desviaría
+	g.ball.place(Vector3(-9.3, 0, 8))
+	g.ball.take(me)
+	g.on_input(1, {"x": 1.0, "y": 0.0, "a": true, "b": false})
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": false})
+	for i in 60:
+		await get_tree().physics_frame
+		if g.ball.owner_player == mate:
+			break
+	assert_eq(g.ball.owner_player, mate)
