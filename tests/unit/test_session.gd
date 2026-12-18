@@ -214,6 +214,63 @@ func test_desconexion_de_quien_entro_tarde_no_llega_al_juego() -> void:
 	session.handle_disconnect(11)
 	assert_eq(game.disconnected, [])
 
+func test_juego_que_termina_en_on_controller_ready_no_arranca() -> void:
+	_join(10, "Ana")
+	_join(11, "Beto")
+	var ended := []
+	session.game_finished.connect(func(r): ended.append(r))
+	session.register_game("ready_end", "Termina en ready", func() -> PartyGame:
+		var g := EndOnReadyGame.new()
+		add_child(g)
+		return g)
+	assert_false(session.start_game("ready_end"))
+	assert_eq(session.state, Session.State.LOBBY)
+	assert_true(session.current_game == null)
+	assert_eq(ended.size(), 1, "game_finished una sola vez")
+	assert_eq(_msgs(11, "layout").size(), 0, "no sigue mandando layouts después de terminar")
+	assert_true(_msgs(10, "lobby").size() >= 2, "vuelve a mandar el lobby")
+
+func test_juego_que_termina_en_on_player_reconnected_vuelve_al_lobby() -> void:
+	_join(10, "Ana")
+	var token: String = _msgs(10, "welcome")[0].token
+	session.register_game("reconn_end", "Termina al reconectar", func() -> PartyGame:
+		game = EndOnReconnectGame.new()
+		add_child(game)
+		return game)
+	assert_true(session.start_game("reconn_end"))
+	session.handle_disconnect(10)
+	_join(20, "Ana", token)
+	assert_eq(session.state, Session.State.LOBBY)
+	assert_eq(game.reconnected, [1])
+	assert_eq(game.controller_ready, [1], "no llama on_controller_ready después de terminar")
+	assert_eq(_msgs(20, "welcome")[0].id, 1)
+	assert_true(_msgs(20, "lobby").back().host, "recibe el lobby como host")
+
+func test_join_con_token_desde_otro_socket_mientras_el_viejo_sigue_vivo() -> void:
+	# Socket zombi: el celular reconecta (peer 20) antes de que se cierre el viejo (peer 10).
+	_join(10, "Ana")
+	var token: String = _msgs(10, "welcome")[0].token
+	session.start_game("fake")
+	_join(20, "Ana", token)
+	assert_eq(game.reconnected, [], "nunca estuvo desconectado: no es reconexión")
+	assert_eq(game.controller_ready, [1, 1])
+	assert_eq(_msgs(20, "welcome")[0].id, 1)
+	assert_eq(_msgs(20, "layout").size(), 1)
+	assert_true(_idx(20, "layout") >= 0 and _idx(20, "layout") < _idx(20, "ready_probe"), "layout antes del ready_probe")
+	# Cuando por fin se cierra el socket viejo, no desconecta al jugador.
+	session.handle_disconnect(10)
+	assert_eq(game.disconnected, [])
+	assert_true(session.registry.get_player(1).connected)
+
+class EndOnReadyGame extends PartyGame:
+	func on_controller_ready(player_id: int) -> void:
+		finished.emit([{"id": player_id, "place": 1}])
+
+class EndOnReconnectGame extends FakeGame:
+	func on_player_reconnected(player_id: int) -> void:
+		super.on_player_reconnected(player_id)
+		finished.emit([{"id": player_id, "place": 1}])
+
 class InstantGame extends PartyGame:
 	func start(p_players: Array) -> void:
 		super.start(p_players)

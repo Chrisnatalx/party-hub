@@ -21,6 +21,10 @@ func register_game(id: String, display_name: String, factory: Callable) -> void:
 	_games[id] = {"name": display_name, "factory": factory}
 	_game_order.append(id)
 
+## Nombre visible de un juego registrado ("" si no existe).
+func game_name(id: String) -> String:
+	return _games[id].name if _games.has(id) else ""
+
 func handle_message(peer_id: int, msg: Dictionary) -> void:
 	match msg.t:
 		"join":

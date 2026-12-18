@@ -10,6 +10,8 @@ var _url := Label.new()
 var _slots: Array = []  # [{panel: PanelContainer, label: Label}]
 var _error := Label.new()
 var _ip_hint := Label.new()
+var _help := Label.new()
+var _selected_name := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -57,7 +59,10 @@ func _ready() -> void:
 		panel.add_child(label)
 		right.add_child(panel)
 		_slots.append({"panel": panel, "label": label})
-	right.add_child(_title("★ = anfitrión: elige el juego desde el celular  ·  Enter = empezar", 24))
+	_help.add_theme_font_size_override("font_size", 24)
+	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	right.add_child(_help)
+	_update_help()
 
 	_error.add_theme_font_size_override("font_size", 36)
 	_error.add_theme_color_override("font_color", Color("#ff6b6b"))
@@ -94,6 +99,18 @@ func set_players(players: Array, host_id: int) -> void:
 			slot.label.text = ("★ " if p.id == host_id else "") + p.name
 			slot.label.modulate = Color(1, 1, 1, 1.0 if p.connected else 0.45)
 		slot.panel.add_theme_stylebox_override("panel", style)
+
+## Nombre del juego que arranca Enter (lo elige main.gd con las teclas 1 y 2).
+func set_selected_game(display_name: String) -> void:
+	_selected_name = display_name
+	_update_help()
+
+func help_text() -> String:
+	return _help.text
+
+func _update_help() -> void:
+	var enter := "Enter = empezar (%s)" % _selected_name if _selected_name != "" else "Enter = empezar"
+	_help.text = "★ = anfitrión elige desde el celular  ·  1 = Arena  2 = Fútbol  ·  " + enter
 
 func show_error(text: String) -> void:
 	_error.text = text

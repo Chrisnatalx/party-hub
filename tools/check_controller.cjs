@@ -1,6 +1,6 @@
 // Abre la página del control como iPhone 13 (host) y Pixel 7, se une y arranca la partida.
 // Requiere una instancia de Godot recién arrancada (godot --headless --path .): la sala debe estar vacía.
-// Uso: node tools/check_controller.cjs   (GAME=arena por defecto, GAME=futbol prueba los dos botones; capturas en SHOTS_DIR o en el directorio temporal del sistema)
+// Uso: node tools/check_controller.cjs   (GAME=arena por defecto, GAME=futbol prueba los dos botones, labels y barra de equipo; capturas en SHOTS_DIR o en el directorio temporal del sistema, con futbol también futbol-pad-iphone.png y futbol-pad-pixel.png)
 const { chromium, devices } = require('playwright');
 const BASE = 'http://127.0.0.1:8080/';
 const GAME = process.env.GAME || 'arena';
@@ -69,6 +69,35 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     const bs = (await a.evaluate(() => window.__inputs)).map((m) => m.b);
     if (!bs.includes(true) || bs[bs.length - 1] !== false) throw new Error('B no mandó true y luego false: ' + bs);
     console.log('  ok  futbol: B visible y manda b:true / b:false');
+    await b.setViewportSize({ width: 915, height: 412 });
+    // Pasado el saque inicial (2 s), los botones dicen qué hacen (en el saque: "–").
+    for (const pg of [a, b]) {
+      await pg.waitForFunction(() => {
+        const t = document.querySelector('#btn-a').textContent;
+        return t !== 'A' && t !== '–';
+      }, null, { timeout: 8000 });
+    }
+    const PAIRS = [['Pase', 'Tiro'], ['Quitar', 'Barrida']];
+    for (const [pg, name] of [[a, 'iPhone'], [b, 'Pixel']]) {
+      const info = await pg.evaluate(() => {
+        const bar = document.querySelector('#team-bar');
+        return {
+          a: document.querySelector('#btn-a').textContent,
+          b: document.querySelector('#btn-b').textContent,
+          barHidden: bar.hidden,
+          barColor: getComputedStyle(bar).backgroundColor,
+        };
+      });
+      if (!PAIRS.some(([x, y]) => info.a === x && info.b === y)) throw new Error(`${name}: labels inesperados ${JSON.stringify(info)}`);
+      if (info.barHidden || !/^rgb\(/.test(info.barColor)) throw new Error(`${name}: falta la barra de equipo ${JSON.stringify(info)}`);
+      const boxA = await pg.locator('#btn-a').boundingBox();
+      const boxB = await pg.locator('#btn-b').boundingBox();
+      const overlap = boxA.x < boxB.x + boxB.width && boxB.x < boxA.x + boxA.width && boxA.y < boxB.y + boxB.height && boxB.y < boxA.y + boxA.height;
+      if (overlap || !(boxA.x < boxB.x && boxA.y > boxB.y)) throw new Error(`${name}: A tiene que ir abajo a la izquierda de B sin tocarse: A=${JSON.stringify(boxA)} B=${JSON.stringify(boxB)}`);
+      console.log(`  ok  futbol ${name}: botones "${info.a}" / "${info.b}", barra ${info.barColor}, A abajo-izquierda de B`);
+    }
+    await a.screenshot({ path: `${OUT}/futbol-pad-iphone.png` });
+    await b.screenshot({ path: `${OUT}/futbol-pad-pixel.png` });
   } else {
     if (await a.isVisible('#btn-b')) throw new Error('#btn-b debería estar oculto en arena');
     if (await a.evaluate(() => document.body.classList.contains('two-buttons'))) throw new Error('body.two-buttons no va en arena');
@@ -111,6 +140,11 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
   if (sockets.length !== 1) throw new Error(`esperaba 1 reconexión, hubo ${sockets.length}`);
   if (!sent.some((p) => JSON.parse(p).t === 'join')) throw new Error('la reconexión no mandó join');
   console.log('  ok  al volver con socket zombi reconecta una sola vez');
+  if (GAME === 'futbol') {
+    // El layout nuevo resetea textos y barra; el juego los vuelve a mandar.
+    await a.waitForFunction(() => !document.querySelector('#team-bar').hidden && document.querySelector('#btn-a').textContent !== 'A', null, { timeout: 5000 });
+    console.log('  ok  futbol: tras reconectar vuelven la barra de equipo y los textos');
+  }
 
   if (errors.length) throw new Error('errores en la página: ' + errors.join(' | '));
   console.log('  ok  sin errores en la página');

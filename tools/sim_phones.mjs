@@ -1,8 +1,11 @@
 // Simula 9 celulares contra el juego corriendo (godot --headless --path .).
-// Uso: node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
+// Uso: [GAME=arena|futbol] node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
 // Necesita una instancia de Godot recién arrancada: la sala debe estar vacía (lobby, sin partida).
 const host = process.argv[2] ?? '127.0.0.1';
 const URL = `ws://${host}:8081`;
+const GAME = process.env.GAME || 'arena';
+const LAYOUT = { arena: 'joystick_button', futbol: 'joystick_2buttons' }[GAME];
+if (!LAYOUT) throw new Error('GAME debe ser arena o futbol');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function phone(name, token = '') {
@@ -43,19 +46,34 @@ const hostLobby = phones[0].msgs.filter((m) => m.t === 'lobby').at(-1);
 const otherLobby = phones[1].msgs.filter((m) => m.t === 'lobby').at(-1);
 check(hostLobby.host === true && otherLobby.host === false, 'el primero es host y el segundo no');
 
-phones[1].send({ t: 'start', game: hostLobby.games[0].id });
+check(hostLobby.games.some((g) => g.id === GAME), `el lobby ofrece "${GAME}" (${hostLobby.games.map((g) => g.id).join(', ')})`);
+phones[1].send({ t: 'start', game: GAME });
 await sleep(400);
 check(!phones[1].msgs.some((m) => m.t === 'layout'), 'un no-host no puede arrancar');
 
-phones[0].send({ t: 'start', game: hostLobby.games[0].id });
+phones[0].send({ t: 'start', game: GAME });
 const layouts = await Promise.all(phones.map((p) => p.waitFor('layout')));
-check(layouts.every((l) => l.name === 'joystick_button'), 'los 8 reciben layout joystick_button');
+check(layouts.every((l) => l.name === LAYOUT), `los 8 reciben layout ${LAYOUT}`);
+
+// Fútbol: después del layout cada humano recibe su equipo y los textos de los botones.
+async function checkTeamAndLabels(p) {
+  const team = await p.waitFor('team');
+  const labels = await p.waitFor('labels');
+  if (!/^#[0-9a-f]{6}$/i.test(team.color) || !team.name) throw new Error(`${p.name}: team inválido ${JSON.stringify(team)}`);
+  if (typeof labels.a !== 'string' || typeof labels.b !== 'string') throw new Error(`${p.name}: labels inválidos ${JSON.stringify(labels)}`);
+  return team;
+}
+if (GAME === 'futbol') {
+  const teams = await Promise.all(phones.map(checkTeamAndLabels));
+  const names = teams.map((t) => t.name);
+  check(names.filter((n) => n === 'Rojo').length === 4 && names.filter((n) => n === 'Azul').length === 4, `cada humano recibe team (4 Rojo y 4 Azul: ${names.join(', ')}) y labels`);
+}
 
 for (let k = 0; k < 30; k++) {
-  for (const p of phones) p.send({ t: 'input', x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, a: k % 10 === 0 });
+  for (const p of phones) p.send({ t: 'input', x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, a: k % 10 === 0, b: k % 10 === 5 });
   await sleep(33);
 }
-check(true, '30 rondas de input de 8 celulares sin errores');
+check(true, '30 rondas de input (con a y b) de 8 celulares sin errores');
 
 const token3 = welcomes[2].token;
 phones[2].ws.close();
@@ -63,8 +81,12 @@ await sleep(300);
 const again = await phone('Jugador3', token3);
 const w3 = await again.waitFor('welcome');
 check(w3.id === welcomes[2].id, 'reconexión con token conserva el slot');
-await again.waitFor('layout');
-check(true, 'el reconectado vuelve al control del juego');
+const relayout = await again.waitFor('layout');
+check(relayout.name === LAYOUT, 'el reconectado vuelve al control del juego');
+if (GAME === 'futbol') {
+  await checkTeamAndLabels(again);
+  check(true, 'el reconectado vuelve a recibir team y labels');
+}
 
 for (const p of [...phones, ninth, again]) p.ws.close();
 console.log('\nTODO OK');

@@ -1,16 +1,19 @@
 ## Punto de entrada: conecta red (HTTP + WebSocket), Session, lobby y juegos.
-## Teclas: Enter = empezar Arena · Esc = cortar partida · Tab = otra IP · F11 / Alt+Enter = pantalla completa.
+## Teclas: 1 = Arena · 2 = Fútbol · Enter = empezar el elegido · Esc = cortar partida · Tab = otra IP · F11 / Alt+Enter = pantalla completa.
 extends Node
 
 const HTTP_PORT := 8080
 const WS_PORT := 8081
-const DEFAULT_GAME := "arena"
 const ArenaGame := preload("res://games/arena/arena.gd")
+const FutbolGame := preload("res://games/futbol/futbol.gd")
+## Juego que arranca Enter, elegido con las teclas 1 y 2.
+const GAME_KEYS := {KEY_1: "arena", KEY_KP_1: "arena", KEY_2: "futbol", KEY_KP_2: "futbol"}
 
 var http := HttpServer.new()
 var ws := WsServer.new()
 var session := Session.new()
 var lobby := LobbyView.new()
+var selected_game := "arena"
 var _ips: Array = []
 var _ip_index := 0
 
@@ -28,7 +31,8 @@ func _ready() -> void:
 	session.lobby_changed.connect(_refresh_lobby)
 	session.game_started.connect(_on_game_started)
 	session.game_finished.connect(_on_game_finished)
-	session.register_game("arena", "Arena", func() -> PartyGame: return ArenaGame.new())
+	register_games()
+	select_game(selected_game)
 
 	var errors := []
 	if http.listen(HTTP_PORT) != OK:
@@ -44,6 +48,15 @@ func _ready() -> void:
 		print("Party Hub listo en ", NetInfo.controller_url(_ips[0], HTTP_PORT))
 	else:
 		printerr("Party Hub NO arrancó bien: ", " | ".join(errors))
+
+func register_games() -> void:
+	session.register_game("arena", "Arena", func() -> PartyGame: return ArenaGame.new())
+	session.register_game("futbol", "Fútbol", func() -> PartyGame: return FutbolGame.new())
+
+## Elige el juego que arranca Enter y actualiza la ayuda del lobby.
+func select_game(id: String) -> void:
+	selected_game = id
+	lobby.set_selected_game(session.game_name(id))
 
 func _update_url() -> void:
 	lobby.set_url(NetInfo.controller_url(_ips[_ip_index], HTTP_PORT), _ips.size() > 1)
@@ -69,7 +82,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.alt_pressed:
 				_toggle_fullscreen()
 			elif session.state == Session.State.LOBBY:
-				session.start_game(DEFAULT_GAME)
+				session.start_game(selected_game)
+		KEY_1, KEY_KP_1, KEY_2, KEY_KP_2:
+			select_game(GAME_KEYS[event.keycode])
 		KEY_ESCAPE:
 			session.abort_game()
 		KEY_TAB:
