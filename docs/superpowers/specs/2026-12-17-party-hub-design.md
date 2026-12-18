@@ -85,6 +85,8 @@ Los mensajes inválidos o desconocidos se ignoran y se registran en el log. Nunc
 
 ## 4b. Juego 2: Fútbol (después de Arena)
 
+> **Reemplazada** por `2026-12-17-futbol-design.md`. Lo que sigue es el boceto original y no se implementó así.
+
 Se implementa cuando Arena esté probado en casa. Reutiliza el layout `joystick_button` y la física de bolitas.
 
 - Equipos automáticos y balanceados (con 2 a 8 jugadores, de 1 contra 1 a 4 contra 4), con colores de equipo. El nombre se mantiene encima.
@@ -150,3 +152,9 @@ Lo que quedó distinto de este diseño al implementar Plataforma + Arena:
 - **El mensaje `state` puede traer `vibrate: true`** para que el celular vibre (p. ej. al ser eliminado).
 - **`PartyGame.broadcast(msg)`** manda un mensaje a todos los jugadores de la partida.
 - **El celular solo dibuja el layout `joystick_button` por ahora.** Los otros layouts del contrato quedan para cuando lleguen los juegos que los usen.
+- **Botón B** en el protocolo: `input` es `{x, y, a, b}` (`b` se valida igual que `a`); `on_input` del contrato lo recibe. Arena lo ignora.
+- **Mensajes nuevos PC → celular:** `{"t":"labels","a":..,"b":..}` (texto de los botones; sin él dicen "A" y "B") y `{"t":"team","color":..,"name":..}` (color de equipo en la barra superior del pad).
+- **Layout `joystick_2buttons`:** joystick a la izquierda y botones A y B a la derecha; el celular lo elige por `layout.name`. Ahora dibuja dos layouts: `joystick_button` y `joystick_2buttons`.
+- **Hook `on_controller_ready(player_id)`** en `PartyGame`: la plataforma lo llama cuando el celular ya tiene su layout (al empezar y al reconectar); ahí el juego manda `labels` y `team`. Tiene que ser idempotente.
+- **Selección de juego en la tele:** teclas **1** = Arena y **2** = Fútbol; Enter empieza el elegido (al abrir, Arena).
+- **Sección 4b:** reemplazada por el diseño del Fútbol (`2026-12-17-futbol-design.md`).

@@ -15,17 +15,28 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
    - Si el juego aparece **dentro del editor** (en la pestaña "Game") en vez de en una ventana aparte: en esa pestaña desactivá la opción de incrustar el juego (suele llamarse **"Embed Game on Next Play"**), o en Editor > Editor Settings > Run > Window Placement poné **Game Embed Mode** en **Disabled**, y apretá **F5** de nuevo. Así se puede pasar a la tele y poner en pantalla completa.
 3. Pasá la ventana a la tele (por HDMI o con la proyección inalámbrica) y apretá **F11** (o **Alt+Enter**) para pantalla completa.
 4. Cada invitado escanea el QR con la cámara del celular y escribe su nombre.
-5. El primero en entrar (★) elige el juego desde su celular. También se puede arrancar con **Enter** en la PC.
+5. El primero en entrar (★) elige el juego desde su celular. También se puede elegir y arrancar desde la PC con el teclado.
 
 | Tecla en la PC | Acción |
 |---|---|
-| Enter | Empezar Arena |
+| 1 | Elegir Arena |
+| 2 | Elegir Fútbol |
+| Enter | Empezar el juego elegido (al abrir, Arena) |
 | Esc | Cortar la partida y volver al lobby |
 | Tab | Probar otra dirección IP (si el QR no conecta) |
 | F11 o Alt+Enter | Pantalla completa (entrar y salir) |
 
 ## Juegos
 - **Arena**: empujá a los demás fuera de la plataforma. Joystick para moverte y **A** para embestir. Gana el primero en llegar a 3 rondas.
+- **Fútbol**: de 1 a 8 personas, repartidas en Rojo y Azul. Cada una maneja un futbolista; la IA completa los equipos (4 de campo y arquero por lado) y ataja en los dos arcos. El celular muestra el color de tu equipo y el texto de los botones cambia según la situación.
+
+  | Botón | Con pelota | Sin pelota |
+  |---|---|---|
+  | Joystick | Mover (empujado a fondo, sprint con energía) | Igual |
+  | **A** | **Pase** con ayuda al compañero más alineado con el joystick | **Quitar** (amague corto; si el rival con pelota está cerca y al frente, se la sacás) |
+  | **B** | **Tiro**: mantené para cargar y soltá. El joystick elige el lado del arco; con la carga al máximo sale alto y con error | **Barrida**: te deslizás y quedás caído un momento. Si tocás al rival sin tocar la pelota, es falta |
+
+  Reglas: la pelota que sale da lateral, córner o saque de arco según quién la tocó último; las faltas dan tiro libre. En cada saque el juego se congela, y si quien debe sacar no lo hace en unos segundos, saca la IA. El reloj dura 4 minutos reales mostrados como 90'; si hay empate, **gol de oro**. Si alguien se desconecta, la IA toma su futbolista y lo devuelve al reconectar.
 
 ## Si el celular no conecta (Windows)
 1. **Probá primero desde la misma PC**: abrí el navegador y entrá a la dirección que muestra la tele (por ejemplo `http://192.168.0.10:8080`). Si ahí tampoco abre, el problema es de la PC, no del WiFi.
@@ -52,6 +63,14 @@ session.register_game("mi_juego", "Mi juego", func() -> PartyGame: return MiJueg
 - [ ] Con proyección inalámbrica el juego se siente bien (anotar si el retraso molesta).
 - [ ] El rendimiento en la PC es fluido con 8 bolitas.
 
+Con el Fútbol:
+- [ ] ¿El pase con ayuda va a quien querés?
+- [ ] ¿El tiro se siente controlable con el retraso de la tele?
+- [ ] ¿La IA es demasiado fácil o demasiado difícil?
+- [ ] ¿Se entiende quién es quién en la tele (colores, números, nombres)?
+- [ ] ¿Hay suficientes saques de arco?
+- [ ] El rendimiento en la PC es fluido con 8 humanos más la IA.
+
 ## Para desarrollo
 ```bash
 godot --headless --path . --import
@@ -64,6 +83,14 @@ npm i -D playwright && npx playwright install chromium
 ```bash
 node tools/sim_phones.mjs
 node tools/check_controller.cjs
+GAME=futbol node tools/sim_phones.mjs
+GAME=futbol node tools/check_controller.cjs
+```
+`GAME` es `arena` (por defecto) o `futbol`. Si Playwright está instalado global y Node no lo encuentra, agregá `NODE_PATH=<carpeta global de node_modules>` antes del comando.
+
+Capturas del Fútbol en la tele (necesita pantalla o `xvfb`; guarda lobby, saque, juego, gol, saque de banda/córner y final en la carpeta indicada):
+```bash
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 -s res://tools/futbol_screenshots.gd -- /carpeta/de/salida
 ```
 
 ## Licencias

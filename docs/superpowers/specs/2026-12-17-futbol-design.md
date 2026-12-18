@@ -164,3 +164,43 @@ Labels en el celular: con pelota **Pase / Tiro**, sin pelota **Quitar / Barrida*
 - Los números de 4.3 son un punto de partida: se calibran jugando.
 - Que la conducción pegajosa más el pase con ayuda alcancen para que se sienta bien con 200 ms de retraso es una hipótesis. Se confirma en la prueba en casa.
 - El rendimiento con 10 futbolistas y física se estima sobrado para una PC actual, pero no está medido en la PC del usuario.
+
+## 9. Desviaciones de la implementación
+
+Lo que quedó distinto del diseño (verificado contra el código en `games/futbol/` y `main.gd`).
+
+**Arquitectura**
+- **La IA produce intenciones, no input crudo.** `AiBrain.decide` devuelve `{move, sprint, intent}` con `intent` = pase, tiro, despeje o quite; `Footballer.read_input` traduce el input de un humano a las mismas intenciones (pase, tiro, quite, barrida) y `futbol.gd` las ejecuta. La sección 3 decía "el mismo input" para humanos y IA.
+- **Hook `on_controller_ready`** en `PartyGame`: `futbol.gd` manda ahí `team` y `labels` (y en la reconexión, después de `on_player_reconnected`).
+- **El input se procesa por mensaje**, no el último del frame: `on_input` llama a `read_input` con cada mensaje y encola las intenciones, así un toque corto (apretar y soltar entre dos frames) no se pierde.
+- Archivos que no estaban en el diseño: `placement.gd` (ubicación de los jugadores en cada saque) y `futbol_hud.gd`.
+
+**Reglas**
+- **Gol:** solo cuenta si la pelota cruza entera la línea de fondo (con un margen de 0,3 m) entre los palos, por debajo del travesaño y sin estar hundida bajo el piso. Si no, es saque de arco o córner.
+- **Último toque:** los rebotes contra el cuerpo de un futbolista (pelota suelta) cuentan como último toque.
+- **Falta:** cae solo el que la comete (1,8 s en total: 0,8 s de caída más 1 s extra); la víctima no cae.
+- **Saque:** el que saca queda congelado en su lugar hasta que ejecuta el saque.
+- **Reloj:** corre durante el saque una vez pasado el segundo de preparación (`RESTART_SETUP` = 1 s); se detiene en festejos y durante esa preparación.
+- **Quite:** el que pierde la pelota en un quite no puede quitar de nuevo durante 0,6 s.
+
+**Física y números**
+- **La pelota sale rodando** al patear (giro acorde a la velocidad). Sin giro perdía de golpe parte de la velocidad por el roce con el piso y los pases largos no llegaban.
+- **Amortiguación y velocidad del pase reajustadas:** `linear_damp` = 0,5; la velocidad del pase pasó de "8 a 18 m/s según la distancia" a `3 + 0,6·d` m/s, acotada a 8–18, para que llegue con 2–4 m/s.
+- **La red absorbe la pelota** (rebote 1 con `absorbent`, contra 0,5 de la pelota) para que no vuelva a la cancha ni se hunda.
+- **Números en el pecho y la espalda** de cada futbolista; el **nombre solo en los humanos** (la IA no lleva nombre ni barra de energía).
+
+**IA (ajustes de balance)**
+- Primer toque de 0,3 s antes de pasar presionado.
+- Presión: un rival a ≤ 1,5 m en cualquier dirección, o a ≤ 3 m adelante (hacia el arco rival).
+- Sprint al conducir si no hay rivales adelante a menos de 5 m.
+- Al elegir pase, pesa el avance hacia el arco rival (0,35 por metro) y penaliza el pase hacia atrás.
+- Tira solo con línea libre (ningún rival a menos de 1 m de la línea de tiro) y un ángulo de la boca del arco de al menos 12°, desde ≤ 14 m. La carga del tiro varía al azar entre 0,6 y 0,85 y a veces apunta al palo cercano.
+- El arquero con un rival a ≤ 6 m despeja por arriba hacia una banda en vez de pasar; si no, retiene la pelota 1 s antes de pasar.
+- Defendiendo, presiona la IA más cercana al poseedor aunque haya un humano del mismo equipo más cerca (el humano "presiona por su cuenta"; **supuesto sin confirmar con el usuario**, el diseño 4.6 decía lo contrario para la pelota suelta, que sí respeta).
+
+## 10. Pendientes abiertos tras la implementación
+
+- Los saques de arco son raros (observado en las pruebas; no hay un conteo medido).
+- Los nombres se pisan cuando los futbolistas están amontonados.
+- En un lateral cercano a la cámara, el que saca tapa la pelota.
+- No está verificado con qué motor de física 3D corre la plataforma por defecto (Jolt o Godot Physics): `project.godot` no lo fija y el comportamiento medido (rodado, red, CCD) podría cambiar en la PC del usuario.
