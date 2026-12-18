@@ -22,9 +22,16 @@ func _make() -> void:
 	m.select_game(m.selected_game)
 
 func _free_main() -> void:
+	if m == null:
+		return
 	m.http.free()
 	m.ws.free()
 	m.free()
+	m = null
+
+## Si un test se corta antes de _free_main, main y sus piezas fuera del árbol no se pierden.
+func _exit_tree() -> void:
+	_free_main()
 
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
@@ -69,4 +76,24 @@ func test_main_registra_arena_y_futbol() -> void:
 	var g: PartyGame = m.session._games["futbol"].factory.call()
 	assert_eq(g.controller_layout(), "joystick_2buttons")
 	g.free()
+	_free_main()
+
+func test_juego_arrancado_desde_el_celular_queda_elegido() -> void:
+	m = Main.new()
+	add_child(m.session)
+	add_child(m.lobby)
+	# Como en _ready: main agrega el juego (queda hijo de m, que se libera con él).
+	m.session.game_started.connect(m._on_game_started)
+	for id in ["arena", "futbol"]:
+		m.session.register_game(id, {"arena": "Arena", "futbol": "Fútbol"}[id], func() -> PartyGame:
+			started.append(id)
+			return FakeGame.new())
+	m.select_game(m.selected_game)
+	m.session.handle_message(10, {"t": "join", "name": "Ana", "token": ""})
+	m.session.handle_message(10, {"t": "start", "game": "futbol"})
+	assert_eq(started, ["futbol"])
+	assert_eq(m.selected_game, "futbol", "Enter repite el último juego")
+	assert_true(m.lobby.help_text().ends_with("Enter = empezar (Fútbol)"), m.lobby.help_text())
+	m.session.abort_game()
+	assert_eq(m.session.current_game_id, "")
 	_free_main()

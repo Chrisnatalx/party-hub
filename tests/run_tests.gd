@@ -24,7 +24,8 @@ var _catcher := ErrorCatcher.new()
 
 func _initialize() -> void:
 	OS.add_logger(_catcher)
-	create_timer(WATCHDOG_SECONDS).timeout.connect(func() -> void:
+	# ignore_time_scale: un test que acelera Engine.time_scale no adelanta el watchdog.
+	create_timer(WATCHDOG_SECONDS, true, false, true).timeout.connect(func() -> void:
 		print("TIMEOUT: los tests tardaron más de %d s" % int(WATCHDOG_SECONDS))
 		quit(1))
 	_run.call_deferred()
@@ -62,7 +63,12 @@ func _run() -> void:
 			var t: TestCase = inst
 			root.add_child(t)
 			_catcher.reset()
+			# Un test puede acelerar el motor; se restaura siempre, termine como termine.
+			var engine := [Engine.time_scale, Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame]
 			await t.call(method)
+			Engine.time_scale = engine[0]
+			Engine.physics_ticks_per_second = engine[1]
+			Engine.max_physics_steps_per_frame = engine[2]
 			var errors: Array[String] = t._errors.duplicate()
 			# Se libera ANTES de informar: los errores al liberar sus nodos (p. ej. en
 			# _exit_tree) son de este test y no deben perderse con el reset del siguiente.

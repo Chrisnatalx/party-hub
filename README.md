@@ -21,7 +21,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 |---|---|
 | 1 | Elegir Arena |
 | 2 | Elegir Fútbol |
-| Enter | Empezar el juego elegido (al abrir, Arena) |
+| Enter | Empezar el último juego elegido, con 1/2 o desde el celular del anfitrión (al abrir, Arena) |
 | Esc | Cortar la partida y volver al lobby |
 | Tab | Probar otra dirección IP (si el QR no conecta) |
 | F11 o Alt+Enter | Pantalla completa (entrar y salir) |

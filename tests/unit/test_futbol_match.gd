@@ -2,18 +2,20 @@
 ## termina una sola vez, sin errores y sin que la pelota atraviese el piso.
 ##
 ## Aceleración: Engine.time_scale = 4 con 240 ticks/s (el paso de física queda igual
-## que a 60 ticks/s y velocidad normal) y hasta 64 pasos por frame. Así un partido
-## entero (240 s de reloj) tarda ~74 s reales, demasiado para el watchdog de 180 s
-## de toda la suite. Por eso, SOLO en este test, se juegan de verdad los primeros
+## que a 60 ticks/s y velocidad normal) y hasta 64 pasos por frame: rinde ~3,3× (un
+## partido entero, 240 s de reloj, tardó ~74 s reales). Es demasiado para sumarlo a
+## una suite con watchdog de 180 s reales (el watchdog ignora time_scale). Por eso, SOLO en este test, se juegan de verdad los primeros
 ## PLAY_CLOCK segundos de reloj (y hasta que haya al menos un gol y un saque) y
 ## después se adelanta el reloj escribiendo rules.elapsed = MATCH_SECONDS - TAIL_CLOCK:
-## el final (y el gol de oro si va empatado) también se juega de verdad.
+## el final (y el gol de oro si va empatado) también se juega de verdad (~31 s reales).
+## Si en REAL_LIMIT_MS no hubo gol o no terminó, falla como aserción, no por el watchdog.
+## El runner restaura time_scale, ticks y pasos por frame después de cada test.
 extends TestCase
 
 const Futbol := preload("res://games/futbol/futbol.gd")
 const PLAY_CLOCK := 90.0      # segundos de reloj jugados sin adelantar
 const TAIL_CLOCK := 10.0      # segundos de reloj que quedan después de adelantar
-const REAL_LIMIT_MS := 120000
+const REAL_LIMIT_MS := 45000
 
 func test_partido_ia_vs_ia_termina_con_goles() -> void:
 	var g: PartyGame = Futbol.new()

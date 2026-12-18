@@ -6,7 +6,7 @@ const HTTP_PORT := 8080
 const WS_PORT := 8081
 const ArenaGame := preload("res://games/arena/arena.gd")
 const FutbolGame := preload("res://games/futbol/futbol.gd")
-## Juego que arranca Enter, elegido con las teclas 1 y 2.
+## Juego que arranca Enter: el último elegido con las teclas 1 y 2 o arrancado desde el celular.
 const GAME_KEYS := {KEY_1: "arena", KEY_KP_1: "arena", KEY_2: "futbol", KEY_KP_2: "futbol"}
 
 var http := HttpServer.new()
@@ -65,6 +65,8 @@ func _refresh_lobby() -> void:
 	lobby.set_players(session.registry.all(), session.registry.host_id())
 
 func _on_game_started(game: PartyGame) -> void:
+	# También si lo eligió el anfitrión desde el celular: Enter repite el último juego.
+	select_game(session.current_game_id)
 	lobby.visible = false
 	add_child(game)
 

@@ -70,26 +70,26 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     if (!bs.includes(true) || bs[bs.length - 1] !== false) throw new Error('B no mandó true y luego false: ' + bs);
     console.log('  ok  futbol: B visible y manda b:true / b:false');
     await b.setViewportSize({ width: 915, height: 412 });
-    // Pasado el saque inicial (2 s), los botones dicen qué hacen (en el saque: "–").
-    for (const pg of [a, b]) {
-      await pg.waitForFunction(() => {
-        const t = document.querySelector('#btn-a').textContent;
-        return t !== 'A' && t !== '–';
-      }, null, { timeout: 8000 });
-    }
-    const PAIRS = [['Pase', 'Tiro'], ['Quitar', 'Barrida']];
+    // Pasado el saque inicial (2 s), los botones dicen qué hacen (en saques: "–").
+    // Se leen textos y barra en la misma espera, por página: un saque entre dos
+    // lecturas no puede volver a poner "–".
     for (const [pg, name] of [[a, 'iPhone'], [b, 'Pixel']]) {
-      const info = await pg.evaluate(() => {
+      const handle = await pg.waitForFunction(() => {
+        const PAIRS = [['Pase', 'Tiro'], ['Quitar', 'Barrida']];
         const bar = document.querySelector('#team-bar');
-        return {
+        const info = {
           a: document.querySelector('#btn-a').textContent,
           b: document.querySelector('#btn-b').textContent,
           barHidden: bar.hidden,
           barColor: getComputedStyle(bar).backgroundColor,
         };
+        const ok = PAIRS.some(([x, y]) => info.a === x && info.b === y) && !info.barHidden && /^rgb\(/.test(info.barColor);
+        return ok ? info : null;
+      }, null, { timeout: 8000 }).catch(async () => {
+        const now = await pg.evaluate(() => ({ a: document.querySelector('#btn-a').textContent, b: document.querySelector('#btn-b').textContent, bar: document.querySelector('#team-bar').hidden }));
+        throw new Error(`${name}: labels o barra de equipo inesperados: ${JSON.stringify(now)}`);
       });
-      if (!PAIRS.some(([x, y]) => info.a === x && info.b === y)) throw new Error(`${name}: labels inesperados ${JSON.stringify(info)}`);
-      if (info.barHidden || !/^rgb\(/.test(info.barColor)) throw new Error(`${name}: falta la barra de equipo ${JSON.stringify(info)}`);
+      const info = await handle.jsonValue();
       const boxA = await pg.locator('#btn-a').boundingBox();
       const boxB = await pg.locator('#btn-b').boundingBox();
       const overlap = boxA.x < boxB.x + boxB.width && boxB.x < boxA.x + boxA.width && boxA.y < boxB.y + boxB.height && boxB.y < boxA.y + boxA.height;

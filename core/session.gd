@@ -13,6 +13,7 @@ enum State { LOBBY, PLAYING }
 var registry := PlayerRegistry.new()
 var state := State.LOBBY
 var current_game: PartyGame = null
+var current_game_id := ""  # id registrado del juego en curso ("" en el lobby)
 var send_peer: Callable = Callable()  # (peer_id: int, msg: Dictionary) -> void
 var _games := {}  # id -> {name: String, factory: Callable}
 var _game_order: Array = []
@@ -63,6 +64,7 @@ func start_game(game_id: String) -> bool:
 	game.send = send_to_player
 	game.finished.connect(_on_game_finished)
 	current_game = game
+	current_game_id = game_id
 	state = State.PLAYING
 	game_started.emit(game)
 	game.start(match_players)
@@ -129,6 +131,7 @@ func _end_game(results: Array) -> void:
 	if game.finished.is_connected(_on_game_finished):
 		game.finished.disconnect(_on_game_finished)
 	current_game = null
+	current_game_id = ""
 	state = State.LOBBY
 	for p in registry.all():
 		p.in_match = false

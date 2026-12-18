@@ -2,6 +2,8 @@
 ## Arranca main.gd, mete 8 humanos falsos por Session.handle_message (que van hacia la
 ## pelota y pasan o tiran), elige Fútbol con la tecla 2, lo arranca con Enter y guarda:
 ## lobby, saque inicial, juego, gol, córner/lateral y final.
+## Corre main.gd de verdad: abre los puertos 8080 y 8081, así que no puede haber otro
+## Party Hub corriendo (si no, falla al escuchar y la captura del lobby muestra el error).
 ## Uso: xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 \
 ##        -s res://tools/futbol_screenshots.gd -- /carpeta/de/salida
 extends SceneTree
