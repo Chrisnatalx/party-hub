@@ -55,8 +55,13 @@ static func _closest_ahead(from: Vector2, attack_dir: Vector2, mates: Array) -> 
 			best_dist = dist
 	return best
 
+## Velocidad para que llegue a dist con PASS_ARRIVE_SPEED de sobra: la pelota
+## (ball.gd) frena ~PASS_DECEL m/s por metro. Acotada a 8..18 m/s (spec 4.3).
+const PASS_ARRIVE_SPEED := 3.0
+const PASS_DECEL := 0.6
+
 static func pass_speed(dist: float) -> float:
-	return clampf(6.0 + dist * 0.6, 8.0, 18.0)
+	return clampf(PASS_ARRIVE_SPEED + dist * PASS_DECEL, 8.0, 18.0)
 
 ## Devuelve el punto al que apuntar (la gravedad la resuelve quien dispara).
 ## stick_z: componente Z del joystick (elige palo). rng: valor en [0,1) para el error.

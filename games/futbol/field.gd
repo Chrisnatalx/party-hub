@@ -16,7 +16,8 @@ const BALL_MARGIN := 0.3  # la pelota tiene que cruzar entera la línea
 static func classify(p: Vector3) -> Dictionary:
 	var xs := 1 if p.x > 0 else -1
 	if absf(p.x) > HALF_L + BALL_MARGIN:
-		if absf(p.z) < GOAL_HALF_W and p.y < GOAL_H and absf(p.x) < HALF_L + GOAL_DEPTH + BALL_MARGIN:
+		# p.y >= 0: una pelota hundida bajo el piso (error de física) nunca es gol.
+		if absf(p.z) < GOAL_HALF_W and p.y < GOAL_H and p.y >= 0.0 and absf(p.x) < HALF_L + GOAL_DEPTH + BALL_MARGIN:
 			return {"kind": "goal", "team": "red" if xs > 0 else "blue", "x_sign": xs}
 		return {"kind": "end", "team": "", "x_sign": xs}
 	if absf(p.z) > HALF_W + BALL_MARGIN:

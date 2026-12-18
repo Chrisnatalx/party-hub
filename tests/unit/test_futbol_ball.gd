@@ -194,3 +194,27 @@ func test_la_pelota_pateada_rebota_en_un_futbolista() -> void:
 	b.kick(Vector3(10, 0, 0), null)
 	await _frames(40, [f], b)
 	assert_true(b.global_position.x < 3.0, "la frenó el futbolista (x=%.2f)" % b.global_position.x)
+
+## Un pase a pass_speed(d) llega a la distancia d con poca velocidad de sobra
+## (2 a 4,5 m/s; a 5 m sale a la mínima de 8 m/s y sobra algo más).
+func test_el_pase_llega_a_su_distancia() -> void:
+	_floor()
+	var dists := [5.0, 10.0, 18.0, 25.0]
+	var balls := []
+	for i in dists.size():
+		var b := _ball()
+		b.place(Vector3(-20, 0, i * 3.0))
+		b.kick(Vector3(PassLogic.pass_speed(dists[i]), 0, 0), null)
+		balls.append(b)
+	var residual := [-1.0, -1.0, -1.0, -1.0]
+	for f in 60 * 4:
+		await get_tree().physics_frame
+		for i in dists.size():
+			if residual[i] < 0.0 and balls[i].global_position.x + 20.0 >= dists[i]:
+				residual[i] = balls[i].linear_velocity.length()
+	for i in dists.size():
+		assert_true(residual[i] > 0.0, "llega a %d m" % dists[i])
+		var hi := 6.0 if dists[i] < 8.0 else 4.5
+		assert_true(residual[i] < hi, "a %d m sobra %.1f m/s" % [dists[i], residual[i]])
+		if dists[i] >= 10.0:
+			assert_true(residual[i] >= 1.5, "a %d m no llega muerta (%.1f m/s)" % [dists[i], residual[i]])

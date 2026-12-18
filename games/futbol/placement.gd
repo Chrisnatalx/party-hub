@@ -49,9 +49,12 @@ static func kickoff_spot(me: Dictionary, kicking_team: String, rival_dist: float
 
 ## Quién saca: el humano conectado del equipo más cercano a ≤ HUMAN_TAKER_DIST;
 ## si no, la IA de campo más cercana (el arquero en el saque de arco). Si el
-## equipo no tiene IA de campo (4 humanos), el humano más cercano.
+## equipo no tiene IA de campo (4 humanos), el humano más cercano. Los caídos o
+## barriendo no sacan.
 static func pick_taker(kind: String, team: String, p: Vector2, footballers: Array) -> Footballer:
-	var mine := footballers.filter(func(f: Footballer) -> bool: return f.team == team)
+	# Los caídos o barriendo no sacan.
+	var mine := footballers.filter(func(f: Footballer) -> bool: return f.team == team \
+		and f.state != Footballer.State.DOWN and f.state != Footballer.State.SLIDING)
 	if kind == "goal_kick":
 		for f in mine:
 			if f.role == "gk":

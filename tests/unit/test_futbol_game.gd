@@ -86,13 +86,12 @@ func test_tiro_al_arco_es_gol() -> void:
 	await _to_play(g)
 	var me: Footballer = g.footballers[g.human_slot[1]]
 	var gk: Footballer = _find(g, "blue", "gk")
-	# Adaptado (medido): la pelota frena más de lo que suponía el plan (20 m/s
-	# llegan a 12 m/s en 8 m), así que desde x = 10 el arquero vuelve desde z = 8 y
-	# ataja. Se tira desde x = 13 con el arquero en z = 10. Además el defensor azul
-	# arranca en x = 12 y quita antes de que termine la carga: se lo saca de la jugada.
-	gk.global_position = Vector3(19.2, gk.global_position.y, 10.0)  # arquero fuera de juego
+	gk.global_position = Vector3(19.2, gk.global_position.y, 8.0)  # arquero fuera de juego
+	# Adaptado: el defensor azul arranca en su base (x = 12), a 2 m del tirador,
+	# y le quita la pelota antes de que termine la carga de 0,5 s (la IA hace su
+	# trabajo). Se lo saca de la jugada, igual que al arquero.
 	_find(g, "blue", "def").place_at(Vector2(0, -12))
-	me.global_position = Vector3(13, me.global_position.y, 0)
+	me.global_position = Vector3(10, me.global_position.y, 0)
 	g.ball.take(me)
 	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": true})
 	await _wait(30)
@@ -108,10 +107,6 @@ func test_pelota_afuera_por_costado_es_lateral_del_otro_equipo() -> void:
 	var g = _game([_h(1)])
 	await _to_play(g)
 	var me: Footballer = g.footballers[g.human_slot[1]]
-	# Adaptado: con el frenado medido de la pelota, 15 m/s recorren ~13 m en total;
-	# desde el centro no llega a la línea (z = 13,3). Se patea desde z = 6.
-	me.place_at(Vector2(0, 6))
-	g.ball.place(Vector3(0, 0, 6.7))
 	g.ball.take(me)
 	g.ball.kick(Vector3(0, 0, 15), me)
 	for i in 120:
@@ -272,3 +267,67 @@ func test_si_el_humano_no_saca_saca_la_ia() -> void:
 			break
 	assert_eq(g.phase, g.Phase.PLAY, "sacó la IA")
 	assert_true(g.ball.owner_player != me)
+
+## Si el reloj termina mientras se espera un saque, el partido termina igual.
+func test_fin_del_reloj_durante_un_saque_termina() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	g.rules.score.red = 1
+	g.rules.elapsed = FutbolRules.MATCH_SECONDS - 0.1
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	g.ball.release()
+	me.place_at(Vector2(5, 10))
+	g.begin_restart("throw_in", "red", Vector3(5, 0, 12.7))  # el humano saca y no hace nada
+	await _wait(int((g.RESTART_SETUP + 0.3) * 60))
+	assert_true(g.rules.over)
+	assert_eq(g.phase, g.Phase.FINISHED)
+
+## Falta entre dos humanos: no cae el que la recibió, saca él y no se mueve con la pelota.
+func test_falta_entre_humanos_saca_la_victima_sin_moverse() -> void:
+	var g = _game([_h(1), _h(2)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var victim: Footballer = g.footballers[g.human_slot[2]]
+	g.ball.release()
+	g.ball.place(Vector3(0, 0, 10))
+	g.ball.release()
+	me.place_at(Vector2(0, 0))
+	victim.place_at(Vector2(2, 0))
+	g.on_input(1, {"x": 1.0, "y": 0.0, "a": false, "b": true})
+	for i in 60:
+		await get_tree().physics_frame
+		if g.phase == g.Phase.RESTART:
+			break
+	assert_eq(g.restart.kind, "free_kick")
+	assert_eq(g.restart.taker_slot, victim.slot, "saca la víctima (humano cercano)")
+	assert_true(victim.state != Footballer.State.DOWN, "la víctima no cae")
+	assert_eq(me.state, Footballer.State.DOWN, "el que barrió queda caído")
+	var start: Vector2 = victim.plane_pos()
+	g.on_input(2, {"x": 1.0, "y": 0.5, "a": false, "b": false})
+	await _wait(90)
+	assert_eq(g.phase, g.Phase.RESTART, "todavía no sacó")
+	assert_true(victim.plane_pos().distance_to(start) < 0.05, "no se movió con la pelota")
+	assert_eq(g.ball.owner_player, victim)
+	g.on_input(2, {"x": 1.0, "y": 0.5, "a": true, "b": false})
+	await _wait(2)
+	assert_eq(g.phase, g.Phase.PLAY, "sacó con A")
+
+## Un tiro que rebota en el cuerpo de un defensor y sale por el fondo es córner.
+func test_tiro_desviado_por_defensor_al_fondo_es_corner() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var def: Footballer = _find(g, "blue", "def")
+	def.place_at(Vector2(17, 3.5))
+	def.freeze_for_restart(true)  # quieto, como una pared
+	me.place_at(Vector2(12, 4))
+	g.ball.place(Vector3(12.7, 0, 4))
+	g.ball.take(me)
+	g.ball.kick(Vector3(20, 0, 0), me)
+	for i in 120:
+		await get_tree().physics_frame
+		if g.phase != g.Phase.PLAY:
+			break
+	assert_eq(g.phase, g.Phase.RESTART)
+	assert_eq(g.restart.kind, "corner")
+	assert_eq(g.restart.team, "red")

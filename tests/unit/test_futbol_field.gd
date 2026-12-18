@@ -77,3 +77,7 @@ func test_la_red_absorbe_la_pelota_a_26_ms() -> void:
 	var ball := await _tirar_a_la_red(26.0)
 	assert_eq(FutbolField.classify(ball.global_position).kind, "goal")
 	assert_true(ball.linear_velocity.x >= -0.1, "rebota: vx=%s" % ball.linear_velocity.x)
+
+func test_debajo_del_piso_no_es_gol() -> void:
+	assert_eq(FutbolField.classify(Vector3(20.5, -0.5, 0.0)).kind, "end", "pelota hundida bajo el arco")
+	assert_eq(FutbolField.classify(Vector3(20.5, 0.0, 0.0)).kind, "goal", "apoyada en el piso sí")

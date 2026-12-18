@@ -92,6 +92,11 @@ func start(p_players: Array) -> void:
 	ball = FutbolBall.new()
 	add_child(ball)
 	ball.setup()
+	# Rebotes en el cuerpo de un futbolista también son "último toque" (un tiro
+	# tapado por un defensor que sale por el fondo es córner).
+	ball.contact_monitor = true
+	ball.max_contacts_reported = 4
+	ball.body_entered.connect(_on_ball_contact)
 	hud = FutbolHud.new()
 	add_child(hud)
 	hud.build(self)
@@ -326,6 +331,14 @@ func _face_move(f: Footballer) -> void:
 	if f.move_dir.length() > 0.1:
 		f.facing = f.move_dir.normalized()
 
+func _on_ball_contact(body: Node) -> void:
+	if body is Footballer and not is_instance_valid(ball.owner_player):
+		ball.last_touch_team = body.team
+		ball.last_touch_slot = body.slot
+		if body.slot != _pass_target:
+			_pass_target = -1
+		_untouched = 0.0
+
 func _kick(f: Footballer, v: Vector3, target: int) -> void:
 	ball.kick(v, f)
 	f.cancel_charge()
@@ -361,17 +374,18 @@ func _update_slides() -> void:
 				_foul(f, r)
 				return
 
-## Falta: el que barrió queda caído 1 s más (spec 4.4) y el rival cae.
+## Falta: el que barrió queda caído 1 s más (spec 4.4). La víctima sigue en
+## pie (puede ser la que saca).
 func _foul(by: Footballer, victim: Footballer) -> void:
 	by.knock_down(1.0)
-	victim.knock_down()
 	var point := FutbolField.restart_point("free_kick", victim.global_position)
 	begin_restart("free_kick", victim.team, point)
 
 ## La pelota llevada puede quedar dentro de la cápsula de OTRO futbolista (el
 ## dueño se la pone adelante y ahí hay alguien). Al soltarse, la física la expulsa
 ## hacia abajo y atraviesa el piso (medido: quite seguido de pase). Mientras se
-## superponen, la pelota no choca con él; vuelve a chocar al separarse.
+## superponen (y la pelota está llevada), no choca con él; vuelve a chocar al
+## separarse.
 const OVERLAP_IN := 0.6           # < radio de la cápsula + radio de la pelota (0,65)
 const OVERLAP_OUT := 0.9
 
@@ -384,7 +398,10 @@ func _guard_overlaps() -> void:
 				_overlap_excepted.erase(f.slot)
 				if ball.last_touch_slot != f.slot or ball.cooldown <= 0.0:
 					ball.remove_collision_exception_with(f)
-		elif d < OVERLAP_IN and f != ball.owner_player and ball.global_position.y < Footballer.HEIGHT:
+		elif d < OVERLAP_IN and is_instance_valid(ball.owner_player) and f != ball.owner_player \
+				and ball.global_position.y < Footballer.HEIGHT:
+			# Solo con la pelota llevada: una pelota suelta que llega rápido se mete
+			# un poco en la cápsula antes de rebotar y eso es un choque de verdad.
 			_overlap_excepted[f.slot] = true
 			ball.add_collision_exception_with(f)
 
@@ -466,9 +483,10 @@ func _check_stuck(delta: float) -> void:
 	ball.release()
 
 func _tick_restart() -> void:
-	# Los que se levantan durante el saque quedan congelados.
+	# Todos quietos durante el saque, también el que saca (solo pasa o tira) y
+	# los que se levantan.
 	for f in footballers.values():
-		if f.slot != int(restart.taker_slot) and f.state == Footballer.State.NORMAL:
+		if f.state == Footballer.State.NORMAL:
 			f.freeze_for_restart(true)
 	if phase_time >= RESTART_SETUP and ball.owner_player != footballers[int(restart.taker_slot)]:
 		# Sacó: sigue el juego.
@@ -486,7 +504,8 @@ func _tick_phase() -> void:
 				_freeze_all(false)
 				hud.show_message("¡A jugar!", 1.0)
 				broadcast({"t": "state", "text": ""})
-		Phase.PLAY:
+		Phase.PLAY, Phase.RESTART:
+			# El reloj también corre durante el saque: puede terminar ahí.
 			if rules.golden_goal and not _was_golden:
 				_was_golden = true
 				hud.show_message("GOL DE ORO", 2.0)

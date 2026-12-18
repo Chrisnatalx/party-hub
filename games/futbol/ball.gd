@@ -45,8 +45,10 @@ func setup() -> void:
 	add_child(mesh)
 	continuous_cd = true
 	mass = 0.45
-	linear_damp = 0.6
-	angular_damp = 1.0
+	# Medido con giro de rodado (ver _set_velocity): frena ~0,6 m/s por metro
+	# recorrido, así un pase a PassLogic.pass_speed(d) llega a d con 2-4 m/s.
+	linear_damp = 0.5
+	angular_damp = 0.5
 	var phys := PhysicsMaterial.new()
 	phys.bounce = 0.5
 	phys.friction = 0.6
@@ -95,7 +97,7 @@ func release() -> void:
 ## hacia atrás rebota en su propia cápsula).
 func kick(v: Vector3, by: Node3D) -> void:
 	release()
-	_set_velocity(v)
+	_set_velocity(v, true)
 	_clear_exception()
 	if by is PhysicsBody3D:
 		add_collision_exception_with(by)
@@ -160,9 +162,13 @@ func _safe_fraction(from: Vector3, motion: Vector3) -> float:
 	var r := get_world_3d().direct_space_state.cast_motion(_sweep)
 	return r[0] if r.size() > 0 else 1.0
 
-func _set_velocity(v: Vector3) -> void:
+## rolling: sale ya rodando (giro acorde a la velocidad horizontal). Una patada
+## sin giro pierde de golpe ~2/7 de la velocidad por el roce con el piso
+## (medido) y los pases largos no llegan. Al soltarla (release) no se usa:
+## contra la red, el giro la hacía trepar y hundirse (medido).
+func _set_velocity(v: Vector3, rolling := false) -> void:
 	linear_velocity = v
-	angular_velocity = Vector3.ZERO
+	angular_velocity = Vector3(v.z, 0.0, -v.x) / RADIUS if rolling else Vector3.ZERO
 
 func _clear_exception() -> void:
 	if _excepted != null and is_instance_valid(_excepted):
