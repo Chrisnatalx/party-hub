@@ -256,7 +256,7 @@ func test_saque_sin_companeros_a_tiro_igual_saca() -> void:
 	var taker := _p(2, "red", "mid", -10, -13)
 	var s := _restart_snap(Vector2(-10, -12.5), 2, [taker], "throw_in", 2)
 	var d := AiBrain.decide(taker, s)
-	assert_eq(d.intent.kind, "shoot", "despeje: un saque nunca queda colgado")
+	assert_eq(d.intent.kind, "clear", "despeje: un saque nunca queda colgado")
 
 # --- Avance, tiro y pases (revisión de f4cd144) ---
 
@@ -363,8 +363,7 @@ func test_arquero_sin_companero_lejos_pasa_al_mas_cercano() -> void:
 func test_arquero_sin_companeros_despeja() -> void:
 	var gk := _p(0, "red", "gk", -19, 0)
 	var d := AiBrain.decide(gk, _snap(Vector2(-18.3, 0), 0, [gk]))
-	assert_eq(d.intent.kind, "shoot")
-	assert_eq(d.intent.charge, AiBrain.CLEAR_CHARGE)
+	assert_eq(d.intent.kind, "clear")
 
 func test_saque_prefiere_un_companero_no_pegado() -> void:
 	var taker := _p(2, "red", "mid", 0, -13)
@@ -437,8 +436,7 @@ func test_arquero_presionado_despeja_lejos_del_rival() -> void:
 	var mate := _p(7, "blue", "mid", 10, 5)
 	var rival := _p(4, "red", "fwd", 18.0, -1.5)
 	var d := AiBrain.decide(gk, _snap(Vector2(18.5, -1.0), 5, [gk, mate, rival]))
-	assert_eq(d.intent.get("kind", ""), "shoot")
-	assert_eq(d.intent.charge, AiBrain.CLEAR_CHARGE)
+	assert_eq(d.intent.get("kind", ""), "clear")
 	assert_true(d.intent.stick.y > 0.0, "hacia el lado sin rival (+z)")
 
 ## Sin rival cerca pero con la línea de pase tapada, tampoco pasa por ahí.

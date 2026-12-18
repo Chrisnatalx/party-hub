@@ -13,7 +13,9 @@
 ## puede volver a perseguir su propio pase y el destinatario no sale a cortarlo.
 ## Sin `owner_time` se asume que la tiene hace rato (puede pasar presionado).
 ## Devuelve {move: Vector2, sprint: bool, intent: {} | {kind:"pass", target: slot}
-##   | {kind:"shoot", charge, stick: Vector2} | {kind:"tackle"}}.
+##   | {kind:"shoot", charge, stick: Vector2} | {kind:"clear", stick: Vector2}
+##   | {kind:"tackle"}}. "clear" = despeje (futbol.gd lo patea por arriba hacia la
+##   banda del signo de stick.y), distinto de un tiro al arco.
 ## Nunca barre (la barrida es una herramienta de los humanos). Retener la pelota
 ## 1 s antes del pase del arquero es tarea de futbol.gd, no de acá.
 class_name AiBrain
@@ -24,7 +26,6 @@ const SHOOT_RANGE := 14.0
 const SHOOT_MIN_ANGLE_DEG := 12.0
 const SHOT_LANE_WIDTH := 1.0     # rival a menos de esto de la línea de tiro la tapa
 const SHOOT_CHARGE := 0.7         # < PassLogic.OVERCHARGE_FROM: tiro sin error, a ras
-const CLEAR_CHARGE := 0.5         # despeje (saque o arquero) sin compañeros a tiro
 const GK_PRESSURE_DIST := 6.0     # arquero con un rival a esto o menos: despeja por arriba
 ## Presión para pasar: un rival a ≤ HEAVY_PRESSURE_DIST en cualquier dirección,
 ## o a ≤ PRESSURE_DIST adelante (hacia el arco rival). Uno que viene de atrás a
@@ -154,7 +155,7 @@ static func _pass_or_clear(me: Dictionary, s: Dictionary) -> Dictionary:
 		mate = _most_open_mate(me, s, 0.0)
 	if mate != -1:
 		return {"kind": "pass", "target": mate}
-	return {"kind": "shoot", "charge": CLEAR_CHARGE, "stick": Vector2.ZERO}
+	return {"kind": "clear", "stick": Vector2.ZERO}
 
 static func _goalkeeper(me: Dictionary, s: Dictionary, out: Dictionary) -> Dictionary:
 	var my_pos: Vector2 = me.pos
@@ -185,7 +186,7 @@ static func _gk_distribute(me: Dictionary, s: Dictionary) -> Dictionary:
 			mate = _most_open_mate(me, s, 0.0, true)
 		if mate != -1:
 			return {"kind": "pass", "target": mate}
-	return {"kind": "shoot", "charge": CLEAR_CHARGE, "stick": Vector2(0.0, side)}
+	return {"kind": "clear", "stick": Vector2(0.0, side)}
 
 ## Sobre su línea, siguiendo la Z de la pelota dentro del ancho del arco.
 static func gk_target(me: Dictionary, ball: Vector2) -> Vector2:

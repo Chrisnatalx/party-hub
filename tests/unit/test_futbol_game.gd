@@ -20,7 +20,9 @@ func _wait(frames: int) -> void:
 	for i in frames:
 		await get_tree().physics_frame
 
+## Adelanta el saque inicial: los tests no necesitan esperar KICKOFF_TIME reales.
 func _to_play(g) -> void:
+	g.phase_time = g.KICKOFF_TIME
 	for i in 60 * 4:
 		await get_tree().physics_frame
 		if g.phase == g.Phase.PLAY:
@@ -259,14 +261,20 @@ func test_si_el_humano_no_saca_saca_la_ia() -> void:
 	g.begin_restart("throw_in", "red", Vector3(5, 0, 12.7))
 	assert_eq(g.restart.taker_slot, me.slot, "saca el humano cercano")
 	assert_eq(g.ball.owner_player, me)
-	await _wait(int((g.RESTART_SETUP + g.RESTART_TIMEOUT - 0.5) * 60))
+	# Se adelanta el reloj de la fase (el tiempo real no agrega nada al test).
+	g.phase_time = g.RESTART_SETUP + g.RESTART_TIMEOUT - 0.3
+	await _wait(6)
 	assert_eq(g.phase, g.Phase.RESTART, "todavía espera al humano")
+	var decided: Dictionary = AiBrain.decide(g._me(me), g._snapshot()).intent
+	assert_eq(decided.get("kind", ""), "pass", "la IA elige un pase (hay compañeros libres)")
 	for i in 60:
 		await get_tree().physics_frame
 		if g.phase == g.Phase.PLAY:
 			break
 	assert_eq(g.phase, g.Phase.PLAY, "sacó la IA")
 	assert_true(g.ball.owner_player != me)
+	assert_eq(g._last_kick_slot, me.slot)
+	assert_eq(g._pass_target, int(decided.get("target", -2)), "usa el destinatario que eligió la IA")
 
 ## Si el reloj termina mientras se espera un saque, el partido termina igual.
 func test_fin_del_reloj_durante_un_saque_termina() -> void:
@@ -341,7 +349,7 @@ func test_despeje_de_la_ia_va_por_arriba_y_a_la_banda() -> void:
 	g.ball.release()
 	g.ball.place(Vector3(15.3, 0, 0))
 	g.ball.take(ai)
-	g._exec(ai, {"kind": "shoot", "charge": AiBrain.CLEAR_CHARGE, "stick": Vector2(0, 1)})
+	g._exec(ai, {"kind": "clear", "stick": Vector2(0, 1)}, true)
 	var v: Vector3 = g.ball.get_velocity()
 	assert_true(v.y > 3.0, "por arriba")
 	assert_true(v.x < -5.0, "hacia adelante (Azul ataca a -X)")
@@ -365,3 +373,49 @@ func test_pase_corto_llega_al_companero() -> void:
 		if g.ball.owner_player == mate:
 			break
 	assert_eq(g.ball.owner_player, mate)
+
+## Un gol en el mismo frame en que termina el reloj no cuenta: termina el partido.
+func test_gol_cuando_termina_el_reloj_no_cuenta() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	g.rules.score.blue = 1
+	g.ball.release()
+	g.ball.place(Vector3(20.2, 0, 0))
+	await _wait(1)
+	g.rules.elapsed = FutbolRules.MATCH_SECONDS - 0.001
+	g.ball.place(Vector3(20.6, 0, 0))
+	await _wait(2)
+	assert_eq(g.rules.score.red, 0, "no suma")
+	assert_eq(g.phase, g.Phase.FINISHED)
+
+## `finished` se emite una sola vez, con los resultados de los humanos.
+func test_finished_se_emite_una_vez() -> void:
+	var g = _game([_h(1), _h(2)])
+	var got := []
+	g.finished.connect(func(r): got.append(r))
+	await _to_play(g)
+	g.rules.score.red = 2
+	g.rules.elapsed = FutbolRules.MATCH_SECONDS
+	await _wait(2)
+	assert_eq(g.phase, g.Phase.FINISHED)
+	g.phase_time = g.FINISH_TIME
+	await _wait(5)
+	assert_eq(got.size(), 1, "una sola vez")
+	if got.size() == 1:
+		assert_eq(got[0], [{"id": 1, "place": 1}, {"id": 2, "place": 2}])
+
+## Si el humano que tiene que sacar se desconecta, saca la IA por él.
+func test_humano_que_saca_se_desconecta_saca_la_ia() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	g.ball.release()
+	me.place_at(Vector2(5, 10))
+	g.begin_restart("throw_in", "red", Vector3(5, 0, 12.7))
+	g.phase_time = g.RESTART_SETUP
+	g.on_player_disconnected(1)
+	for i in 10:
+		await get_tree().physics_frame
+		if g.phase == g.Phase.PLAY:
+			break
+	assert_eq(g.phase, g.Phase.PLAY)

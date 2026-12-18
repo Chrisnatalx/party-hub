@@ -63,18 +63,21 @@ func _run() -> void:
 			root.add_child(t)
 			_catcher.reset()
 			await t.call(method)
+			var errors: Array[String] = t._errors.duplicate()
+			# Se libera ANTES de informar: los errores al liberar sus nodos (p. ej. en
+			# _exit_tree) son de este test y no deben perderse con el reset del siguiente.
+			t.queue_free()
+			await process_frame
 			for msg in _catcher.messages:
-				t._errors.append("error de ejecución: " + msg)
-			if t._errors.is_empty():
+				errors.append("error de ejecución: " + msg)
+			if errors.is_empty():
 				passed += 1
 				print("  ok   %s :: %s" % [file, method])
 			else:
 				failed += 1
 				print("  FAIL %s :: %s" % [file, method])
-				for e in t._errors:
+				for e in errors:
 					print("         " + e)
-			t.queue_free()
-			await process_frame
 		if found == 0:
 			failed += 1
 			print("  FAIL %s :: sin tests" % file)
