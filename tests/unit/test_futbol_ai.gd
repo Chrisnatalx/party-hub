@@ -553,3 +553,29 @@ func test_no_le_quita_a_un_humano_recien_recibida() -> void:
 	assert_eq(AiBrain.decide(me, s).intent, {}, "protegido")
 	s.owner_time = Footballer.HUMAN_SHIELD_TIME
 	assert_eq(AiBrain.decide(me, s).intent.get("kind", ""), "tackle", "pasada la protección")
+
+## El arquero le pasa al que pidió solo con la línea de pase libre (si no, se la
+## cortan y vuelve el ciclo de intercepción).
+func test_arquero_no_pasa_al_que_pidio_por_una_linea_tapada() -> void:
+	var gk := _p(0, "red", "gk", -19, 0)
+	var hu := _p(3, "red", "mid", -10, 0, true)
+	var rival := _p(9, "blue", "fwd", -13, 0.3)  # en la línea, a 6 m del arquero
+	var s := _snap(Vector2(-18.3, 0), 0, [gk, hu, rival])
+	s.owner_time = 2.0
+	s.pass_request = {"slot": 3, "age": 0.2}
+	var d := AiBrain.decide(gk, s)
+	assert_true(d.intent.get("kind", "") != "pass" or d.intent.target != 3, "no pasa por la línea tapada")
+	hu.pos = Vector2(-10, 8)  # con la línea libre, sí
+	assert_eq(AiBrain.decide(gk, s).intent.get("target", -1), 3)
+
+## Con tiro libre y un pedido fresco, la IA pasa (el pedido le gana al tiro).
+func test_pedido_le_gana_al_tiro() -> void:
+	var me := _p(1, "red", "fwd", 10, 0)
+	var hu := _p(3, "red", "mid", 2, -6, true)
+	var s := _snap(Vector2(10.7, 0), 1, [me, hu])
+	s.owner_time = 1.0
+	assert_eq(AiBrain.decide(me, s).intent.get("kind", ""), "shoot", "sin pedido tira")
+	s.pass_request = {"slot": 3, "age": 0.2}
+	var d := AiBrain.decide(me, s)
+	assert_eq(d.intent.get("kind", ""), "pass")
+	assert_eq(d.intent.get("target", -1), 3)

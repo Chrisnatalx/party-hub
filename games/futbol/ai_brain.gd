@@ -9,11 +9,14 @@
 ##   dueño actual lleva con la pelota), pass_request: {} | {slot, age} (un
 ##   humano del equipo del poseedor pidió el pase con A hace `age` s)}.
 ## `human` = humano conectado. En `restart`, `kind` hace falta para que la IA tire
-## en córner y falta; sin él, el que saca siempre pasa. Los cuatro últimos campos
-## son opcionales (se leen con .get): sin ellos la IA funciona, pero el que patea
-## puede volver a perseguir su propio pase y el destinatario no sale a cortarlo.
-## Sin `owner_time` se asume que la tiene hace rato (puede pasar presionado).
-## `pass_request` también es opcional: sin él nadie pidió.
+## en córner y falta; sin él, el que saca siempre pasa. `restart` y todos los
+## campos que le siguen son opcionales (se leen con .get):
+## - sin `ball_vel`, `last_kick_slot`, `kick_age` y `pass_target` la IA funciona,
+##   pero el que patea puede volver a perseguir su propio pase y el destinatario
+##   no sale a cortarlo;
+## - sin `owner_time` se asume que la tiene hace rato (puede pasar presionado y
+##   quitarle a un humano que recién la recibió);
+## - sin `pass_request` nadie pidió.
 ## Devuelve {move: Vector2, sprint: bool, intent: {} | {kind:"pass", target: slot}
 ##   | {kind:"shoot", charge, stick: Vector2} | {kind:"clear", stick: Vector2}
 ##   | {kind:"tackle"}}. "clear" = despeje (futbol.gd lo patea por arriba hacia la
@@ -189,8 +192,10 @@ static func _gk_distribute(me: Dictionary, s: Dictionary) -> Dictionary:
 	if not opp.is_empty() and absf((opp.pos as Vector2).y - my_pos.y) > 0.05:
 		side = -signf((opp.pos as Vector2).y - my_pos.y)
 	if opp_d > GK_PRESSURE_DIST:
+		# Al que pidió, solo con la línea libre (como su pase normal).
 		var req := _requester(me, s)
-		if not req.is_empty() and my_pos.distance_to(req.pos) <= PassLogic.MAX_PASS_DIST:
+		if not req.is_empty() and my_pos.distance_to(req.pos) <= PassLogic.MAX_PASS_DIST \
+				and _lane_clear(me, s, req.pos):
 			return {"kind": "pass", "target": req.slot}
 		var mate := _most_open_mate(me, s, MIN_PASS_DIST, true)
 		if mate == -1:
@@ -367,6 +372,13 @@ static func _most_open_mate(me: Dictionary, s: Dictionary, min_dist: float, clea
 			best_score = score
 			best = p.slot
 	return best
+
+## ¿Ningún rival a menos de LANE_WIDTH de la línea de pase de me a `to`?
+static func _lane_clear(me: Dictionary, s: Dictionary, to: Vector2) -> bool:
+	for q in s.players:
+		if q.team != me.team and _dist_to_segment(q.pos, me.pos, to) < LANE_WIDTH:
+			return false
+	return true
 
 static func _clamp_field(p: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, -FutbolField.HALF_L, FutbolField.HALF_L), clampf(p.y, -FutbolField.HALF_W, FutbolField.HALF_W))
