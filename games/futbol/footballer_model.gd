@@ -24,6 +24,7 @@ const SHOULDER_Y := 1.52
 const RUN_FREQ := 11.0       # rad/s del paso
 const LEG_SWING := 0.75      # rad
 const ARM_SWING := 0.65
+const HEAD_TOP := 1.97       # coronilla (cabeza en 1,8 + radio 0,17)
 const SEG := 10              # lados de las mallas redondas (baja resolución)
 
 ## Recursos compartidos entre todos los muñecos (10 por partido): mallas y
@@ -48,6 +49,7 @@ var _bar_root: Node3D
 var _bar_fill: MeshInstance3D
 var _bar_mat: StandardMaterial3D
 var _energy := -1.0
+var _name_on := true   # show_name(false): el nombre lo dibuja otro (el HUD)
 
 ## ring: color del humano ("#rrggbb") o "" para la IA (sin aro ni barra).
 func setup(team_color: Color, number: int, label: String, ring: String) -> void:
@@ -234,7 +236,18 @@ func set_ring(color: String) -> void:
 
 func set_label(text: String) -> void:
 	_name_label.text = text
-	_name_label.visible = text != ""
+	_name_label.visible = _name_on and text != ""
+
+## false: el nombre 3D no se muestra nunca más (aunque se llame a set_label),
+## porque lo dibuja el HUD en 2D.
+func show_name(on: bool) -> void:
+	_name_on = on
+	_name_label.visible = on and _name_label.text != ""
+
+## Altura (m, desde el piso) de la coronilla: el HUD pone encima el chevron y
+## el nombre, y la usa para proyectar la cabeza y el cuerpo.
+func head_height() -> float:
+	return HEAD_TOP
 
 ## Desconectado: aro gris y nombre apagado (la IA maneja al futbolista).
 func set_ring_connected(on: bool) -> void:

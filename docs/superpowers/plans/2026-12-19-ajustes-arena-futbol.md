@@ -118,10 +118,13 @@ Commits: `feat: Fútbol con cámara cercana, indicadores y estadio`.
 1. Verificar la licencia y el formato. Godot 4.8 importa GLB/GLTF y FBX.
 2. Crear `games/futbol/footballer_model_3d.gd` con la misma interfaz pública que `FootballerModel`:
    - color de la remera por equipo;
-   - aro, chevron, nombre y número (Label3D en la espalda si se puede);
-   - `play()` mapeado a las animaciones del pack.
+   - aro y número (Label3D en la espalda si se puede);
+   - `play()` mapeado a las animaciones del pack;
+   - `head_height()`: altura de la coronilla del modelo (m). El HUD la usa para poner el chevron y el nombre encima y para proyectar cabeza y cuerpo;
+   - `show_name(on)`: el HUD llama `show_name(false)` y dibuja el nombre en 2D (`futbol_overlay.gd`, sin pisarse). El modelo no debe volver a mostrar su nombre después, ni con `set_label` ni al reconectar.
+   - El chevron y el aro blanco del poseedor los pone el HUD (`futbol_hud.gd`), no el modelo.
 3. `Footballer` elige el modelo 3D si el recurso existe, y si no el de código.
-4. **Fallback mientras tanto:** mejorar el muñeco por código (proporciones, pelo, botines y balanceo de brazos y piernas). Esto puede hacerse en la Task C si sobra tiempo.
+4. **Fallback mientras tanto:** mejorar el muñeco por código (proporciones, pelo, botines y balanceo de brazos y piernas). Hecho en la Task C.
 
 ### Task E: Documentación
 
