@@ -59,9 +59,7 @@ func _add_floor() -> void:
 	var mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(HALF_L * 2 + 16, HALF_W * 2 + 16)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#2f7d32")
-	plane.material = mat
+	plane.material = _grass_material()
 	mesh.mesh = plane
 	body.add_child(mesh)
 	var phys := PhysicsMaterial.new()
@@ -70,29 +68,131 @@ func _add_floor() -> void:
 	body.physics_material_override = phys
 	add_child(body)
 
+## Pasto con franjas de corte (cada STRIPE m a lo largo de X), un poco más oscuro
+## fuera de las líneas y con algo de ruido. Textura generada por código.
+const STRIPE := 4.0
+const GRASS_PX_PER_M := 8
+const GRASS_A := Color("#3f9a3c")
+const GRASS_B := Color("#358a33")
+const GRASS_OUT := Color("#2c7430")
+
+static var _grass: StandardMaterial3D
+static var _white: StandardMaterial3D
+
+static func _grass_material() -> StandardMaterial3D:
+	if _grass != null:
+		return _grass
+	var w := int((HALF_L * 2 + 16) * GRASS_PX_PER_M)
+	var h := int((HALF_W * 2 + 16) * GRASS_PX_PER_M)
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for py in h:
+		var z := (py + 0.5) / GRASS_PX_PER_M - (HALF_W + 8)
+		for px in w:
+			var x := (px + 0.5) / GRASS_PX_PER_M - (HALF_L + 8)
+			var c := GRASS_A if int(floor((x + HALF_L) / STRIPE)) % 2 == 0 else GRASS_B
+			if absf(x) > HALF_L + 1.0 or absf(z) > HALF_W + 1.0:
+				c = GRASS_OUT
+			img.set_pixel(px, py, c.lightened(rng.randf_range(0.0, 0.05)).darkened(rng.randf_range(0.0, 0.05)))
+	img.generate_mipmaps()
+	_grass = StandardMaterial3D.new()
+	_grass.albedo_texture = ImageTexture.create_from_image(img)
+	_grass.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_grass.roughness = 0.95
+	return _grass
+
+static func _line_material() -> StandardMaterial3D:
+	if _white == null:
+		_white = StandardMaterial3D.new()
+		_white.albedo_color = Color(0.95, 0.95, 0.95)
+		_white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _white
+
+## Líneas: solo mallas (sin colisión).
 func _line(pos: Vector3, size: Vector2) -> void:
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new()
 	p.size = size
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.WHITE
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	p.material = mat
+	p.material = _line_material()
 	m.mesh = p
 	m.position = pos + Vector3(0, 0.01, 0)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+
+## Círculo (aro aplanado) de radio r con trazo t.
+func _circle(center: Vector3, r: float, t: float) -> void:
+	var m := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = r - t / 2.0
+	torus.outer_radius = r + t / 2.0
+	torus.rings = 64
+	torus.ring_segments = 6
+	torus.material = _line_material()
+	m.mesh = torus
+	m.scale = Vector3(1, 0.05, 1)
+	m.position = center + Vector3(0, 0.012, 0)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+func _spot(center: Vector3, r: float) -> void:
+	var m := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = r
+	cyl.bottom_radius = r
+	cyl.height = 0.02
+	cyl.radial_segments = 16
+	cyl.rings = 1
+	cyl.material = _line_material()
+	m.mesh = cyl
+	m.position = center + Vector3(0, 0.012, 0)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+## Banderín del córner (visual, sin colisión).
+func _corner_flag(x: float, z: float) -> void:
+	var pole := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.03
+	cyl.bottom_radius = 0.03
+	cyl.height = 1.5
+	cyl.material = _line_material()
+	pole.mesh = cyl
+	pole.position = Vector3(x, 0.75, z)
+	add_child(pole)
+	var flag := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.45, 0.32, 0.02)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#ffd166")
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	box.material = mat
+	flag.mesh = box
+	flag.position = Vector3(x - signf(x) * 0.24, 1.33, z)
+	add_child(flag)
 
 func _add_lines() -> void:
 	var t := 0.18
-	_line(Vector3(0, 0, -HALF_W), Vector2(HALF_L * 2, t))
-	_line(Vector3(0, 0, HALF_W), Vector2(HALF_L * 2, t))
+	_line(Vector3(0, 0, -HALF_W), Vector2(HALF_L * 2 + t, t))
+	_line(Vector3(0, 0, HALF_W), Vector2(HALF_L * 2 + t, t))
 	_line(Vector3(-HALF_L, 0, 0), Vector2(t, HALF_W * 2))
 	_line(Vector3(HALF_L, 0, 0), Vector2(t, HALF_W * 2))
 	_line(Vector3(0, 0, 0), Vector2(t, HALF_W * 2))
+	_circle(Vector3.ZERO, 3.5, t)
+	_spot(Vector3.ZERO, 0.2)
 	for xs in [-1, 1]:
-		_line(Vector3(xs * (HALF_L - 3.0), 0, 0), Vector2(t, 9.0))
-		_line(Vector3(xs * (HALF_L - 1.5), 0, -4.5), Vector2(3.0, t))
-		_line(Vector3(xs * (HALF_L - 1.5), 0, 4.5), Vector2(3.0, t))
+		# Área grande (5 × 13 m), área chica (2 × 7 m) y punto penal a 4 m.
+		_box_lines(xs, 5.0, 6.5, t)
+		_box_lines(xs, 2.0, 3.5, t)
+		_spot(Vector3(xs * (HALF_L - 4.0), 0, 0), 0.18)
+		for zs in [-1, 1]:
+			_corner_flag(xs * HALF_L, zs * HALF_W)
+
+## Rectángulo de área desde la línea de fondo: depth hacia adentro, ±half_w en Z.
+func _box_lines(xs: int, depth: float, half_w: float, t: float) -> void:
+	_line(Vector3(xs * (HALF_L - depth), 0, 0), Vector2(t, half_w * 2 + t))
+	_line(Vector3(xs * (HALF_L - depth / 2.0), 0, -half_w), Vector2(depth, t))
+	_line(Vector3(xs * (HALF_L - depth / 2.0), 0, half_w), Vector2(depth, t))
 
 ## Arco con postes, travesaño y red (fondo y laterales) como colisiones reales.
 func _add_goal(node_name: String, xs: int) -> void:
