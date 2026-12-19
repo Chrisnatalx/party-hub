@@ -3,6 +3,8 @@
 extends TestCase
 
 const Arena := preload("res://games/arena/arena.gd")
+const DASH_MIN := 5.0  # m en 0,5 s (se midió 5,94; sin knock en la embestida 3,8)
+const KNOCK_MIN_DIST := 1.0  # m en 0,5 s (con knock 1,39; sin knock 0,46)
 
 func test_empujado_afuera_queda_eliminado_y_el_otro_gana_la_ronda() -> void:
 	var arena: PartyGame = Arena.new()
@@ -141,22 +143,54 @@ func test_doblar_responde() -> void:
 	for i in 24:  # 0,4 s
 		await get_tree().physics_frame
 	assert_true(ball.linear_velocity.z > 0.6 * Arena.MAX_SPEED, "doblar a +Z responde en 0,4 s (vz=%.2f)" % ball.linear_velocity.z)
+	# Con inercia (efecto hielo) vx seguía en ~5: el control tiene que sacar la velocidad vieja.
+	assert_true(absf(ball.linear_velocity.x) < 0.3 * Arena.MAX_SPEED, "la velocidad en X se fue (vx=%.2f)" % ball.linear_velocity.x)
 
-func test_dash_sigue_empujando_mas_que_caminar() -> void:
+func test_dash_soltando_el_joystick_sigue_la_velocidad() -> void:
+	# Corriendo, suelta el stick y aprieta A: embiste hacia donde iba (no se queda quieta).
 	var arena: PartyGame = await _arena_en_juego()
-	var a: RigidBody3D = arena.balls[1]
-	var b: RigidBody3D = arena.balls[2]
-	var a0 := a.global_position
-	var b0 := b.global_position
-	# Los dos corren por la tangente (+Z); solo A embiste.
-	arena.on_input(1, {"x": 0.0, "y": 1.0, "a": true})
-	arena.on_input(2, {"x": 0.0, "y": 1.0, "a": false})
+	var ball: RigidBody3D = arena.balls[1]
+	ball.global_position = Vector3(4, 0.6, -8)
+	arena.on_input(1, {"x": 0.0, "y": 1.0, "a": false})
+	for i in 45:
+		await get_tree().physics_frame
+	var p0 := ball.global_position
+	arena.on_input(1, {"x": 0.0, "y": 0.0, "a": true})
 	for i in 30:
 		await get_tree().physics_frame
-	var con_dash := a.global_position.distance_to(a0)
-	var sin_dash := b.global_position.distance_to(b0)
-	assert_true(sin_dash > 1.0, "caminar avanza (%.2f)" % sin_dash)
-	assert_true(con_dash > sin_dash + 1.0, "la embestida avanza más que caminar (%.2f vs %.2f)" % [con_dash, sin_dash])
+	var d := ball.global_position.distance_to(p0)
+	assert_true(arena.inputs[1].cooldown > 0.0, "la embestida quedó en recarga")
+	assert_true(d > DASH_MIN, "embiste con el stick suelto (%.2f m en 0,5 s)" % d)
+
+func _impulso_ajeno_en_reposo() -> Array:
+	# Golpe de 5 m/s (+Z) sobre una bolita quieta. Devuelve [knock_until - _clock, distancia en 0,5 s].
+	var arena: PartyGame = await _arena_en_juego()
+	var ball: RigidBody3D = arena.balls[1]
+	await get_tree().physics_frame  # ya sin freeze
+	var p0 := ball.global_position
+	ball.apply_central_impulse(Vector3(0, 0, 5.0))
+	for i in 3:
+		await get_tree().physics_frame
+	var ventana: float = arena.inputs[1].knock_until - arena._clock
+	for i in 27:
+		await get_tree().physics_frame
+	return [ventana, ball.global_position.distance_to(p0)]
+
+func test_golpe_ajeno_quita_control_un_rato() -> void:
+	var r: Array = await _impulso_ajeno_en_reposo()
+	assert_true(r[0] > 0.0, "el golpe abrió la ventana de knock (%.3f)" % r[0])
+	# Sin knock (control completo) frena en ~0,5 m; con knock sigue deslizando.
+	assert_true(r[1] > KNOCK_MIN_DIST, "con knock llega más lejos (%.2f m)" % r[1])
+
+func test_correr_doblar_y_soltar_no_dispara_knock() -> void:
+	var arena: PartyGame = await _arena_en_juego()
+	var st: Dictionary = arena.inputs[1]
+	var pasos := [[0.0, 1.0, 60], [0.0, -1.0, 30], [-1.0, 0.0, 30], [0.0, 0.0, 30]]  # correr, invertir, doblar 90°, soltar
+	for paso in pasos:
+		arena.on_input(1, {"x": paso[0], "y": paso[1], "a": false})
+		for i in paso[2]:
+			await get_tree().physics_frame
+			assert_eq(st.knock_until, 0.0, "el control propio no se toma por un golpe (paso %s)" % str(paso))
 
 func test_choque_puede_tirar_del_borde() -> void:
 	var arena: PartyGame = await _arena_en_juego()

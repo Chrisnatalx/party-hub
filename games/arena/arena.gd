@@ -6,11 +6,11 @@ extends PartyGame
 const PLATFORM_RADIUS := 9.0
 const SPAWN_RADIUS := 5.0
 const BALL_RADIUS := 0.6
-const KNOCK_AUTHORITY := 0.15  # fracción del control que queda tras embestir o recibir un golpe
-const KNOCK_JUMP := 3.0  # m/s de salto de velocidad en un frame que cuenta como golpe ajeno
 const MAX_SPEED := 6.0
 const MAX_ACCEL := 25.0
-const KNOCK_TIME := 0.35
+const KNOCK_TIME := 0.35  # s con poco control tras embestir o recibir un golpe
+const KNOCK_AUTHORITY := 0.15  # fracción del control que queda durante el knock
+const KNOCK_JUMP := 3.0  # m/s de salto de velocidad en un frame que cuenta como golpe ajeno
 const DASH_IMPULSE := 9.0
 const DASH_COOLDOWN := 1.5
 const FALL_Y := -1.0  # la bolita apoyada está en y≈0,6: debajo de -1 ya se cayó
@@ -28,7 +28,8 @@ var phase_time := 0.0
 var _clock := 0.0
 var balls := {}   # id -> RigidBody3D
 var labels := {}  # id -> Label3D
-var inputs := {}  # id -> {dir: Vector2, a: bool, dash: bool, cooldown: float}
+var inputs := {}  # id -> {dir: Vector2, a: bool, dash: bool, cooldown: float, prev_v: Vector3, knock_until: float}
+	# prev_v: velocidad horizontal que se esperaba tras el control del frame anterior; knock_until: _clock hasta el que hay poco control.
 var _names := {}  # id -> String
 var _hud := Label.new()
 var _score := Label.new()
@@ -102,13 +103,15 @@ func _drive(id: int, delta: float) -> void:
 	var ball: RigidBody3D = balls[id]
 	st.cooldown = maxf(st.cooldown - delta, 0.0)
 	# En el aire (fuera de la plataforma) el joystick y la embestida no empujan.
+	var v := Vector3(ball.linear_velocity.x, 0, ball.linear_velocity.z)
 	if Vector2(ball.global_position.x, ball.global_position.z).length() > PLATFORM_RADIUS:
 		st.dash = false
+		st.prev_v = v
 		return
-	var v := Vector3(ball.linear_velocity.x, 0, ball.linear_velocity.z)
 	# Un salto de velocidad que el control no pudo producir es un golpe de otro: pierde control un rato.
 	if v.distance_to(st.prev_v) > KNOCK_JUMP:
-		st.knock_until = _now() + KNOCK_TIME
+		st.knock_until = _clock + KNOCK_TIME
+	var kick_v := Vector3.ZERO
 	if st.dash:
 		st.dash = false
 		if st.cooldown <= 0.0:
@@ -116,19 +119,17 @@ func _drive(id: int, delta: float) -> void:
 			if d.length() < 0.1:
 				d = Vector2(v.x, v.z)
 			if d.length() > 0.01:
-				ball.apply_central_impulse(Vector3(d.x, 0, d.y).normalized() * DASH_IMPULSE)
+				var kick := Vector3(d.x, 0, d.y).normalized() * DASH_IMPULSE
+				ball.apply_central_impulse(kick)
+				kick_v = kick  # el impulso propio no cuenta como golpe en el próximo frame
 				st.cooldown = DASH_COOLDOWN
-				st.knock_until = _now() + KNOCK_TIME
+				st.knock_until = _clock + KNOCK_TIME
 	# Fuerza hacia la velocidad deseada, acotada a MAX_ACCEL (y a una fracción si está en knock).
 	var desired := Vector3(st.dir.x, 0, st.dir.y) * MAX_SPEED
-	var authority := KNOCK_AUTHORITY if _now() < st.knock_until else 1.0
+	var authority := KNOCK_AUTHORITY if _clock < st.knock_until else 1.0
 	var force := ((desired - v) * ball.mass / delta).limit_length(MAX_ACCEL * ball.mass * authority)
 	ball.apply_central_force(force)
-	st.prev_v = v + force / ball.mass * delta
-
-## Reloj de juego (segundos de física acumulados), para los tiempos de knock.
-func _now() -> float:
-	return _clock
+	st.prev_v = v + kick_v + force / ball.mass * delta
 
 func _eliminate(id: int) -> void:
 	# Deja de contar y de recibir input, pero sigue cayendo a la vista (_hide_fallen la oculta).
