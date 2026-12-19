@@ -371,6 +371,7 @@ func _draw_overlay(ci: Control) -> void:
 	var prio := []
 	var on_screen := []
 	var marks := []                # marcas de borde ya ubicadas (no se pisan)
+	var mark_rects := []           # lo que ocupan: ningún nombre se dibuja encima
 	for h in _humans:
 		var f: Node3D = h.f
 		var p: Vector3 = f.global_position
@@ -379,7 +380,7 @@ func _draw_overlay(ci: Control) -> void:
 		var sp := camera.unproject_position(body)
 		var c: Color = f.model.ring_color()
 		if behind or not visible_area.has_point(sp):
-			_draw_edge_mark(ci, font, view, inner, sp, behind, c, f.display_name, marks)
+			mark_rects.append(_draw_edge_mark(ci, font, view, inner, sp, behind, c, f.display_name, marks))
 			continue
 		# X de la cabeza (en los bordes la perspectiva abre las verticales hacia
 		# afuera) y alto del nombre; el rectángulo queda siempre dentro de la pantalla.
@@ -392,7 +393,8 @@ func _draw_overlay(ci: Control) -> void:
 		rects.append(Rect2(pos, size))
 		prio.append(1000.0 if f == owner else -Vector2(p.x - ball_p.x, p.z - ball_p.z).length())
 		on_screen.append(h)
-	var vis := visible_names(rects, prio)
+	# Las marcas de borde entran primero (prioridad máxima) y no se dibujan acá.
+	var vis := visible_names(rects + mark_rects, prio + mark_rects.map(func(_r): return INF))
 	for i in on_screen.size():
 		if not vis[i]:
 			continue
@@ -405,7 +407,8 @@ func _draw_overlay(ci: Control) -> void:
 
 ## Humano fuera de cuadro: círculo de su color pegado al borde con una flecha
 ## hacia donde está y su nombre al lado.
-func _draw_edge_mark(ci: Control, font: Font, view: Vector2, inner: Rect2, sp: Vector2, behind: bool, c: Color, label: String, marks: Array) -> void:
+## Devuelve el rectángulo que ocupa (círculo y nombre).
+func _draw_edge_mark(ci: Control, font: Font, view: Vector2, inner: Rect2, sp: Vector2, behind: bool, c: Color, label: String, marks: Array) -> Rect2:
 	var center := view / 2.0
 	var dir := sp - center
 	if behind:
@@ -456,6 +459,8 @@ func _draw_edge_mark(ci: Control, font: Font, view: Vector2, inner: Rect2, sp: V
 	np.x = clampf(np.x, 8.0, view.x - nsz.x - 8.0)
 	ci.draw_string_outline(font, np, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 8, Color.BLACK)
 	ci.draw_string(font, np, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, c.lerp(Color.WHITE, 0.3))
+	var circle := Rect2(p - Vector2(r + 18.0, r + 18.0), Vector2(r + 18.0, r + 18.0) * 2.0)
+	return circle.merge(Rect2(np - Vector2(0.0, font.get_ascent(26)), nsz))
 
 ## Capa 2D que dibuja nombres y marcas de borde (debajo del marcador y el mensaje).
 class _Overlay extends Control:
