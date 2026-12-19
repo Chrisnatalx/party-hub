@@ -67,7 +67,7 @@ func test_embestida_lleva_mas_lejos_que_solo_empujar() -> void:
 	var con_dash: float = arena.balls[1].global_position.x - Arena.SPAWN_RADIUS
 	var sin_dash: float = -Arena.SPAWN_RADIUS - arena.balls[2].global_position.x
 	assert_true(sin_dash > 0.3, "sin embestir igual se mueve (%.2f)" % sin_dash)
-	assert_true(con_dash > sin_dash + 1.5, "la embestida se nota (%.2f vs %.2f)" % [con_dash, sin_dash])
+	assert_true(con_dash > sin_dash + 1.0, "la embestida se nota (%.2f vs %.2f)" % [con_dash, sin_dash])
 	assert_eq(arena.inputs[1].cooldown > 0.0, true, "la embestida quedó en recarga")
 
 func test_al_terminar_la_ronda_los_que_quedan_no_se_mueven() -> void:
@@ -91,3 +91,84 @@ func test_al_terminar_la_ronda_los_que_quedan_no_se_mueven() -> void:
 		await get_tree().physics_frame
 	assert_true(ball.global_position.distance_to(pos) < 0.0001, "el ganador quedó quieto (se movió %.4f)" % ball.global_position.distance_to(pos))
 	assert_true(ball.freeze, "el ganador quedó congelado")
+
+# --- Control por velocidad objetivo (sin efecto hielo) ---
+
+## Arena en juego, sin cuenta regresiva y ya con las bolitas libres (2 jugadores, spawn en ±X).
+func _arena_en_juego() -> PartyGame:
+	var arena: PartyGame = Arena.new()
+	add_child(arena)
+	arena.start([{"id": 1, "name": "Ana", "color": "#e63946"}, {"id": 2, "name": "Beto", "color": "#3a86ff"}])
+	arena.phase_time = Arena.COUNTDOWN
+	await get_tree().physics_frame  # pasa a PLAYING y descongela
+	return arena
+
+func _vel_h(ball: RigidBody3D) -> float:
+	return Vector2(ball.linear_velocity.x, ball.linear_velocity.z).length()
+
+func test_soltar_el_joystick_frena() -> void:
+	var arena: PartyGame = await _arena_en_juego()
+	var ball: RigidBody3D = arena.balls[1]
+	arena.on_input(1, {"x": 0.0, "y": 1.0, "a": false})  # tangente: no se cae del borde
+	for i in 60:
+		await get_tree().physics_frame
+	assert_true(_vel_h(ball) > 4.0, "viene corriendo (%.2f)" % _vel_h(ball))
+	arena.on_input(1, {"x": 0.0, "y": 0.0, "a": false})
+	for i in 36:  # 0,6 s
+		await get_tree().physics_frame
+	assert_true(_vel_h(ball) < 0.5, "frenó en menos de 0,6 s (%.2f m/s)" % _vel_h(ball))
+
+func test_velocidad_maxima_con_joystick() -> void:
+	var arena: PartyGame = await _arena_en_juego()
+	var ball: RigidBody3D = arena.balls[1]
+	arena.on_input(1, {"x": 0.0, "y": 1.0, "a": false})
+	var maxima := 0.0
+	for i in 120:
+		await get_tree().physics_frame
+		maxima = maxf(maxima, _vel_h(ball))
+	assert_true(maxima <= Arena.MAX_SPEED + 0.5, "nunca pasa MAX_SPEED (máx %.2f)" % maxima)
+	assert_true(maxima > Arena.MAX_SPEED * 0.8, "llega cerca de MAX_SPEED (máx %.2f)" % maxima)
+
+func test_doblar_responde() -> void:
+	var arena: PartyGame = await _arena_en_juego()
+	var ball: RigidBody3D = arena.balls[1]
+	ball.global_position = Vector3(-6, 0.6, 3)  # lejos de Beto, con lugar para correr hacia +X
+	arena.on_input(1, {"x": 1.0, "y": 0.0, "a": false})
+	for i in 60:
+		await get_tree().physics_frame
+	assert_true(ball.linear_velocity.x > Arena.MAX_SPEED * 0.9, "a velocidad máxima hacia +X (%.2f)" % ball.linear_velocity.x)
+	arena.on_input(1, {"x": 0.0, "y": 1.0, "a": false})
+	for i in 24:  # 0,4 s
+		await get_tree().physics_frame
+	assert_true(ball.linear_velocity.z > 0.6 * Arena.MAX_SPEED, "doblar a +Z responde en 0,4 s (vz=%.2f)" % ball.linear_velocity.z)
+
+func test_dash_sigue_empujando_mas_que_caminar() -> void:
+	var arena: PartyGame = await _arena_en_juego()
+	var a: RigidBody3D = arena.balls[1]
+	var b: RigidBody3D = arena.balls[2]
+	var a0 := a.global_position
+	var b0 := b.global_position
+	# Los dos corren por la tangente (+Z); solo A embiste.
+	arena.on_input(1, {"x": 0.0, "y": 1.0, "a": true})
+	arena.on_input(2, {"x": 0.0, "y": 1.0, "a": false})
+	for i in 30:
+		await get_tree().physics_frame
+	var con_dash := a.global_position.distance_to(a0)
+	var sin_dash := b.global_position.distance_to(b0)
+	assert_true(sin_dash > 1.0, "caminar avanza (%.2f)" % sin_dash)
+	assert_true(con_dash > sin_dash + 1.0, "la embestida avanza más que caminar (%.2f vs %.2f)" % [con_dash, sin_dash])
+
+func test_choque_puede_tirar_del_borde() -> void:
+	var arena: PartyGame = await _arena_en_juego()
+	var a: RigidBody3D = arena.balls[1]
+	var b: RigidBody3D = arena.balls[2]
+	b.global_position = Vector3(Arena.PLATFORM_RADIUS - 1.0, 0.6, 0)  # quieta a 1 m del borde
+	a.global_position = Vector3(Arena.PLATFORM_RADIUS - 5.0, 0.6, 0)  # a 4 m de B
+	arena.on_input(1, {"x": 1.0, "y": 0.0, "a": true})
+	var cayo := false
+	for i in 180:  # 3 s
+		await get_tree().physics_frame
+		if b.global_position.y < Arena.FALL_Y:
+			cayo = true
+			break
+	assert_true(cayo, "B cayó por debajo de FALL_Y antes de 3 s (y=%.2f)" % b.global_position.y)

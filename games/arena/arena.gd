@@ -1,12 +1,16 @@
 ## Juego Arena (sumo 3D): bolitas con física sobre una plataforma circular.
-## Joystick = fuerza con inercia (tolera la latencia de la tele). A = embiste con recarga.
+## Joystick = velocidad objetivo (acelera hasta MAX_SPEED y frena al soltar; sin efecto hielo). A = embiste con recarga.
 ## Fases: cuenta regresiva → juego → pausa con marcador → (siguiente ronda | fin).
 extends PartyGame
 
 const PLATFORM_RADIUS := 9.0
 const SPAWN_RADIUS := 5.0
 const BALL_RADIUS := 0.6
-const MOVE_FORCE := 14.0
+const KNOCK_AUTHORITY := 0.15  # fracción del control que queda tras embestir o recibir un golpe
+const KNOCK_JUMP := 3.0  # m/s de salto de velocidad en un frame que cuenta como golpe ajeno
+const MAX_SPEED := 6.0
+const MAX_ACCEL := 25.0
+const KNOCK_TIME := 0.35
 const DASH_IMPULSE := 9.0
 const DASH_COOLDOWN := 1.5
 const FALL_Y := -1.0  # la bolita apoyada está en y≈0,6: debajo de -1 ya se cayó
@@ -21,6 +25,7 @@ enum Phase { COUNTDOWN, PLAYING, ROUND_END, DONE }
 var rules: ArenaRules
 var phase := Phase.COUNTDOWN
 var phase_time := 0.0
+var _clock := 0.0
 var balls := {}   # id -> RigidBody3D
 var labels := {}  # id -> Label3D
 var inputs := {}  # id -> {dir: Vector2, a: bool, dash: bool, cooldown: float}
@@ -62,6 +67,7 @@ func _physics_process(delta: float) -> void:
 	if rules == null:
 		return
 	phase_time += delta
+	_clock += delta
 	_hide_fallen()
 	match phase:
 		Phase.COUNTDOWN:
@@ -99,16 +105,30 @@ func _drive(id: int, delta: float) -> void:
 	if Vector2(ball.global_position.x, ball.global_position.z).length() > PLATFORM_RADIUS:
 		st.dash = false
 		return
-	ball.apply_central_force(Vector3(st.dir.x, 0, st.dir.y) * MOVE_FORCE)
+	var v := Vector3(ball.linear_velocity.x, 0, ball.linear_velocity.z)
+	# Un salto de velocidad que el control no pudo producir es un golpe de otro: pierde control un rato.
+	if v.distance_to(st.prev_v) > KNOCK_JUMP:
+		st.knock_until = _now() + KNOCK_TIME
 	if st.dash:
 		st.dash = false
 		if st.cooldown <= 0.0:
 			var d: Vector2 = st.dir
 			if d.length() < 0.1:
-				d = Vector2(ball.linear_velocity.x, ball.linear_velocity.z)
+				d = Vector2(v.x, v.z)
 			if d.length() > 0.01:
 				ball.apply_central_impulse(Vector3(d.x, 0, d.y).normalized() * DASH_IMPULSE)
 				st.cooldown = DASH_COOLDOWN
+				st.knock_until = _now() + KNOCK_TIME
+	# Fuerza hacia la velocidad deseada, acotada a MAX_ACCEL (y a una fracción si está en knock).
+	var desired := Vector3(st.dir.x, 0, st.dir.y) * MAX_SPEED
+	var authority := KNOCK_AUTHORITY if _now() < st.knock_until else 1.0
+	var force := ((desired - v) * ball.mass / delta).limit_length(MAX_ACCEL * ball.mass * authority)
+	ball.apply_central_force(force)
+	st.prev_v = v + force / ball.mass * delta
+
+## Reloj de juego (segundos de física acumulados), para los tiempos de knock.
+func _now() -> float:
+	return _clock
 
 func _eliminate(id: int) -> void:
 	# Deja de contar y de recibir input, pero sigue cayendo a la vista (_hide_fallen la oculta).
@@ -129,6 +149,8 @@ func _begin_round() -> void:
 		ball.global_position = Vector3(cos(angle) * SPAWN_RADIUS, BALL_RADIUS, sin(angle) * SPAWN_RADIUS)
 		inputs[id].dash = false
 		inputs[id].cooldown = 0.0
+		inputs[id].prev_v = Vector3.ZERO
+		inputs[id].knock_until = 0.0
 		send_to_player(id, {"t": "state", "text": ""})
 	_update_score()
 	_set_phase(Phase.COUNTDOWN)
@@ -228,7 +250,7 @@ func _build_world() -> void:
 func _spawn_ball(p: Dictionary) -> void:
 	var ball := RigidBody3D.new()
 	ball.mass = 1.0
-	ball.linear_damp = 0.5
+	ball.linear_damp = 0.1  # el frenado lo hace el control
 	ball.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	var phys := PhysicsMaterial.new()
 	phys.bounce = 0.6
@@ -260,7 +282,7 @@ func _spawn_ball(p: Dictionary) -> void:
 	add_child(label)
 	balls[p.id] = ball
 	labels[p.id] = label
-	inputs[p.id] = {"dir": Vector2.ZERO, "a": false, "dash": false, "cooldown": 0.0}
+	inputs[p.id] = {"dir": Vector2.ZERO, "a": false, "dash": false, "cooldown": 0.0, "prev_v": Vector3.ZERO, "knock_until": 0.0}
 
 func _process(_delta: float) -> void:
 	# El nombre sigue a la bolita sin girar con ella.
