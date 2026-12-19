@@ -115,10 +115,7 @@ func _row_people(start: Vector3, along: Vector3, length: float, facing_out: Vect
 
 ## Público: cuerpos y cabezas en dos MultiMesh con el mismo orden (así rebotan juntos).
 func _add_crowd() -> void:
-	var shader := Shader.new()
-	shader.code = CROWD_SHADER
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	var mat := _crowd_material()
 	var body := BoxMesh.new()
 	body.size = Vector3(0.44, 0.62, 0.3)
 	body.material = mat
@@ -207,6 +204,15 @@ func _add_lights() -> void:
 	mat.vertex_color_use_as_albedo = true
 	box.material = mat
 	_multimesh("Torres", box, xfs, colors)
+
+static var _crowd_mat: ShaderMaterial
+static func _crowd_material() -> ShaderMaterial:
+	if _crowd_mat == null:
+		var shader := Shader.new()
+		shader.code = CROWD_SHADER
+		_crowd_mat = ShaderMaterial.new()
+		_crowd_mat.shader = shader
+	return _crowd_mat
 
 static var _lamp_mat: StandardMaterial3D
 static func _lamp_material() -> StandardMaterial3D:
