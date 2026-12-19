@@ -137,6 +137,11 @@ Estado de cada dato: **medido** (salió de una corrida), **decidido** (se fijó 
 ### Pendientes
 - Qué significa el ángulo de quite de la IA.
 - Alcance de la protección (¿incluye barridas?).
-- Los 5 supuestos de comportamiento de la IA y del pase, sin confirmar con el usuario (**pendiente:** listarlos uno por uno).
+- Supuestos de comportamiento sin confirmar con el usuario (**pendiente**):
+  1. La protección de 0,8 s cubre también los quites de humanos rivales (no las barridas).
+  2. "Pedí" le gana al tiro: la IA pasa aunque tenga tiro libre.
+  3. El arquero IA atiende el pedido solo sin rival a menos de 6 m y con la línea libre.
+  4. Si el humano está a más de 25 m, la IA conduce hacia él aunque sea hacia atrás.
+  5. Si dos humanos piden a la vez, gana el último pedido.
 - Modelo 3D CC0 (Task D): bloqueado hasta que el usuario baje un pack a `assets/third_party/`.
 - El público no reacciona a los goles.
