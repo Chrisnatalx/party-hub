@@ -29,14 +29,16 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 1 y 2 se pueden apretar en cualquier momento, también durante una partida: cuentan para la próxima. Las del teclado numérico andan solo con Bloq Num activado.
 
 ## Juegos
-- **Arena**: empujá a los demás fuera de la plataforma. Joystick para moverte y **A** para embestir. Gana el primero en llegar a 3 rondas.
+- **Arena**: empujá a los demás fuera de la plataforma. Joystick para moverte y **A** para embestir. Gana el primero en llegar a 3 rondas. La bolita frena cuando soltás el stick, tiene una velocidad máxima y, después de embestir o de recibir un golpe, pierde el control un instante (el empujón se nota).
 - **Fútbol**: de 1 a 8 personas, repartidas en Rojo y Azul. Cada una maneja un futbolista; la IA completa los equipos (4 de campo y arquero por lado) y ataja en los dos arcos. El celular muestra el color de tu equipo y el texto de los botones cambia según la situación.
 
   | Botón | Con pelota | Sin pelota |
   |---|---|---|
   | Joystick | Mover (empujado a fondo, sprint con energía) | Igual |
-  | **A** | **Pase** con ayuda al compañero más alineado con el joystick | **Quitar** (amague corto; si el rival con pelota está cerca y al frente, se la sacás) |
+  | **A** | **Pase** con ayuda al compañero más alineado con el joystick | **Quitar** (amague corto; si el rival con pelota está cerca y al frente, se la sacás). Si un compañero de la IA tiene la pelota, o va un pase entre compañeros de la IA (y hasta 0,4 s después), el botón dice **Pedí**: apretarlo le pide el pase a la IA |
   | **B** | **Tiro**: mantené para cargar y soltá. El joystick elige el lado del arco; con la carga al máximo sale alto y con error | **Barrida**: te deslizás y quedás caído un momento. Si tocás al rival sin tocar la pelota, es falta |
+
+  Para ubicarte en la tele: cada humano lleva un chevron del color de su celular sobre la cabeza y su nombre en pantalla (en 2D, sin pisarse entre sí). Si un humano queda fuera de cuadro, aparece una marca en el borde de la pantalla que indica por dónde está.
 
   Reglas: la pelota que sale da lateral, córner o saque de arco según quién la tocó último; las faltas dan tiro libre. En cada saque el juego se congela, y si quien debe sacar no lo hace en unos segundos, saca la IA. El reloj dura 4 minutos reales mostrados como 90'; si hay empate, **gol de oro**. Si alguien se desconecta, la IA toma su futbolista y lo devuelve al reconectar.
 
@@ -64,6 +66,8 @@ session.register_game("mi_juego", "Mi juego", func() -> PartyGame: return MiJueg
 - [ ] Con la tele por HDMI el juego se siente bien.
 - [ ] Con proyección inalámbrica el juego se siente bien (anotar si el retraso molesta).
 - [ ] El rendimiento en la PC es fluido con 8 bolitas.
+- [ ] Arena, ¿el frenado se siente demasiado brusco al soltar el stick?
+- [ ] Arena, ¿la embestida tiene fuerza suficiente?
 
 Con el Fútbol:
 - [ ] ¿El pase con ayuda va a quien querés?
@@ -71,7 +75,10 @@ Con el Fútbol:
 - [ ] ¿La IA es demasiado fácil o demasiado difícil?
 - [ ] ¿Se entiende quién es quién en la tele (colores, números, nombres)?
 - [ ] ¿Hay suficientes saques de arco?
-- [ ] El rendimiento en la PC es fluido con 8 humanos más la IA.
+- [ ] El rendimiento en la PC es fluido con 8 humanos más la IA (los FPS no están medidos en la PC real).
+- [ ] ¿Se puede tomar la pelota sin dar vueltas?
+- [ ] ¿"Pedí" funciona: la IA te pasa cuando lo apretás?
+- [ ] ¿El tamaño de la cámara está bien en la tele?
 
 ## Para desarrollo
 ```bash

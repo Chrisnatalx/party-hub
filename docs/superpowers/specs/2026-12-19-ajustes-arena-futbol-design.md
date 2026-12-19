@@ -92,3 +92,51 @@ Todo tiene un test que discrimina. La simulación IA contra IA tiene que seguir 
 
 - La IA presiona aunque haya un compañero humano más cerca (sigue igual).
 - Los números de la sección 2 son puntos de partida; se ajustan con la prueba del usuario.
+
+## Valores finales medidos y desvíos
+
+Estado de cada dato: **medido** (salió de una corrida), **decidido** (se fijó en el código) o **pendiente** (espera al usuario).
+
+### Arena
+- Valores finales (decididos): `MAX_SPEED` 6, `MAX_ACCEL` 25, `KNOCK_TIME` 0,35 s, `KNOCK_AUTHORITY` 0,15, `KNOCK_JUMP` 3 m/s, `linear_damp` de 0,5 a 0,1.
+- Medido: frena en 0,27 s (se desliza 0,8 m), llega al 90 % de la velocidad en 0,28 s y dobla 90° en 0,25 s.
+- Un dash desde quieto con el stick suelto no hace nada (no hay dirección). Ya era así antes del ajuste.
+
+### Fútbol, jugabilidad (decididos, salvo lo marcado)
+- `TAKE_RADIUS` 1,2 m, también para la IA.
+- Imán: 10 m/s², radio 2,5 m, pelota a menos de 8 m/s, ±70°; ignora el pase del propio pateador durante 1 s. Medido: todo pase baja de 8 m/s casi enseguida, así que el imán actúa en casi todos los pases cerca de un humano.
+- Protección de 0,8 s contra quites (humano o IA), no contra barridas. **Pendiente:** si debe cubrir también las barridas.
+- Quite de la IA contra humanos a 0,9 m. **Pendiente:** el ángulo ±45° hoy NO tiene efecto, porque el que quita se gira hacia el poseedor antes de la comprobación. El ±60° anterior tampoco tenía efecto. Falta decidir qué significa el ángulo.
+- Velocidad de la IA de campo 0,88; arquero 1,0.
+- "Pedí":
+  - el pedido vive 1,5 s;
+  - pase si la distancia es ≤ 25 m; si no, conduce hacia el humano;
+  - le gana al tiro;
+  - el arquero solo pasa con línea libre y sin rival a menos de 6 m;
+  - gana el último pedido;
+  - gracia de 0,4 s del label.
+- Gracia de primer toque en los quites IA contra IA.
+- Bonus por humano libre 12; libre = sin rival a menos de 2 m.
+
+### Medido: IA contra IA, semillas 1 a 9
+- Goles por partido: 4,3 antes, 5,6 después; una semilla llega a 8.
+- Porcentaje de goles del equipo que saca del medio: 67 % antes, 44 % después.
+
+### Medido: simulación con 3 bots humanos (150 ms de latencia)
+- Posesiones por minuto: de unas 3–9 a unas 7–12.
+- Pelota perdida antes de 1 s: de cerca del 84 % a cerca del 35–45 %.
+- Pases recibidos por minuto por un humano solo en su equipo: de 0–0,8 a 3,4–5,8.
+- El segundo humano de un equipo de 2 humanos sigue recibiendo solo 0,5–1,0 por minuto. **Abierto.**
+
+### Gráficos
+- Cámara a 12,5 m de alto (la spec decía ≈ 14), 15 m atrás, FOV 45, zoom máximo 1,25, encuadre por frustum.
+- Medido: jugadores de 93–111 px de alto al saque y de 69–90 px con la cámara alejada al máximo.
+- `FootballerModel` expone `head_height()` y `show_name()`; el HUD dibuja los nombres.
+- **FPS no medidos en hardware real.** Con render por CPU aquí: unos 6 FPS, ~420 draw calls y ~100 mil primitivas.
+
+### Pendientes
+- Qué significa el ángulo de quite de la IA.
+- Alcance de la protección (¿incluye barridas?).
+- Los 5 supuestos de comportamiento de la IA y del pase, sin confirmar con el usuario (**pendiente:** listarlos uno por uno).
+- Modelo 3D CC0 (Task D): bloqueado hasta que el usuario baje un pack a `assets/third_party/`.
+- El público no reacciona a los goles.

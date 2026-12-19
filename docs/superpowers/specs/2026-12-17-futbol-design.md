@@ -60,10 +60,10 @@ Principio clave: **la IA y los humanos manejan al futbolista con el mismo input*
 | Control | Con pelota | Sin pelota |
 |---|---|---|
 | Joystick | Mover. Con magnitud > 0,9 y energía > 0 hay sprint. | Igual. |
-| A | **Pase con ayuda**: al compañero mejor alineado con el joystick (cono de 45°, hasta 25 m). Va a ras del piso, con velocidad según la distancia. Sin candidato, pase hacia adelante. Sin joystick, al compañero más cercano hacia adelante. | **Quitar**: amague de 1,5 m en 0,25 s; si el poseedor rival está a ≤ 1,2 m y en el frente (±60°), le saca la pelota. Recarga de 1 s. |
+| A | **Pase con ayuda**: al compañero mejor alineado con el joystick (cono de 45°, hasta 25 m). Va a ras del piso, con velocidad según la distancia. Sin candidato, pase hacia adelante. Sin joystick, al compañero más cercano hacia adelante. | **Quitar**: amague de 1,5 m en 0,25 s; si el poseedor rival está a ≤ 1,2 m y en el frente (±60°), le saca la pelota. Recarga de 1 s. **Pedí**: si un compañero IA tiene la pelota (o va un pase entre dos IA del equipo, y hasta 0,4 s después), A se llama "Pedí" y no quita: pide el pase (ver §9). |
 | B | **Tiro**: mantener para cargar (0 a 1 en 1 s) y soltar. Va hacia el arco rival; el joystick elige el lado (palo izquierdo, centro o derecho) y el error crece si la carga es > 0,9 (sale alto). Velocidad de 14 a 26 m/s. | **Barrida**: se desliza 4 m en 0,5 s y queda caído 0,8 s. Si toca la pelota primero, la desvía o la gana. Si toca a un rival sin haber tocado la pelota, es **falta**. |
 
-Labels en el celular: con pelota **Pase / Tiro**, sin pelota **Quitar / Barrida**, en un saque **Pase / Tiro** (solo el que saca), y en el resto de las fases "–".
+Labels en el celular: con pelota **Pase / Tiro**, sin pelota **Quitar / Barrida** (o **Pedí / Barrida** cuando la pelota la tiene un compañero IA), en un saque **Pase / Tiro** (solo el que saca), y en el resto de las fases "–".
 
 ### 4.3 Números iniciales (constantes ajustables)
 
@@ -188,6 +188,17 @@ Lo que quedó distinto del diseño (verificado contra el código en `games/futbo
 - **Amortiguación y velocidad del pase reajustadas:** `linear_damp` = 0,5; la velocidad del pase pasó de "8 a 18 m/s según la distancia" a `3 + 0,6·d` m/s, acotada a 8–18, para que llegue con 2–4 m/s.
 - **La red absorbe la pelota** (rebote 1 con `absorbent`, contra 0,5 de la pelota) para que no vuelva a la cancha ni se hunda.
 - **Números en el pecho y la espalda** de cada futbolista; el **nombre solo en los humanos** (la IA no lleva nombre ni barra de energía).
+
+**Ajustes tras la primera prueba** (spec `2026-12-19-ajustes-arena-futbol-design.md`; valores en su sección final)
+- **Radio de captura 1,2 m** (la tabla 4.3 dice 0,8 m), también para la IA.
+- **Imán para humanos:** pelota suelta y lenta que se acerca a un humano por delante; no existía en el diseño.
+- **Protección de 0,8 s** al recibir la pelota contra quites (humano o IA). No cubre las barridas (decisión pendiente del usuario).
+- **Quite de la IA contra humanos a 0,9 m.** El ángulo ±45° hoy no tiene efecto (ver 4.2: el quite humano usa ±60°); pendiente.
+- **IA de campo al 88 %** de la velocidad humana; arquero al 100 %.
+- **"Pedí" (A):** la intención `call` y el campo `pass_request` del snapshot de la IA no estaban en el diseño. La IA le pasa al que pidió (hasta 25 m) o conduce hacia él; el pedido le gana al tiro. El arquero solo pasa con línea libre.
+- **Primer toque en quites IA contra IA:** no se roba una pelota recién recibida (`FIRST_TOUCH`), para bajar la inflación de goles.
+- **Bonus de pase a humano libre +12** (libre = sin rival a menos de 2 m).
+- **Cámara y legibilidad:** cámara cercana (12,5 m de alto, 15 m atrás, FOV 45) con encuadre por frustum, chevron, nombres 2D y marcas de borde (4.7 queda desactualizado). Cancha con franjas y estadio visual sin colisiones. `FootballerModel` suma `head_height()` y `show_name()`.
 
 **IA (ajustes de balance)**
 - Primer toque de 0,3 s antes de pasar presionado.
