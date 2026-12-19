@@ -93,7 +93,9 @@ func test_presionado_pasa_y_prefiere_humano() -> void:
 func test_presionado_no_pasa_a_un_humano_marcado() -> void:
 	var me := _p(1, "red", "mid", 0, 0)
 	var rival := _p(6, "blue", "def", -1.5, 0)  # detrás: no tapa ninguna línea de pase
-	var marker := _p(7, "blue", "mid", 7, -3.5)  # a 2,5 m del humano: marcado aunque no pegado
+	# Adaptado (ajustes 2.6): "libre" ahora es sin rival a menos de 2 m. La marca
+	# pasa de 2,5 m a 1,5 m para que el humano siga marcado.
+	var marker := _p(7, "blue", "mid", 7, -4.5)  # a 1,5 m del humano: marcado
 	var ai_marker := _p(8, "blue", "fwd", 6, 10)  # a 4 m de la IA: menos libre que sin nadie
 	var ai_mate := _p(2, "red", "fwd", 6, 6)
 	var hu_mate := _p(3, "red", "mid", 7, -6, true)
@@ -446,3 +448,108 @@ func test_arquero_no_pasa_por_una_linea_tapada() -> void:
 	var rival := _p(9, "blue", "fwd", -14, 0.3)  # en la línea, a 5 m del arquero
 	var d := AiBrain.decide(gk, _snap(Vector2(-18.3, 0), 0, [gk, mate, rival]))
 	assert_true(d.intent.get("kind", "") != "pass" or d.intent.target != 1, "no pasa por la línea tapada")
+
+## Ajustes 2.6: a 2,5 m de su marca el humano ya cuenta como libre (antes hacía
+## falta 3 m) y se lleva el pase.
+func test_presionado_pasa_a_un_humano_con_la_marca_a_2_5m() -> void:
+	var me := _p(1, "red", "mid", 0, 0)
+	var rival := _p(6, "blue", "def", -1.5, 0)
+	var marker := _p(7, "blue", "mid", 7, -3.5)  # a 2,5 m del humano
+	var ai_marker := _p(8, "blue", "fwd", 6, 10)
+	var ai_mate := _p(2, "red", "fwd", 6, 6)
+	var hu_mate := _p(3, "red", "mid", 7, -6, true)
+	var d := AiBrain.decide(me, _snap(Vector2(0.7, 0), 1, [me, rival, marker, ai_marker, ai_mate, hu_mate]))
+	assert_eq(d.intent.kind, "pass")
+	assert_eq(d.intent.target, 3, "el humano a 2,5 m de su marca está libre")
+
+## Ajustes 2.6: el bonus por humano libre (+12) le gana a una IA bastante más
+## libre (con +6 ganaba la IA).
+func test_bonus_humano_libre_le_gana_a_una_ia_mas_libre() -> void:
+	var me := _p(1, "red", "mid", 0, 0)
+	var rival := _p(6, "blue", "def", -1.5, 0)
+	var ai_mate := _p(2, "red", "fwd", 8, 6)          # sin nadie cerca
+	var hu_mate := _p(3, "red", "mid", 6, -6, true)
+	var marker := _p(7, "blue", "mid", 6, -9)          # a 3 m del humano
+	var d := AiBrain.decide(me, _snap(Vector2(0.7, 0), 1, [me, rival, ai_mate, hu_mate, marker]))
+	assert_eq(d.intent.kind, "pass")
+	assert_eq(d.intent.target, 3)
+
+## Ajustes 2.3: contra un humano la IA quita recién a 0,9 m; contra otra IA, a 1,2 m.
+func test_no_le_quita_a_un_humano_a_1_1m_y_a_una_ia_si() -> void:
+	var me := _p(5, "blue", "def", 2.1, 0)
+	var hu := _p(1, "red", "fwd", 1.0, 0, true)
+	var d := AiBrain.decide(me, _snap(Vector2(1.7, 0), 1, [me, hu]))
+	assert_true(d.move.x < 0.0, "igual va hacia el poseedor")
+	assert_eq(d.intent, {}, "a 1,1 m de un humano no quita")
+	var ai := _p(1, "red", "fwd", 1.0, 0)
+	assert_eq(AiBrain.decide(me, _snap(Vector2(1.7, 0), 1, [me, ai])).intent.get("kind", ""), "tackle")
+	me.pos = Vector2(1.85, 0)
+	assert_eq(AiBrain.decide(me, _snap(Vector2(1.7, 0), 1, [me, hu])).intent.get("kind", ""), "tackle", "a 0,85 m sí")
+
+## Ajustes 2.5: un pedido de pase reciente gana aunque haya un compañero mejor
+## (y aunque no esté presionado).
+func _pedido_snap(age: float, hu_x: float) -> Dictionary:
+	var me := _p(1, "red", "mid", 0, 0)
+	var rival := _p(6, "blue", "def", 1.5, 0)
+	var ai_mate := _p(2, "red", "fwd", 8, 6)
+	var hu_mate := _p(3, "red", "def", hu_x, -6, true)
+	var marker := _p(7, "blue", "mid", hu_x, -7)      # marcado: sin pedido no se la daría
+	var s := _snap(Vector2(0.7, 0), 1, [me, rival, ai_mate, hu_mate, marker])
+	s.owner_time = 1.0
+	s.pass_request = {"slot": 3, "age": age}
+	return s
+
+func test_pedido_de_pase_pasa_a_ese_humano() -> void:
+	var s := _pedido_snap(0.2, -4)
+	var me: Dictionary = s.players[0]
+	var d := AiBrain.decide(me, s)
+	assert_eq(d.intent.get("kind", ""), "pass")
+	assert_eq(d.intent.get("target", -1), 3, "le pasa al que pidió")
+	s.pass_request = {}
+	assert_eq(AiBrain.decide(me, s).intent.get("target", -1), 2, "sin pedido elige otro")
+
+func test_pedido_viejo_no_cuenta() -> void:
+	var s := _pedido_snap(AiBrain.PASS_REQUEST_TIME + 0.1, -4)
+	assert_eq(AiBrain.decide(s.players[0], s).intent.get("target", -1), 2)
+
+func test_pedido_sin_presion_igual_pasa() -> void:
+	var s := _pedido_snap(0.2, -4)
+	s.players.remove_at(1)  # sin el rival encima: sin pedido, conduciría
+	var me: Dictionary = s.players[0]
+	assert_eq(AiBrain.decide(me, s).intent.get("target", -1), 3)
+	s.pass_request = {}
+	assert_eq(AiBrain.decide(me, s).intent, {}, "sin pedido conduce")
+
+func test_pedido_respeta_el_primer_toque() -> void:
+	var s := _pedido_snap(0.2, -4)
+	s.owner_time = 0.1
+	assert_true(AiBrain.decide(s.players[0], s).intent.is_empty())
+
+func test_pedido_fuera_de_alcance_conduce_hacia_el() -> void:
+	var s := _pedido_snap(0.2, -4)
+	var hu: Dictionary = s.players[3]
+	hu.pos = Vector2(-28, -6)  # a ~28,6 m
+	var d := AiBrain.decide(s.players[0], s)
+	assert_true(d.intent.get("kind", "") != "pass", "lejos: no pasa")
+	var to_hu: Vector2 = ((hu.pos as Vector2) - Vector2(0, 0)).normalized()
+	assert_true(d.move.normalized().dot(to_hu) > 0.95, "conduce hacia el que pidió")
+
+## El pedido es del equipo que lo hizo: la IA rival lo ignora.
+func test_pedido_de_otro_equipo_no_cuenta() -> void:
+	var s := _pedido_snap(0.2, -4)
+	var me := _p(9, "blue", "fwd", 0, 0)
+	var mate := _p(8, "blue", "mid", -8, 6)
+	var s2 := _snap(Vector2(-0.7, 0), 9, [me, mate, s.players[3]])
+	s2.owner_time = 1.0
+	s2.pass_request = {"slot": 3, "age": 0.1}
+	assert_true(AiBrain.decide(me, s2).intent.get("target", -1) != 3)
+
+## Ajustes 2.2: no intenta quitarle a un humano que recién la recibió (gastaría la recarga).
+func test_no_le_quita_a_un_humano_recien_recibida() -> void:
+	var me := _p(5, "blue", "def", 1.8, 0)
+	var hu := _p(1, "red", "fwd", 1.0, 0, true)
+	var s := _snap(Vector2(1.7, 0), 1, [me, hu])
+	s.owner_time = 0.3
+	assert_eq(AiBrain.decide(me, s).intent, {}, "protegido")
+	s.owner_time = Footballer.HUMAN_SHIELD_TIME
+	assert_eq(AiBrain.decide(me, s).intent.get("kind", ""), "tackle", "pasada la protección")

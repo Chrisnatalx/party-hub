@@ -1,8 +1,11 @@
 ## Juego Fútbol: 5 contra 5 (1 arquero IA + 4 de campo por lado), humanos y IA.
 ## Orquesta las fases (saque inicial, juego, gol, reanudación, final), ejecuta
 ## las intenciones (pass, shoot, tackle, slide) que producen igual los humanos
-## (Footballer.read_input) y la IA (AiBrain.decide), la posesión, los saques,
-## las faltas y los mensajes a los celulares. HUD y cámara: futbol_hud.gd.
+## (Footballer.read_input) y la IA (AiBrain.decide), más "call" (un humano pide
+## el pase a un compañero IA), la posesión, los saques, las faltas y los
+## mensajes a los celulares. Ayudas a los humanos: imán de la pelota, protección
+## al recibir, quite de la IA más corto contra ellos y la IA de campo más lenta.
+## HUD y cámara: futbol_hud.gd.
 extends PartyGame
 
 enum Phase { KICKOFF, PLAY, GOAL, RESTART, FINISHED }
@@ -16,6 +19,9 @@ const FINISH_TIME := 4.0
 const RIVAL_DIST := 4.0
 const STEAL_DIST := 1.2
 const STEAL_ANGLE := 60.0
+## Quite de la IA contra un humano (ajustes 2.3): más cerca y más de frente.
+const AI_STEAL_DIST_VS_HUMAN := 0.9
+const AI_STEAL_ANGLE_VS_HUMAN := 45.0
 const SLIDE_HIT_DIST := 1.0
 const SLIDE_KICK_SPEED := 8.0
 const LOST_BALL_TACKLE_CD := 0.6  # el que pierde la pelota en un quite no puede devolverlo enseguida
@@ -26,6 +32,16 @@ const GK_HOLD := 1.0              # el arquero IA retiene la pelota antes de pas
 const GK_SAVE_RADIUS := 1.6
 const GK_SAFE_SPEED := 24.0       # más rápido: ataja con GK_FAST_SAVE_CHANCE
 const GK_FAST_SAVE_CHANCE := 0.5
+## Los futbolistas de campo de la IA corren a esto de la velocidad humana
+## (normal y sprint); el arquero no cambia (ajustes 2.4).
+const AI_SPEED_MULT := 0.88
+## Imán (ajustes 2.1): una pelota suelta, lenta y por delante de un humano
+## cercano recibe una aceleración hacia él. Solo humanos.
+const MAGNET_RADIUS := 2.5
+const MAGNET_MAX_SPEED := 8.0
+const MAGNET_ANGLE := 70.0        # respecto de facing o de la dirección del joystick
+const MAGNET_ACCEL := 10.0        # m/s²
+const MAGNET_KICKER_TIME := 1.0   # el que la pateó no la atrae (su propio pase)
 const TAKE_MAX_Y := 1.0           # más alta no se controla
 ## Variación del tiro de la IA (si no, todos los tiros son iguales).
 const AI_SHOT_CHARGE_MIN := 0.6
@@ -37,6 +53,7 @@ const CLEAR_WING := 0.8           # cuánto se abre a la banda
 const KICKOFF_DIST := 0.7         # el que saca, detrás de la pelota (no encima)
 const LABELS_PLAY_BALL := ["Pase", "Tiro"]
 const LABELS_PLAY_NO_BALL := ["Quitar", "Barrida"]
+const LABELS_CALL := ["Pedí", "Barrida"]  # un compañero IA tiene la pelota
 const LABELS_NONE := ["–", "–"]
 const RESTART_NAMES := {"throw_in": "Lateral", "corner": "Córner", "goal_kick": "Saque de arco", "free_kick": "Falta"}
 
@@ -69,6 +86,9 @@ var _was_golden := false
 var _last_scorer := ""
 var _finished_emitted := false
 var _overlap_excepted := {}      # slot -> true: la pelota no choca con él hasta separarse
+var _pass_request := {}          # equipo -> {slot, t}: un humano pidió el pase con A
+var _clock := 0.0                # tiempo de juego acumulado (para la edad de los pedidos)
+var magnet_accel := MAGNET_ACCEL # variable para que los tests puedan apagar el imán
 
 func _init() -> void:
 	team_game = true
@@ -93,6 +113,7 @@ func start(p_players: Array) -> void:
 			f.position = Vector3(-FutbolRules.attack_sign(key) * 10.0, Footballer.HEIGHT_Y, float(s.slot % 5) * 2.0 - 4.0)
 			add_child(f)
 			footballers[s.slot] = f
+			_apply_speed(f)
 			_queued[s.slot] = []
 			if s.human_id != -1:
 				human_slot[s.human_id] = s.slot
@@ -114,7 +135,7 @@ func on_input(player_id: int, input: Dictionary) -> void:
 		return
 	var f: Footballer = footballers[human_slot[player_id]]
 	# Ya: un toque corto (apretar y soltar entre dos frames) no se pierde.
-	_queued[f.slot].append_array(f.read_input(input, ball.owner_player == f))
+	_queued[f.slot].append_array(f.read_input(input, ball.owner_player == f, _mate_ai_has_ball(f)))
 
 func on_controller_ready(player_id: int) -> void:
 	if not human_slot.has(player_id):
@@ -134,12 +155,23 @@ func on_player_disconnected(player_id: int) -> void:
 	f.prev_b = false
 	f.cancel_charge()
 	_queued[f.slot].clear()
+	_apply_speed(f)
 
 func on_player_reconnected(player_id: int) -> void:
 	if human_slot.has(player_id):
 		var f: Footballer = footballers[human_slot[player_id]]
 		f.human_connected = true
 		f.set_move(Vector2.ZERO, false)
+		_apply_speed(f)
+
+## La IA de campo corre a AI_SPEED_MULT; humanos conectados y arqueros, normal.
+func _apply_speed(f: Footballer) -> void:
+	f.speed_mult = AI_SPEED_MULT if f.is_ai() and f.role != "gk" else 1.0
+
+## ¿La pelota la tiene un compañero manejado por la IA? (A = "Pedí")
+func _mate_ai_has_ball(f: Footballer) -> bool:
+	var o = ball.owner_player
+	return is_instance_valid(o) and o != f and o.team == f.team and o.is_ai()
 
 ## Empieza una reanudación (también la usan los tests). point en el piso.
 func begin_restart(kind: String, team: String, point: Vector3) -> void:
@@ -148,6 +180,7 @@ func begin_restart(kind: String, team: String, point: Vector3) -> void:
 	var taker := FutbolPlacement.pick_taker(kind, team, p2, footballers.values())
 	restart = {"kind": kind, "team": team, "taker_slot": taker.slot, "point": point}
 	_slide.clear()
+	_pass_request.clear()
 	for f in footballers.values():
 		f.set_move(Vector2.ZERO, false)
 		f.cancel_charge()
@@ -175,6 +208,7 @@ func _physics_process(delta: float) -> void:
 	if rules == null:
 		return
 	phase_time += delta
+	_clock += delta
 	# Única compuerta del reloj: corre en juego y
 	# durante el saque, no en festejos ni mientras se prepara un saque (spec 4.5).
 	if phase == Phase.PLAY or (phase == Phase.RESTART and phase_time >= RESTART_SETUP):
@@ -193,6 +227,7 @@ func _physics_process(delta: float) -> void:
 		_check_out()  # antes de la posesión: el arquero no ataja una pelota ya adentro
 	if phase == Phase.PLAY:
 		_update_possession()
+		_apply_magnet()
 		_check_stuck(delta)
 	_prev_ball = ball.global_position
 	_tick_phase()
@@ -211,6 +246,11 @@ func _track_ball(delta: float) -> void:
 		_owner_time = 0.0
 		if cur != -1:
 			_pass_target = -1
+			# El pedido vale mientras la pelota pase entre IA de ese equipo.
+			var o: Footballer = footballers[cur]
+			for team in _pass_request.keys():
+				if o.team != team or not o.is_ai():
+					_pass_request.erase(team)
 	elif cur != -1:
 		_owner_time += delta
 	if cur != -1:
@@ -224,7 +264,16 @@ func _snapshot() -> Dictionary:
 	return {"ball": _ball2(), "owner_slot": _owner_slot, "players": list,
 		"restart": restart if phase == Phase.RESTART else {},
 		"ball_vel": Vector2(bv.x, bv.z), "last_kick_slot": _last_kick_slot, "kick_age": _kick_age,
-		"pass_target": _pass_target, "owner_time": _owner_time}
+		"pass_target": _pass_target, "owner_time": _owner_time, "pass_request": _request_for_owner()}
+
+## El pedido de pase del equipo del poseedor: {slot, age} o {}.
+func _request_for_owner() -> Dictionary:
+	if _owner_slot == -1:
+		return {}
+	var req: Dictionary = _pass_request.get(footballers[_owner_slot].team, {})
+	if req.is_empty():
+		return {}
+	return {"slot": req.slot, "age": _clock - float(req.t)}
 
 func _me(f: Footballer) -> Dictionary:
 	return {"slot": f.slot, "team": f.team, "role": f.role, "pos": f.plane_pos(), "facing": f.facing, "human": not f.is_ai()}
@@ -272,6 +321,9 @@ func _exec(f: Footballer, it: Dictionary, ai: bool) -> void:
 				_clear(f, (it.get("stick", Vector2.ZERO) as Vector2).y)
 		"tackle":
 			_do_tackle(f)
+		"call":
+			if _mate_ai_has_ball(f):
+				_pass_request[f.team] = {"slot": f.slot, "t": _clock}
 		"slide":
 			if f.state == Footballer.State.NORMAL and ball.owner_player != f:
 				_face_move(f)
@@ -344,8 +396,16 @@ func _do_tackle(f: Footballer) -> void:
 		_face_move(f)  # facing se actualiza recién en step()
 	if not is_instance_valid(owner) or owner.team == f.team:
 		return
+	var max_d := STEAL_DIST
+	var max_a := STEAL_ANGLE
+	if not owner.is_ai():
+		if _owner_time < Footballer.HUMAN_SHIELD_TIME:
+			return  # protección al recibir (ajustes 2.2), contra cualquiera
+		if f.is_ai():
+			max_d = AI_STEAL_DIST_VS_HUMAN
+			max_a = AI_STEAL_ANGLE_VS_HUMAN
 	var rel: Vector2 = owner.plane_pos() - f.plane_pos()
-	if rel.length() > STEAL_DIST or rad_to_deg(absf(f.facing.angle_to(rel))) > STEAL_ANGLE:
+	if rel.length() > max_d or rad_to_deg(absf(f.facing.angle_to(rel))) > max_a:
 		return
 	owner.cancel_charge()
 	owner.tackle_cd = LOST_BALL_TACKLE_CD
@@ -371,6 +431,8 @@ func _kick(f: Footballer, v: Vector3, target: int) -> void:
 	_kick_age = 0.0
 	_kick_id += 1
 	_pass_target = target
+	if target != -1 and _pass_request.get(f.team, {}).get("slot", -1) == target:
+		_pass_request.erase(f.team)  # pedido cumplido
 	_untouched = 0.0
 
 ## Barridas en curso: tocar la pelota primero la saca; tocar a un rival sin haber
@@ -468,6 +530,42 @@ func _update_possession() -> void:
 	if best != null:
 		ball.take(best)
 
+## Imán: la pelota suelta, lenta, baja y por delante (±MAGNET_ANGLE de facing o
+## del joystick) de un humano a menos de MAGNET_RADIUS acelera hacia el más
+## cercano. Nunca hacia la IA ni hacia el que la acaba de patear.
+func _apply_magnet() -> void:
+	var f := _magnet_target()
+	if f == null:
+		return
+	var to := f.plane_pos() - _ball2()
+	var dir := to.normalized()
+	ball.apply_central_force(Vector3(dir.x, 0.0, dir.y) * magnet_accel * ball.mass)
+
+func _magnet_target() -> Footballer:
+	if magnet_accel <= 0.0 or is_instance_valid(ball.owner_player) or ball.freeze:
+		return null
+	if ball.global_position.y > TAKE_MAX_Y or ball.get_velocity().length() > MAGNET_MAX_SPEED:
+		return null
+	var bp := _ball2()
+	var best: Footballer = null
+	var best_d := MAGNET_RADIUS
+	for f in footballers.values():
+		if f.is_ai() or f.state != Footballer.State.NORMAL:
+			continue
+		if f.slot == _last_kick_slot and _kick_age < MAGNET_KICKER_TIME:
+			continue
+		var to: Vector2 = bp - f.plane_pos()
+		var d := to.length()
+		if d >= best_d or d < 0.01:
+			continue
+		var ahead := rad_to_deg(absf(f.facing.angle_to(to))) <= MAGNET_ANGLE
+		if not ahead and f.move_dir.length() > 0.1:
+			ahead = rad_to_deg(absf(f.move_dir.angle_to(to))) <= MAGNET_ANGLE
+		if ahead:
+			best = f
+			best_d = d
+	return best
+
 func _check_out() -> void:
 	var pos := ball.global_position
 	var c := FutbolField.classify(pos)
@@ -560,6 +658,7 @@ func _kickoff(team: String) -> void:
 	_kickoff_team = team
 	restart = {}
 	_slide.clear()
+	_pass_request.clear()
 	var placed: Array = [Vector2.ZERO]
 	var kicker: Footballer = null
 	for f in footballers.values():
@@ -599,7 +698,9 @@ func _set_phase(p: Phase) -> void:
 func _labels_for(f: Footballer) -> Array:
 	match phase:
 		Phase.PLAY:
-			return LABELS_PLAY_BALL if ball.owner_player == f else LABELS_PLAY_NO_BALL
+			if ball.owner_player == f:
+				return LABELS_PLAY_BALL
+			return LABELS_CALL if _mate_ai_has_ball(f) else LABELS_PLAY_NO_BALL
 		Phase.RESTART:
 			return LABELS_PLAY_BALL if f.slot == int(restart.get("taker_slot", -1)) else LABELS_NONE
 	return LABELS_NONE

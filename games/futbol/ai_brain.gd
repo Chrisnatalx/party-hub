@@ -6,12 +6,14 @@
 ##   restart: {} | {kind, team, taker_slot, point},
 ##   ball_vel: Vector2, last_kick_slot: int (-1 nadie), kick_age: float (s desde
 ##   esa patada), pass_target: int (-1 ninguno), owner_time: float (s que el
-##   dueño actual lleva con la pelota)}.
+##   dueño actual lleva con la pelota), pass_request: {} | {slot, age} (un
+##   humano del equipo del poseedor pidió el pase con A hace `age` s)}.
 ## `human` = humano conectado. En `restart`, `kind` hace falta para que la IA tire
 ## en córner y falta; sin él, el que saca siempre pasa. Los cuatro últimos campos
 ## son opcionales (se leen con .get): sin ellos la IA funciona, pero el que patea
 ## puede volver a perseguir su propio pase y el destinatario no sale a cortarlo.
 ## Sin `owner_time` se asume que la tiene hace rato (puede pasar presionado).
+## `pass_request` también es opcional: sin él nadie pidió.
 ## Devuelve {move: Vector2, sprint: bool, intent: {} | {kind:"pass", target: slot}
 ##   | {kind:"shoot", charge, stick: Vector2} | {kind:"clear", stick: Vector2}
 ##   | {kind:"tackle"}}. "clear" = despeje (futbol.gd lo patea por arriba hacia la
@@ -42,9 +44,15 @@ const FIRST_TOUCH := 0.3
 const PASS_TARGET_TIME := 2.0     # el destinatario del pase la busca durante este tiempo
 const INTERCEPT_SPEED := 7.0      # t de intercepción = distancia / esto
 const TACKLE_DIST := 1.2
+## Contra un humano la IA quita más cerca (= futbol.gd AI_STEAL_DIST_VS_HUMAN) y
+## no lo intenta mientras dura su protección (Footballer.HUMAN_SHIELD_TIME).
+const TACKLE_DIST_HUMAN := 0.9
+## Un pedido de pase ("Pedí") vale esto; la IA con la pelota se la da a ese
+## humano si está a tiro de pase, o conduce hacia él.
+const PASS_REQUEST_TIME := 1.5
 const MIN_PASS_DIST := 3.0        # no pasarla a uno pegado
-const FREE_SPACE := 3.0           # un compañero está "libre" sin rivales a menos de esto
-const HUMAN_BONUS := 6.0          # preferencia por humanos libres
+const HUMAN_FREE_SPACE := 2.0     # un humano está "libre" sin rivales a menos de esto
+const HUMAN_BONUS := 12.0         # preferencia por humanos libres (ajustes 2.6; antes 6 con 3 m)
 const LANE_WIDTH := 1.0           # rival a menos de esto de la línea del pase la tapa
 const LANE_PENALTY := 3.0
 const CHASE_SPRINT_DIST := 4.0
@@ -90,7 +98,7 @@ static func decide(me: Dictionary, s: Dictionary) -> Dictionary:
 		if presser.get("slot", -2) == my_slot:
 			out.move = _dir(my_pos, owner_pos)
 			out.sprint = true
-			if my_pos.distance_to(owner_pos) <= TACKLE_DIST:
+			if _can_tackle(my_pos, owner, s):
 				out.intent = {"kind": "tackle"}
 			return out
 		out.move = _dir_soft(my_pos, base_pos(me, ball))
@@ -181,6 +189,9 @@ static func _gk_distribute(me: Dictionary, s: Dictionary) -> Dictionary:
 	if not opp.is_empty() and absf((opp.pos as Vector2).y - my_pos.y) > 0.05:
 		side = -signf((opp.pos as Vector2).y - my_pos.y)
 	if opp_d > GK_PRESSURE_DIST:
+		var req := _requester(me, s)
+		if not req.is_empty() and my_pos.distance_to(req.pos) <= PassLogic.MAX_PASS_DIST:
+			return {"kind": "pass", "target": req.slot}
 		var mate := _most_open_mate(me, s, MIN_PASS_DIST, true)
 		if mate == -1:
 			mate = _most_open_mate(me, s, 0.0, true)
@@ -194,9 +205,38 @@ static func gk_target(me: Dictionary, ball: Vector2) -> Vector2:
 	var lim := FutbolField.GOAL_HALF_W - GK_POST_MARGIN
 	return Vector2(own_x, clampf(ball.y, -lim, lim))
 
+## Distancia de quite: más corta contra un humano, y nada durante su protección.
+static func _can_tackle(my_pos: Vector2, owner: Dictionary, s: Dictionary) -> bool:
+	var d := my_pos.distance_to(owner.pos)
+	if not owner.get("human", false):
+		return d <= TACKLE_DIST
+	return d <= TACKLE_DIST_HUMAN and float(s.get("owner_time", INF)) >= Footballer.HUMAN_SHIELD_TIME
+
+## El humano de mi equipo que pidió el pase hace ≤ PASS_REQUEST_TIME, o {}.
+static func _requester(me: Dictionary, s: Dictionary) -> Dictionary:
+	var req: Dictionary = s.get("pass_request", {})
+	if req.is_empty() or float(req.get("age", INF)) > PASS_REQUEST_TIME:
+		return {}
+	var p := _find(s.players, int(req.get("slot", -1)))
+	if p.is_empty() or p.team != me.team or p.slot == me.slot or not p.get("human", false):
+		return {}
+	return p
+
 static func _with_ball(me: Dictionary, s: Dictionary, out: Dictionary) -> Dictionary:
 	var my_pos: Vector2 = me.pos
 	var ball: Vector2 = s.ball
+	# Un humano pidió el pase: gana sobre todo lo demás (tiro incluido). A tiro de
+	# pase se la da pasado el primer toque; si está lejos, conduce hacia él.
+	var req := _requester(me, s)
+	if not req.is_empty():
+		var req_pos: Vector2 = req.pos
+		out.move = _dir(my_pos, req_pos)
+		if my_pos.distance_to(req_pos) > PassLogic.MAX_PASS_DIST:
+			out.sprint = true
+		elif float(s.get("owner_time", INF)) >= FIRST_TOUCH:
+			out.move = Vector2.ZERO
+			out.intent = {"kind": "pass", "target": req.slot}
+		return out
 	if can_shoot(me.team, ball):
 		# Con un rival de campo tapando la línea al palo elegido prueba el otro;
 		# si los dos están tapados no tira (el tiro rebotaría en él: córner).
@@ -317,7 +357,7 @@ static func _most_open_mate(me: Dictionary, s: Dictionary, min_dist: float, clea
 		var score := minf(space, 10.0) + gain * FORWARD_WEIGHT
 		if gain < 0.0 and not heavy:
 			score -= BACK_PASS_PENALTY
-		if p.human and space >= FREE_SPACE:
+		if p.human and space >= HUMAN_FREE_SPACE:
 			score += HUMAN_BONUS
 		if lane_blocked:
 			if clear_lane:

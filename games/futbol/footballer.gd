@@ -1,8 +1,8 @@
 ## Futbolista: CharacterBody3D sin gravedad (piso plano, centro de la cápsula
 ## fijo en Y = HEIGHT_Y). Movimiento con sprint y energía, estados (normal,
 ## quite, barrida, caído, congelado) y traducción del input {x, y, a, b} a
-## intenciones (pass, shoot, tackle, slide) que ejecuta futbol.gd. La IA
-## produce las mismas intenciones. No se mueve solo: futbol.gd llama a step()
+## intenciones (pass, shoot, tackle, slide, call) que ejecuta futbol.gd. La IA
+## produce las mismas, salvo call. No se mueve solo: futbol.gd llama a step()
 ## en cada frame de física (move_and_slide usa el delta de física).
 class_name Footballer
 extends CharacterBody3D
@@ -19,7 +19,9 @@ const SLIDE_TIME := 0.5
 const SLIDE_SPEED := 8.0         # ≈ 4 m en 0,5 s
 const DOWN_TIME := 0.8
 const CHARGE_TIME := 1.0
-const TAKE_RADIUS := 0.8
+const TAKE_RADIUS := 1.2          # ajustes 2.1 (antes 0,8: "paso al lado y no la toma")
+## Un humano que acaba de tomar la pelota no la pierde por quite durante esto.
+const HUMAN_SHIELD_TIME := 0.8
 const RADIUS := 0.35
 const HEIGHT := 1.7
 const HEIGHT_Y := 0.85           # centro de la cápsula: los pies tocan Y = 0
@@ -44,6 +46,7 @@ var tackle_cd := 0.0
 var charging := false
 var charge := 0.0
 var model: FootballerModel
+var speed_mult := 1.0          # multiplica correr y sprint; futbol.gd lo baja para la IA de campo
 
 var move_dir := Vector2.ZERO
 var sprint := false
@@ -93,7 +96,7 @@ func step(delta: float) -> void:
 	match state:
 		State.NORMAL:
 			var sprinting := sprint and stamina > 0.0 and move_dir.length() > 0.1
-			v = move_dir * (SPRINT_SPEED if sprinting else SPEED)
+			v = move_dir * (SPRINT_SPEED if sprinting else SPEED) * speed_mult
 			if sprinting:
 				stamina = maxf(0.0, stamina - STAMINA_DRAIN * delta)
 			else:
@@ -125,12 +128,13 @@ func step(delta: float) -> void:
 				_set_state(State.NORMAL)
 	_update_model()
 
-## Humano: {x, y, a, b} → set_move + lista de intenciones. Detecta flancos de
-## A y B contra la llamada anterior, así que hay que llamarla con CADA input que
-## llega del celular (desde on_input) y encolar las intenciones: si solo se le
-## pasa el último input del frame, un toque corto (apretar y soltar en el mismo
-## frame) se pierde.
-func read_input(input: Dictionary, has_ball: bool) -> Array:
+## Humano: {x, y, a, b} → set_move + lista de intenciones. Sin pelota, A es
+## quite, o "call" (pedir el pase) si la tiene un compañero de la IA
+## (mate_ai_has_ball). Detecta flancos de A y B contra la llamada anterior,
+## así que hay que llamarla con CADA input que llega del celular (desde
+## on_input) y encolar las intenciones: si solo se le pasa el último input del
+## frame, un toque corto (apretar y soltar en el mismo frame) se pierde.
+func read_input(input: Dictionary, has_ball: bool, mate_ai_has_ball := false) -> Array:
 	var v := Vector2(float(input.get("x", 0.0)), float(input.get("y", 0.0))).limit_length(1.0)
 	var a: bool = input.get("a", false)
 	var b: bool = input.get("b", false)
@@ -140,6 +144,8 @@ func read_input(input: Dictionary, has_ball: bool) -> Array:
 		if has_ball:
 			charging = false  # pasar cancela un tiro a medio cargar
 			out.append({"kind": "pass", "dir": v})
+		elif mate_ai_has_ball:
+			out.append({"kind": "call"})  # "Pedí": que el compañero IA me la pase
 		else:
 			out.append({"kind": "tackle"})
 	if b and not prev_b:

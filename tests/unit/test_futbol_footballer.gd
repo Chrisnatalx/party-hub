@@ -163,3 +163,28 @@ func test_place_at_ubica_y_frena() -> void:
 	f.place_at(Vector2(4, -2))
 	assert_eq(f.global_position, Vector3(4, Footballer.HEIGHT_Y, -2))
 	assert_eq(f.velocity, Vector3.ZERO)
+
+## La IA de campo corre más lento con speed_mult (spec de ajustes 2.4), también en sprint.
+func test_speed_mult_escala_correr_y_sprint() -> void:
+	var a := _f()
+	var b := _f()
+	b.speed_mult = 0.88
+	for sprint in [false, true]:
+		# Lejos del origen: medido, en el origen `a` perdía un frame de recorrido.
+		a.place_at(Vector2(0, 20))
+		b.place_at(Vector2(0, 23))
+		a.set_move(Vector2(1, 0), sprint)
+		b.set_move(Vector2(1, 0), sprint)
+		for i in 30:
+			await get_tree().physics_frame
+			a.step(1.0 / 60.0)
+			b.step(1.0 / 60.0)
+		var ratio: float = b.global_position.x / a.global_position.x
+		assert_true(absf(ratio - 0.88) < 0.02, "sprint=%s: recorre el 88 %% (%.3f)" % [sprint, ratio])
+
+## Sin pelota y con un compañero IA con la pelota, A pide el pase (no es quite).
+func test_A_con_companero_ia_con_pelota_es_pedir() -> void:
+	var f := _f()
+	assert_eq(f.read_input({"x": 0.0, "y": 0.0, "a": true, "b": false}, false, true), [{"kind": "call"}])
+	f.read_input({"x": 0.0, "y": 0.0, "a": false, "b": false}, false, true)
+	assert_eq(f.read_input({"x": 0.0, "y": 0.0, "a": true, "b": false}, false, false), [{"kind": "tackle"}])

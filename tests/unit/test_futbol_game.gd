@@ -469,3 +469,199 @@ func test_reloj_parado_en_gol_y_preparando_saque() -> void:
 	g.begin_restart("throw_in", "red", Vector3(5, 0, 12.7))
 	await _wait(int(g.RESTART_SETUP * 60) - 10)
 	assert_eq(g.rules.elapsed, t, "parado preparando el saque")
+
+# --- Ajustes de jugabilidad (spec 2026-12-19, sección 2) ---
+
+## Congela a todos menos a `keep`: quedan como paredes y no toman la pelota.
+func _solo(g, keep: Array) -> void:
+	for f in g.footballers.values():
+		if not keep.has(f):
+			f.freeze_for_restart(true)
+
+## Pelota suelta y quieta en p (en el piso, ya sin recarga de toque).
+func _loose_ball_at(g, p: Vector2) -> void:
+	g.ball.release()
+	g.ball.place(Vector3(p.x, 0, p.y))
+	g.ball.release()
+
+## 2.1: radio de captura 1,2 m. La pelota queda detrás (fuera del imán).
+func test_humano_toma_la_pelota_suelta_a_1_1m() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	_solo(g, [me])
+	me.place_at(Vector2(-6, 8))
+	me.facing = Vector2(1, 0)
+	_loose_ball_at(g, Vector2(-7.1, 8))
+	await _wait(30)
+	assert_eq(g.ball.owner_player, me)
+
+## Humano caminando (3 m/s) hacia +X; la pelota quieta a 2 m, por delante y a
+## 1,5 m de costado de su camino. magnet: si es false, sin imán.
+func _pasa_al_lado(magnet: bool) -> Array:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	_solo(g, [me])
+	if not magnet:
+		g.magnet_accel = 0.0
+	me.place_at(Vector2(-8, 8))
+	me.facing = Vector2(1, 0)
+	_loose_ball_at(g, Vector2(-8 + 1.32, 9.5))
+	g.on_input(1, {"x": 0.5, "y": 0.0, "a": false, "b": false})
+	var got := false
+	for i in 90:
+		await get_tree().physics_frame
+		if g.ball.owner_player == me:
+			got = true
+			break
+	return [got, me.global_position.x]
+
+## 2.1, imán: pasando al lado (1,5 m) la toma.
+func test_iman_humano_que_pasa_al_lado_la_toma() -> void:
+	var r: Array = await _pasa_al_lado(true)
+	assert_true(r[0], "la tomó")
+
+## Control del anterior: sin imán, la misma jugada no la toma.
+func test_sin_iman_pasando_al_lado_no_la_toma() -> void:
+	var r: Array = await _pasa_al_lado(false)
+	assert_false(r[0], "sin imán pasa de largo")
+	assert_true(r[1] > -4.0, "el humano pasó de largo de verdad (x=%.1f)" % r[1])
+
+## El imán es solo para humanos: la misma pelota delante de un futbolista de la
+## IA (el humano desconectado) no se mueve; delante del humano conectado, sí.
+func test_iman_no_atrae_la_pelota_hacia_la_ia() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	_solo(g, [me])
+	me.place_at(Vector2(-8, 8))
+	me.facing = Vector2(1, 0)
+	g.on_player_disconnected(1)
+	_loose_ball_at(g, Vector2(-6, 8))
+	await _wait(5)
+	assert_true(g.ball.get_velocity().length() < 0.05, "hacia la IA no se mueve (%.2f)" % g.ball.get_velocity().length())
+	g.on_player_reconnected(1)
+	me.place_at(Vector2(-8, 8))
+	me.facing = Vector2(1, 0)
+	_loose_ball_at(g, Vector2(-6, 8))
+	await _wait(5)
+	assert_true(g.ball.get_velocity().x < -0.1, "hacia el humano sí (%.2f)" % g.ball.get_velocity().x)
+
+## 2.2: protección. Un rival de la IA pegado que quita a los 0,3 s falla; a los 1,0 s roba.
+func test_humano_recien_con_la_pelota_esta_protegido() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var rival: Footballer = _find(g, "blue", "mid")
+	g.ball.release()
+	_solo(g, [])
+	me.place_at(Vector2(0, 8))
+	me.facing = Vector2(1, 0)
+	rival.place_at(Vector2(0.6, 8.6))  # a 0,85 m, adelante al costado
+	g.ball.take(me)
+	await _wait(18)
+	rival.freeze_for_restart(false)
+	rival.tackle_cd = 0.0
+	g._do_tackle(rival)
+	assert_eq(g.ball.owner_player, me, "a los 0,3 s no se la saca")
+	rival.freeze_for_restart(true)
+	await _wait(42)
+	rival.freeze_for_restart(false)
+	rival.tackle_cd = 0.0
+	g._do_tackle(rival)
+	assert_eq(g.ball.owner_player, rival, "a los 1,0 s sí")
+
+## 2.3: la IA a 1,1 m de frente no le roba a un humano; a otra IA sí.
+func test_quite_de_la_ia_a_1_1m_humano_no_ia_si() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var mate: Footballer = _find(g, "red", "mid")
+	var rival: Footballer = _find(g, "blue", "mid")
+	g.ball.release()
+	_solo(g, [])
+	me.place_at(Vector2(0, 8))
+	me.facing = Vector2(1, 0)
+	rival.place_at(Vector2(1.1, 8))
+	g.ball.take(me)
+	await _wait(60)  # pasada la protección
+	rival.freeze_for_restart(false)
+	rival.tackle_cd = 0.0
+	g._do_tackle(rival)
+	assert_eq(g.ball.owner_player, me, "al humano no")
+	rival.freeze_for_restart(true)
+	me.place_at(Vector2(-10, -8))
+	mate.place_at(Vector2(0, 8))
+	mate.facing = Vector2(1, 0)
+	g.ball.take(mate)
+	await _wait(2)
+	rival.freeze_for_restart(false)
+	rival.tackle_cd = 0.0
+	g._do_tackle(rival)
+	assert_eq(g.ball.owner_player, rival, "a la IA sí")
+
+## 2.4: la IA de campo al 88 %, el arquero y los humanos al 100 %; cambia al
+## desconectarse y reconectarse.
+func test_velocidad_de_la_ia_y_reconexion() -> void:
+	var g = _game([_h(1)])
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	assert_eq(me.speed_mult, 1.0)
+	assert_eq(_find(g, "red", "def").speed_mult, g.AI_SPEED_MULT)
+	assert_eq(_find(g, "blue", "fwd").speed_mult, g.AI_SPEED_MULT)
+	assert_eq(_find(g, "blue", "gk").speed_mult, 1.0)
+	assert_true(g.AI_SPEED_MULT < 1.0)
+	g.on_player_disconnected(1)
+	assert_eq(me.speed_mult, g.AI_SPEED_MULT)
+	g.on_player_reconnected(1)
+	assert_eq(me.speed_mult, 1.0)
+
+## Compañero IA con la pelota, sin rivales cerca (sin pedido seguiría conduciendo).
+func _mate_with_ball(g) -> Footballer:
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var mate: Footballer = _find(g, "red", "mid")
+	g.ball.release()
+	var corner := [Vector2(18, 12), Vector2(18, 10), Vector2(16, 12), Vector2(16, 10)]
+	for f in g.footballers.values():
+		if f.team == "blue" and f.role != "gk":
+			f.place_at(corner.pop_back())
+			f.freeze_for_restart(true)
+	mate.place_at(Vector2(-12, 0))
+	mate.facing = Vector2(1, 0)
+	me.place_at(Vector2(4, -8))
+	g.ball.take(mate)
+	return mate
+
+## 2.5: A con un compañero IA con la pelota pide el pase y llega en ≤ 0,5 s.
+func test_pedir_el_pase_con_A() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var mate := _mate_with_ball(g)
+	await _wait(30)
+	assert_eq(g.ball.owner_player, mate, "sin pedido la sigue llevando")
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": true, "b": false})
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": false})
+	var passed := false
+	for i in 30:
+		await get_tree().physics_frame
+		if g._last_kick_slot == mate.slot and g._pass_target == me.slot:
+			passed = true
+			break
+	assert_true(passed, "le pasó al que pidió")
+	assert_true(g.ball.owner_player != mate)
+
+## 2.5: el label de A dice "Pedí" mientras un compañero IA tiene la pelota.
+func test_label_pedi_aparece_y_desaparece() -> void:
+	var g = _game([_h(1)])
+	g.on_controller_ready(1)
+	await _to_play(g)
+	await _wait(1)
+	assert_eq(_last_labels(1).a, "Pase")
+	_mate_with_ball(g)
+	await _wait(1)
+	assert_eq(_last_labels(1).a, "Pedí")
+	assert_eq(_last_labels(1).b, "Barrida")
+	_loose_ball_at(g, Vector2(0, 12))
+	await _wait(1)
+	assert_eq(_last_labels(1).a, "Quitar")
