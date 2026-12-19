@@ -596,6 +596,9 @@ func test_quite_de_la_ia_a_1_1m_humano_no_ia_si() -> void:
 	mate.facing = Vector2(1, 0)
 	g.ball.take(mate)
 	await _wait(2)
+	# IA contra IA hay que esperar el primer toque; esperarlo de verdad le da
+	# tiempo a la IA (congelada pero con cerebro) de pasarla.
+	g._owner_time = AiBrain.FIRST_TOUCH
 	rival.freeze_for_restart(false)
 	rival.tackle_cd = 0.0
 	g._do_tackle(rival)
@@ -640,15 +643,16 @@ func test_pedir_el_pase_con_A() -> void:
 	var mate := _mate_with_ball(g)
 	await _wait(30)
 	assert_eq(g.ball.owner_player, mate, "sin pedido la sigue llevando")
+	assert_true(g._owner_time >= AiBrain.FIRST_TOUCH, "ya pasó el primer toque")
 	g.on_input(1, {"x": 0.0, "y": 0.0, "a": true, "b": false})
 	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": false})
 	var passed := false
-	for i in 30:
+	for i in 18:  # spec: en ≤ 0,3 s
 		await get_tree().physics_frame
 		if g._last_kick_slot == mate.slot and g._pass_target == me.slot:
 			passed = true
 			break
-	assert_true(passed, "le pasó al que pidió")
+	assert_true(passed, "le pasó al que pidió en ≤ 0,3 s")
 	assert_true(g.ball.owner_player != mate)
 
 ## 2.5: el label de A dice "Pedí" mientras un compañero IA tiene la pelota.
@@ -664,4 +668,109 @@ func test_label_pedi_aparece_y_desaparece() -> void:
 	assert_eq(_last_labels(1).b, "Barrida")
 	_loose_ball_at(g, Vector2(0, 12))
 	await _wait(1)
+	assert_eq(_last_labels(1).a, "Pedí", "dura un poco más (CALL_GRACE)")
+	await _wait(int(g.CALL_GRACE * 60) + 2)
 	assert_eq(_last_labels(1).a, "Quitar")
+
+## Review: A apretado mientras va un pase entre dos IA del equipo es "Pedí", no
+## quite; el label no pasa a "Quitar" y el receptor se la da después del primer toque.
+func test_pedi_durante_un_pase_entre_ia() -> void:
+	var g = _game([_h(1)])
+	g.on_controller_ready(1)
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	var mate := _mate_with_ball(g)
+	var recv: Footballer = _find(g, "red", "def")
+	recv.place_at(Vector2(-7, 0))
+	await _wait(1)
+	g._exec(mate, {"kind": "pass", "target": recv.slot}, true)
+	await _wait(2)
+	assert_true(g.ball.owner_player == null, "el pase va en el aire")
+	assert_eq(_last_labels(1).a, "Pedí", "el label no cambia en pleno pase")
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": true, "b": false})
+	g.on_input(1, {"x": 0.0, "y": 0.0, "a": false, "b": false})
+	await _wait(1)
+	assert_true(me.state != Footballer.State.TACKLING, "no es un quite")
+	assert_eq(g._pass_request.get("red", {}).get("slot", -1), me.slot, "quedó el pedido")
+	var got_at := -1
+	var passed := false
+	for i in 90:
+		await get_tree().physics_frame
+		if got_at == -1 and g.ball.owner_player == recv:
+			got_at = i
+		if g._last_kick_slot == recv.slot and g._pass_target == me.slot:
+			passed = true
+			assert_true(i - got_at >= int(AiBrain.FIRST_TOUCH * 60) - 1, "después del primer toque (%d frames)" % (i - got_at))
+			break
+	assert_true(got_at >= 0, "el receptor la recibió")
+	assert_true(passed, "el receptor le pasó al que pidió")
+
+## Pedido hecho con un compañero IA con la pelota (sin esperar frames).
+func _pedido(g) -> Footballer:
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	_mate_with_ball(g)
+	g._exec(me, {"kind": "call"}, false)
+	assert_eq(g._pass_request.get("red", {}).get("slot", -1), me.slot)
+	return me
+
+func test_pedido_se_borra_si_la_toma_un_rival() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	_pedido(g)
+	var rival: Footballer = _find(g, "blue", "mid")
+	g.ball.take(rival)
+	await _wait(1)
+	assert_true(g._pass_request.is_empty())
+	assert_eq(g._snapshot().pass_request, {})
+
+func test_pedido_se_borra_en_un_saque() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	_pedido(g)
+	g.ball.release()
+	g.begin_restart("throw_in", "red", Vector3(5, 0, 12.7))
+	assert_true(g._pass_request.is_empty())
+
+func test_pedido_se_borra_si_se_desconecta() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me := _pedido(g)
+	g.on_player_disconnected(1)
+	assert_true(g._pass_request.is_empty())
+	var snap: Dictionary = g._snapshot()
+	assert_eq(snap.pass_request, {})
+	for p in snap.players:
+		if p.slot == me.slot:
+			assert_false(p.human, "en el snapshot ya no es humano")
+
+## El imán solo atrae lo que está por delante: una pelota a 110° del facing (y
+## sin joystick) no se mueve.
+func test_iman_no_atrae_una_pelota_de_atras() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var me: Footballer = g.footballers[g.human_slot[1]]
+	_solo(g, [me])
+	me.place_at(Vector2(-8, 8))
+	me.facing = Vector2(1, 0)
+	var a := deg_to_rad(110.0)
+	_loose_ball_at(g, Vector2(-8, 8) + Vector2(cos(a), sin(a)) * 2.0)
+	await _wait(5)
+	assert_true(g.ball.get_velocity().length() < 0.05, "no la atrae (%.2f)" % g.ball.get_velocity().length())
+
+## Review de 729f6e4: IA contra IA, la recién recibida (< FIRST_TOUCH) no se roba.
+func test_ia_no_le_roba_a_otra_ia_antes_del_primer_toque() -> void:
+	var g = _game([_h(1)])
+	await _to_play(g)
+	var mate: Footballer = _find(g, "red", "mid")
+	var rival: Footballer = _find(g, "blue", "mid")
+	g.ball.release()
+	_solo(g, [])
+	mate.place_at(Vector2(0, 8))
+	mate.facing = Vector2(1, 0)
+	rival.place_at(Vector2(1.0, 8))
+	g.ball.take(mate)
+	await _wait(2)
+	rival.freeze_for_restart(false)
+	rival.tackle_cd = 0.0
+	g._do_tackle(rival)
+	assert_eq(g.ball.owner_player, mate, "recién recibida")

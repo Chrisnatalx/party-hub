@@ -54,6 +54,7 @@ const KICKOFF_DIST := 0.7         # el que saca, detrás de la pelota (no encima
 const LABELS_PLAY_BALL := ["Pase", "Tiro"]
 const LABELS_PLAY_NO_BALL := ["Quitar", "Barrida"]
 const LABELS_CALL := ["Pedí", "Barrida"]  # un compañero IA tiene la pelota
+const CALL_GRACE := 0.4           # "Pedí" sigue valiendo esto después de dejar de valer
 const LABELS_NONE := ["–", "–"]
 const RESTART_NAMES := {"throw_in": "Lateral", "corner": "Córner", "goal_kick": "Saque de arco", "free_kick": "Falta"}
 
@@ -88,6 +89,7 @@ var _finished_emitted := false
 var _overlap_excepted := {}      # slot -> true: la pelota no choca con él hasta separarse
 var _pass_request := {}          # equipo -> {slot, t}: un humano pidió el pase con A
 var _clock := 0.0                # tiempo de juego acumulado (para la edad de los pedidos)
+var _call_seen := {}             # slot -> _clock de la última vez que "Pedí" valía
 var magnet_accel := MAGNET_ACCEL # variable para que los tests puedan apagar el imán
 
 func _init() -> void:
@@ -136,7 +138,7 @@ func on_input(player_id: int, input: Dictionary) -> void:
 		return
 	var f: Footballer = footballers[human_slot[player_id]]
 	# Ya: un toque corto (apretar y soltar entre dos frames) no se pierde.
-	_queued[f.slot].append_array(f.read_input(input, ball.owner_player == f, _mate_ai_has_ball(f)))
+	_queued[f.slot].append_array(f.read_input(input, ball.owner_player == f, _can_call(f)))
 
 func on_controller_ready(player_id: int) -> void:
 	if not human_slot.has(player_id):
@@ -157,6 +159,8 @@ func on_player_disconnected(player_id: int) -> void:
 	f.cancel_charge()
 	_queued[f.slot].clear()
 	_apply_speed(f)
+	if _pass_request.get(f.team, {}).get("slot", -1) == f.slot:
+		_pass_request.erase(f.team)  # la IA no le pasa a un desconectado
 
 func on_player_reconnected(player_id: int) -> void:
 	if human_slot.has(player_id):
@@ -171,8 +175,26 @@ func _apply_speed(f: Footballer) -> void:
 
 ## ¿La pelota la tiene un compañero manejado por la IA? (A = "Pedí")
 func _mate_ai_has_ball(f: Footballer) -> bool:
-	var o = ball.owner_player
+	var o := ball.owner_player as Footballer
 	return is_instance_valid(o) and o != f and o.team == f.team and o.is_ai()
+
+## ¿A es "Pedí" para f? Si la tiene un compañero IA, si va un pase entre
+## compañeros IA (todavía hacia el receptor) o hasta CALL_GRACE después de que
+## eso dejó de valer (el humano reacciona tarde; el label no parpadea).
+func _can_call(f: Footballer) -> bool:
+	return _call_now(f) or _clock - float(_call_seen.get(f.slot, -INF)) <= CALL_GRACE
+
+func _call_now(f: Footballer) -> bool:
+	if _mate_ai_has_ball(f):
+		return true
+	if is_instance_valid(ball.owner_player) or not footballers.has(_pass_target) or not footballers.has(_last_kick_slot):
+		return false
+	var r: Footballer = footballers[_pass_target]
+	var k: Footballer = footballers[_last_kick_slot]
+	if r == f or r.team != f.team or k.team != f.team or not r.is_ai() or not k.is_ai():
+		return false
+	var bv := ball.get_velocity()
+	return Vector2(bv.x, bv.z).dot(r.plane_pos() - _ball2()) > 0.0
 
 ## Empieza una reanudación (también la usan los tests). point en el piso.
 func begin_restart(kind: String, team: String, point: Vector3) -> void:
@@ -256,6 +278,10 @@ func _track_ball(delta: float) -> void:
 		_owner_time += delta
 	if cur != -1:
 		_untouched = 0.0
+	for id in human_slot:
+		var h: Footballer = footballers[human_slot[id]]
+		if phase == Phase.PLAY and _call_now(h):
+			_call_seen[h.slot] = _clock
 
 func _snapshot() -> Dictionary:
 	var list := []
@@ -323,7 +349,7 @@ func _exec(f: Footballer, it: Dictionary, ai: bool) -> void:
 		"tackle":
 			_do_tackle(f)
 		"call":
-			if _mate_ai_has_ball(f):
+			if _can_call(f):
 				_pass_request[f.team] = {"slot": f.slot, "t": _clock}
 		"slide":
 			if f.state == Footballer.State.NORMAL and ball.owner_player != f:
@@ -397,7 +423,10 @@ func _do_tackle(f: Footballer) -> void:
 		_face_move(f)  # facing se actualiza recién en step()
 	if not is_instance_valid(owner) or owner.team == f.team:
 		return
+	if f.is_ai() and owner.is_ai() and _owner_time < AiBrain.FIRST_TOUCH:
+		return  # IA contra IA: recién recibida no se la sacan (sin esto, más goles)
 	var max_d := STEAL_DIST
+	# Hoy el ángulo no tiene efecto en un quite de la IA: arriba se la gira hacia el dueño.
 	var max_a := STEAL_ANGLE
 	if not owner.is_ai():
 		if _owner_time < Footballer.HUMAN_SHIELD_TIME:
@@ -701,7 +730,7 @@ func _labels_for(f: Footballer) -> Array:
 		Phase.PLAY:
 			if ball.owner_player == f:
 				return LABELS_PLAY_BALL
-			return LABELS_CALL if _mate_ai_has_ball(f) else LABELS_PLAY_NO_BALL
+			return LABELS_CALL if _can_call(f) else LABELS_PLAY_NO_BALL
 		Phase.RESTART:
 			return LABELS_PLAY_BALL if f.slot == int(restart.get("taker_slot", -1)) else LABELS_NONE
 	return LABELS_NONE
