@@ -128,6 +128,7 @@ func start(p_players: Array) -> void:
 	hud = FutbolHud.new()
 	add_child(hud)
 	hud.build(self)
+	hud.track(ball, footballers.values())  # cámara e indicadores
 	_kickoff("red")
 
 func on_input(player_id: int, input: Dictionary) -> void:

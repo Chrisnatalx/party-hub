@@ -1,7 +1,9 @@
 ## Capturas reales del Fútbol en la tele (necesita display: xvfb-run, sin --headless).
 ## Arranca main.gd, mete 8 humanos falsos por Session.handle_message (que van hacia la
 ## pelota y pasan o tiran), elige Fútbol con la tecla 2, lo arranca con Enter y guarda:
-## lobby, saque inicial, juego, gol, córner/lateral y final.
+## lobby, saque inicial, juego, 8 humanos amontonados, gol, córner/lateral y final.
+## Con cada captura imprime la altura en px de un futbolista (pies a cabeza) y, en
+## juego, los FPS y draw calls (indicativo: xvfb no es la PC del usuario).
 ## Corre main.gd de verdad: abre los puertos 8080 y 8081, así que no puede haber otro
 ## Party Hub corriendo (si no, falla al escuchar y la captura del lobby muestra el error).
 ## Uso: xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 \
@@ -26,7 +28,39 @@ func _shot(name: String) -> void:
 	await process_frame
 	var path := "%s/futbol-%s.png" % [out, name]
 	var err := root.get_texture().get_image().save_png(path)
-	print("captura: ", path, " err=", err)
+	print("captura: ", path, " err=", err, _player_px())
+
+## Altura en pantalla (px, a la resolución de la ventana) de los humanos visibles:
+## de los pies (y=0) a la coronilla (y=1,92) proyectados con la cámara actual.
+func _player_px() -> String:
+	if game == null or not is_instance_valid(game) or game.hud == null:
+		return ""
+	var cam: Camera3D = game.hud.camera
+	var scale := float(root.get_texture().get_image().get_height()) / cam.get_viewport().get_visible_rect().size.y
+	var hs := []
+	for id in game.human_slot:
+		var p: Vector3 = game.footballers[game.human_slot[id]].global_position
+		var a := cam.unproject_position(Vector3(p.x, 0.0, p.z))
+		var b := cam.unproject_position(Vector3(p.x, 1.92, p.z))
+		if cam.get_viewport().get_visible_rect().has_point(a):
+			hs.append(snappedf((a.y - b.y) * scale, 0.1))
+	hs.sort()
+	return " | altura px humanos visibles: %s (cámara y=%.1f)" % [hs, cam.global_position.y]
+
+## FPS y draw calls promedio durante seconds.
+func _perf(seconds: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	var frames := 0
+	var draws := 0
+	var prims := 0
+	while Time.get_ticks_msec() - t0 < seconds * 1000.0:
+		await process_frame
+		frames += 1
+		draws += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		prims += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	print("rendimiento: %.1f FPS, %d draw calls/frame, %d primitivas/frame (%d frames, %d futbolistas)" % [
+		frames / secs, draws / maxi(frames, 1), prims / maxi(frames, 1), frames, game.footballers.size()])
 
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
@@ -100,6 +134,22 @@ func _run() -> void:
 	await _shot("a-saque")
 	await _wait(5.0)
 	await _shot("b-juego")
+	await _perf(5.0)
+	# 8 humanos amontonados alrededor de la pelota (se dejan de manejar un momento).
+	physics_frame.disconnect(_drive_humans)
+	var bp: Vector3 = game.ball.global_position
+	var k := 0
+	for id in game.human_slot:
+		main.session.handle_message(100 + id, {"t": "input", "x": 0.0, "y": 0.0, "a": false, "b": false})
+		var f: Footballer = game.footballers[game.human_slot[id]]
+		if game.ball.owner_player == f:
+			continue
+		var ang := k * TAU / 8.0
+		k += 1
+		f.place_at(Vector2(clampf(bp.x, -15, 15), clampf(bp.z, -9, 9)) + Vector2(cos(ang), sin(ang)) * (1.3 + (k % 2) * 0.9))
+	await _wait(0.25)
+	await _shot("b2-amontonados")
+	physics_frame.connect(_drive_humans)
 	# Gol: se espera uno de verdad; si no llega, se aparta al arquero azul y se patea
 	# la pelota desde cerca hacia el arco (solo para tener la captura).
 	if not await _wait_until(func(): return game.phase == game.Phase.GOAL, 60.0):
