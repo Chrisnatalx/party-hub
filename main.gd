@@ -16,6 +16,7 @@ var http := HttpServer.new()
 var ws := WsServer.new()
 var session := Session.new()
 var lobby := LobbyView.new()
+var intro := Intro.new()
 var selected_game := "arena"
 var _ips: Array = []
 var _ip_index := 0
@@ -27,6 +28,8 @@ func _ready() -> void:
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	ui.add_child(lobby)
+	ui.add_child(intro)
+	session.game_started.connect(func(_g): if is_instance_valid(intro): intro.queue_free())
 
 	session.send_peer = ws.send
 	ws.message_received.connect(session.handle_message)

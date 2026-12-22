@@ -21,6 +21,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
    - **Windows**: va a aparecer un aviso del Firewall. Marcá **Redes privadas** y aceptá.
    - **Mac**: aceptá "permitir conexiones entrantes".
    - Si el juego aparece **dentro del editor** (en la pestaña "Game") en vez de en una ventana aparte: en esa pestaña desactivá la opción de incrustar el juego (suele llamarse **"Embed Game on Next Play"**), o en Editor > Editor Settings > Run > Window Placement poné **Game Embed Mode** en **Disabled**, y apretá **F5** de nuevo. Así se puede pasar a la tele y poner en pantalla completa.
+   - Al abrir se ve la presentación de Pantomik (unos 6 segundos). Cualquier tecla o clic la saltea; los celulares ya se pueden conectar mientras tanto.
 3. Pasá la ventana a la tele (por HDMI o con la proyección inalámbrica) y apretá **F11** (o **Alt+Enter**) para pantalla completa.
 4. Cada invitado escanea el QR con la cámara del celular y escribe su nombre.
 5. El primero en entrar (★) elige el juego desde su celular. También se puede elegir y arrancar desde la PC con el teclado.
