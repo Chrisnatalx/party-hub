@@ -9,6 +9,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var a := OS.get_cmdline_user_args()
+	if a[1] == "bosque":
+		await _forest(a)
+		quit()
+		return
 	var g = load("res://games/%s/%s.gd" % [a[1], a[1]]).new()
 	root.add_child(g)
 	RenderingServer.render_loop_enabled = false  # sólo se dibuja la foto
@@ -42,6 +46,82 @@ func _hide_text(node: Node, layers: bool) -> void:
 			c.visible = false
 		else:
 			_hide_text(c, layers)
+
+## Todo el equipo mirando a cámara, con la horda atrás.
+func _poster(g) -> void:
+	for i in 8:
+		var h = g.sim.heroes[i]
+		h.p = Vector2((i - 3.5) * 1.75, 1.6 - absf(i - 3.5) * 0.55 - (i % 2) * 0.7)
+		h.face = Vector2(-h.p.x * 0.06, 1).normalized()
+	for i in 90:
+		var p := Vector2(g.sim.rng.randf_range(-15, 15), g.sim.rng.randf_range(-13.5, -3.2))
+		g.sim.add_bug([0, 0, 1, 2, 0, 3 if i % 4 == 0 else 1][i % 6], p)
+		var d := -p.normalized() * 2.0
+		g.sim.vx[g.sim.n - 1] = d.x
+		g.sim.vz[g.sim.n - 1] = d.y
+	for i in 12:
+		g.sim.events.append(["zap", g.sim.heroes[3].p, Vector2(-3.0 + i * 0.4, -4.5)])
+	for i in 45:
+		g._process(1.0 / 60.0)
+
+## Bosque: una foto en plena partida (SALIDA.jpg bosque SEGUNDO ojo+mirada) o los 8 retratos
+## (CARPETA bosque retratos).
+func _forest(a: PackedStringArray) -> void:
+	RenderingServer.render_loop_enabled = false
+	var g = load("res://games/bosque/bosque.gd").new()
+	root.add_child(g)
+	g.set_physics_process(false)
+	g.set_process(false)
+	var portraits: bool = a[2] == "retratos"
+	g.start(range(8).map(func(i): return {"id": i + 1, "name": "", "color": "#" + BosqueSim.KINDS[i].color.darkened(0.15).to_html(false) if portraits else COLORS[i]}))
+	g.auto_quality = false
+	g.sim.rng.seed = 5
+	var ch := {}
+	for i in 8:
+		ch[i + 1] = i
+	g.begin(ch)
+	g._ui.visible = false
+	var cam: Camera3D = g.view.camera
+	var shots := []
+	if portraits:
+		cam.fov = 30.0
+		var key := OmniLight3D.new()
+		key.position = Vector3(3.0, 3.6, 3.4)
+		key.omni_range = 9.0
+		key.light_energy = 3.5
+		key.light_color = Color("ffdcb0")
+		root.add_child(key)
+		for i in 8:
+			shots.append(["%s/%s.jpg" % [a[0], BosqueSim.KINDS[i].id], i])
+	else:
+		for h in g.sim.heroes:
+			h.auto = true
+		if a[2] == "cartel":
+			_poster(g)
+		for i in int(float(a[2]) * 60.0):
+			g._physics_process(1.0 / 60.0)
+			g._process(1.0 / 60.0)
+		shots.append([a[0], -1])
+	for s in shots:
+		if s[1] >= 0:
+			for i in 8:
+				g.sim.heroes[i].p = Vector2(0, 0) if i == s[1] else Vector2(0, 60)
+				g.sim.heroes[i].face = Vector2(0.30, 1)
+			for q in 30:
+				g._process(1.0 / 60.0)
+			cam.look_at_from_position(Vector3(0.3, 2.5, 7.6), Vector3(0.05, 1.62, 0))
+		else:
+			var q: PackedFloat64Array = a[3].split_floats(",")
+			var o := BosqueView.v3(g.sim.light)
+			cam.fov = q[6]
+			cam.look_at_from_position(o + Vector3(q[0], q[1], q[2]), o + Vector3(q[3], q[4], q[5]))
+		RenderingServer.render_loop_enabled = true
+		for f in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_jpg(s[0], 0.88)
+		print("foto ", s[0])
+		RenderingServer.render_loop_enabled = false
 
 ## Cámara baja y luz de atardecer para los juegos con cámara fija: ojo, mirada, lente.
 func _stage(g: Node, q: PackedFloat64Array) -> void:

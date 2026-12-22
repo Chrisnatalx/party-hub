@@ -9,6 +9,7 @@ const GAMES := [
 	{"name": "Arena", "art": "res://ui/art/arena.jpg", "color": Color("ff9d5c")},
 	{"name": "Fútbol", "art": "res://ui/art/futbol.jpg", "color": Color("7dff9a")},
 	{"name": "Carreras", "art": "res://games/carreras/fotos/village.jpg", "color": Color("ffd04a")},
+	{"name": "Bosque encantado", "art": "res://ui/art/bosque.jpg", "color": Color("8dffd0")},
 ]
 
 var _back := Backdrop.new()
@@ -82,8 +83,8 @@ func _put(c: Control, x: float, y: float, w: float, h: float, font := 0) -> void
 
 func _layout() -> void:
 	_put(_qr, 170, 244, 440, 440)  # la imagen ya trae el margen blanco que pide el QR
-	_put(_url, 60, 694, 660, 50, 40)
-	_put(_ip_hint, 60, 744, 660, 32, 23)
+	_put(_url, 60, 702, 660, 50, 40)
+	_put(_ip_hint, 60, 750, 660, 32, 23)
 	_put(_help, 60, 1026, 1800, 36, 25)
 	_put(_error, 160, 180, 1600, 70, 34)
 	var n := _cards.size()
@@ -101,7 +102,7 @@ func _draw_art() -> void:
 	glow.set_corner_radius_all(34)
 	glow.shadow_color = Color(_accent(), 0.42 + 0.16 * sin(_t * 2.0))
 	glow.shadow_size = 34
-	_art.draw_style_box(glow, Rect2(170, 244, 440, 440))
+	_art.draw_style_box(glow, Rect2(158, 232, 464, 464))
 	var here := _slots.filter(func(p): return not p.is_empty()).size()
 	RaceHud.text(_art, Vector2(820, 206), "Jugadores", 52, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 	RaceHud.text(_art, Vector2(1846, 206), "%d / %d" % [here, SLOT_COUNT], 44, _accent(), HORIZONTAL_ALIGNMENT_RIGHT)

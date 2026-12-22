@@ -111,6 +111,33 @@ func lathe(profile: Array, segs := 16, squash := Vector2.ONE) -> void:
 		rs.append(r)
 	rings(rs)
 
+## Torneado en cualquier lugar y dirección (orejas, púas, sombreros).
+func lathe_at(at: Vector3, up: Vector3, profile: Array, segs := 12) -> void:
+	var save := xf
+	var y := up.normalized()
+	var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	xf = xf * Transform3D(Basis(x, y, x.cross(y)), at)
+	lathe(profile, segs)
+	xf = save
+
+## Tubo cuyos vértices llevan un peso por tramo en UV.y: lo que mueve el shader (patas).
+func tube_weighted(path: Array, radius: Array, weights: Array, segs := 6) -> void:
+	var from := v.size()
+	tube(path, radius, segs)
+	for i in v.size() - from:
+		uv[from + i] = Vector2(blink.x, weights[i / segs])
+
+## Ala redondeada y plana, de las dos caras; el peso (negativo) crece hacia la punta.
+func wing(root: Vector3, reach: Vector3, wide: float) -> void:
+	var side := Vector3(0, 0, wide)
+	var o := vert(root, Vector3.UP, Vector2(0, -0.05))
+	for i in 9:
+		var a := lerpf(-PI * 0.5, PI * 0.5, i / 8.0)
+		var t := 0.45 + 0.55 * cos(a)
+		vert(root + reach * t + side * sin(a), Vector3.UP, Vector2(0, -absf(reach.x) * t))
+	for i in 8:
+		tri(o, o + 1 + i, o + 2 + i)
+
 func ball(center: Vector3, r: Vector3, segs := 14, stacks := 9) -> void:
 	var rs := []
 	for i in stacks + 1:
