@@ -7,7 +7,15 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 - Una PC con placa de video capaz de 3D (el Arena es 3D). Cualquier PC con Windows o Mac de los últimos ~10 años alcanza.
 - PC y celulares en **el mismo WiFi**. Algunas redes de invitados bloquean la conexión entre dispositivos; si no conecta, probá con la red principal.
 
-## Cómo jugar
+## Cómo jugar (ejecutable, sin Godot)
+1. Bajá el archivo de tu sistema: `PartyHub-windows.zip` (Windows) o `PartyHub-macos.zip` (Mac). Descomprimilo.
+2. Abrilo con doble clic. Arranca **en pantalla completa** en la pantalla donde se abre (F11 o Alt+Enter alterna con ventana).
+   - **Windows**: como el .exe no está firmado, SmartScreen puede decir "Windows protegió su PC": tocá **Más información > Ejecutar de todas formas**. Después aparece el aviso del Firewall: marcá **Redes privadas** y aceptá.
+   - **Mac**: como la app no está notarizada por Apple, la primera vez hacé **clic derecho > Abrir > Abrir** (si no aparece la opción: Configuración del Sistema > Privacidad y seguridad > **Abrir igualmente**). Aceptá "permitir conexiones entrantes".
+3. Si querés que salga en la tele, abrilo **con la tele ya conectada** y con la ventana en la tele, o apretá F11 dos veces después de moverla.
+4. Desde acá, seguí desde el paso 4 de abajo.
+
+## Cómo jugar (desde el editor de Godot, para desarrollo)
 1. Abrí Godot, tocá **Import** y elegí el archivo `project.godot` de esta carpeta.
 2. Apretá **F5** (o el botón ▶). La primera vez:
    - **Windows**: va a aparecer un aviso del Firewall. Marcá **Redes privadas** y aceptá.
@@ -41,6 +49,10 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
   Para ubicarte en la tele: cada humano lleva un chevron del color de su celular sobre la cabeza y su nombre en pantalla (en 2D, sin pisarse entre sí). Si un humano queda fuera de cuadro, aparece una marca en el borde de la pantalla que indica por dónde está.
 
   Reglas: la pelota que sale da lateral, córner o saque de arco según quién la tocó último; las faltas dan tiro libre. En cada saque el juego se congela, y si quien debe sacar no lo hace en unos segundos, saca la IA. El reloj dura 4 minutos reales mostrados como 90'; si hay empate, **gol de oro**. Si alguien se desconecta, la IA toma su futbolista y lo devuelve al reconectar.
+
+## La tele (imagen)
+- **Lo más estable es el cable HDMI.** La proyección inalámbrica (Win+K / Miracast, AirPlay, Smart View) puede cortarse sola; eso no lo controla el juego. Si se corta, el juego sigue corriendo: volvé a conectar la proyección y apretá F11 dos veces si quedó en ventana.
+- Si usás inalámbrico: PC enchufada, sin ahorro de energía, y la PC cerca del router.
 
 ## Si el celular no conecta (Windows)
 1. **Probá primero desde la misma PC**: abrí el navegador y entrá a la dirección que muestra la tele (por ejemplo `http://192.168.0.10:8080`). Si ahí tampoco abre, el problema es de la PC, no del WiFi.
@@ -101,6 +113,16 @@ Capturas del Fútbol en la tele (necesita pantalla o `xvfb`; guarda lobby, saque
 ```bash
 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 -s res://tools/futbol_screenshots.gd -- /carpeta/de/salida
 ```
+
+## Armar los ejecutables
+Con las plantillas de exportación de Godot 4.8 instaladas (Editor > Manage Export Templates):
+```bash
+godot --headless --path . --export-release "Windows"
+```
+```bash
+godot --headless --path . --export-release "macOS"
+```
+Salen en `build/` (ignorada por git). Los archivos del control del celular (`controller/`) se incluyen con el filtro de `export_presets.cfg`.
 
 ## Licencias
 - Código del proyecto: del autor.
