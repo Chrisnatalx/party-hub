@@ -3,14 +3,15 @@ extends TestCase
 
 const DT := 1.0 / 60.0
 
-func test_la_pista_cierra_y_no_se_pisa() -> void:
-	var t := RaceTrack.new()
-	assert_true(t.length > 500.0 and t.length < 1000.0, "largo %.0f" % t.length)
-	assert_true(t.at(0).distance_to(t.at(t.length - 0.01)) < 0.1, "cierra")
-	for i in range(0, t.count, 5):
-		assert_true(absf(t.bend(i)) < 1.0 / 16.0, "curva muy cerrada en %d: r=%.1f" % [i, 1.0 / absf(t.bend(i))])
-		for j in range(i + 60, mini(t.count, i + t.count - 60), 5):
-			assert_true(t.pos[i].distance_to(t.pos[j]) > 30.0, "tramos %d y %d muy cerca" % [i, j])
+func test_las_pistas_cierran_y_no_se_pisan() -> void:
+	for id in RaceTracks.IDS:
+		var t := RaceTracks.track(id)
+		assert_true(t.length > 500.0 and t.length < 1000.0, "%s largo %.0f" % [id, t.length])
+		assert_true(t.at(0).distance_to(t.at(t.length - 0.01)) < 0.1, "%s cierra" % id)
+		for i in range(0, t.count, 5):
+			assert_true(absf(t.bend(i)) < 1.0 / 16.0, "%s: curva muy cerrada en %d: r=%.1f" % [id, i, 1.0 / absf(t.bend(i))])
+			for j in range(i + 60, mini(t.count, i + t.count - 60), 5):
+				assert_true(t.pos[i].distance_to(t.pos[j]) > 30.0, "%s: tramos %d y %d muy cerca" % [id, i, j])
 
 func test_locate_es_la_inversa_de_point() -> void:
 	var t := RaceTrack.new()

@@ -51,7 +51,7 @@ static func shader_mat(file: String, params := {}) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = load(DIR + file + ".gdshader")
 		m.set_shader_parameter("noise_tex", noise())
-		if file in ["snow", "road"]:
+		if file in ["snow", "road", "water"]:
 			m.set_shader_parameter("nrm_tex", normals())
 		for k in params:
 			m.set_shader_parameter(k, params[k])

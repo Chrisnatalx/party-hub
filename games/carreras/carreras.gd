@@ -1,16 +1,16 @@
 ## Carrera navideña (demo gráfica): hasta 4 personas en pantalla dividida + bots.
-## Etapas: vuelo de presentación -> cuenta regresiva -> carrera -> llegada.
+## Etapas: votación de la pista -> vuelo de presentación -> cuenta regresiva -> carrera -> llegada.
 ## Teclas en la PC: G = calidad, F = mostrar FPS. Sin poderes ni elección de personaje todavía.
 extends PartyGame
 
-enum Phase { INTRO, COUNTDOWN, RACE, DONE, OVER }
+enum Phase { VOTE, INTRO, COUNTDOWN, RACE, DONE, OVER }
 
 const MAX_RACERS := 4
 const KARTS := 6
-const LAPS := 3
+const LAPS := 5
 const INTRO_TIME := 6.0
 const COUNT_TIME := 3.6
-const WAIT_AFTER_FIRST := 25.0  # desde que llega la primera persona
+const WAIT_AFTER_FIRST := 30.0  # desde que llega la primera persona
 const DONE_TIME := 5.0
 const MIN_FPS := 48.0
 const BOT_COLORS := [Color("8d99ae"), Color("c77dff"), Color("52b788"), Color("f4a261"), Color("e5989b")]
@@ -18,14 +18,17 @@ const BOT_COLORS := [Color("8d99ae"), Color("c77dff"), Color("52b788"), Color("f
 ## Con más de 4 personas, primero corren las que miraron la vez anterior.
 static var _sat_out: Array = []
 
-var track := RaceTrack.new()
-var world := RaceWorld.new()
+var track: RaceTrack
+var world: RaceWorld
+var vote: RaceVote
 var karts: Array = []  # {id (-1 = bot), name, color, sim, model, input, lane, finished, place, prev_p, prev_h}
 var views: Array = []
-var phase := Phase.INTRO
+var _gone := {}  # quién se desconectó: si pasa en la votación, su kart lo maneja la PC
+var phase := Phase.VOTE
 var clock := 0.0
 var quality := 2
 var auto_quality := true
+var _racers: Array = []
 var _first_done := -1.0
 var _finish_count := 0
 var _ui := CanvasLayer.new()
@@ -39,9 +42,21 @@ func controller_layout() -> String:
 
 func start(p_players: Array) -> void:
 	super.start(p_players)
+	_racers = _pick(p_players)
+	_ui.layer = 0
+	add_child(_ui)
+	vote = RaceVote.new()
+	vote.setup(p_players)
+	_ui.add_child(vote)
+
+## Arma la pista elegida y pasa a la presentación.
+func begin_race(track_id: String) -> void:
+	vote.queue_free()
+	track = RaceTracks.track(track_id)
+	world = RaceTracks.world(track_id)
 	add_child(world)
 	world.build(track)
-	var racers := _pick(p_players)
+	var racers := _racers
 	for i in KARTS:
 		var human := i < racers.size()
 		var q: Dictionary = racers[i] if human else {"id": -1, "name": KartModel.CHARACTERS[i % 4], "color": BOT_COLORS[i % BOT_COLORS.size()].to_html(false)}
@@ -49,6 +64,9 @@ func start(p_players: Array) -> void:
 	_build_views(racers.size())
 	RaceQuality.apply(quality, world, views)
 	_set_intro(true)
+	_enter(Phase.INTRO)
+	for p in players:
+		on_controller_ready(p.id)
 
 func _pick(all: Array) -> Array:
 	var order := all.filter(func(p): return p.id in _sat_out) + all.filter(func(p): return not p.id in _sat_out)
@@ -61,13 +79,12 @@ func _add_kart(i: int, q: Dictionary) -> void:
 	var sim := KartSim.new(track, -7.0 - i * 3.6, lane)
 	var model := KartModel.new()
 	add_child(model)
+	model.spray_color = world.spray_color
 	model.setup(i % 4, Color(q.color), q.id >= 0)
 	karts.append({"id": q.id, "name": q.name, "color": Color(q.color), "sim": sim, "model": model, "character": i % 4,
-		"input": {"x": 0.0, "y": 0.0, "a": false, "b": false}, "auto": q.id < 0, "lane": lane * 1.2, "finished": false, "place": i + 1, "prev_p": sim.p, "prev_h": sim.heading})
+		"input": {"x": 0.0, "y": 0.0, "a": false, "b": false}, "auto": q.id < 0 or _gone.has(q.id), "lane": lane * 1.2, "finished": false, "place": i + 1, "prev_p": sim.p, "prev_h": sim.heading})
 
 func _build_views(n: int) -> void:
-	_ui.layer = 0
-	add_child(_ui)
 	var bg := ColorRect.new()
 	bg.color = Color("05070f")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -79,6 +96,7 @@ func _build_views(n: int) -> void:
 		v.hud.player_name = karts[i].name
 		v.hud.color = karts[i].color
 		v.hud.laps = LAPS
+		v.set_frost(world.frost)
 		views.append(v)
 	if n == 3:
 		var b := RaceBoard.new()
@@ -96,7 +114,7 @@ func _build_views(n: int) -> void:
 	root.disable_3d = true  # todo el 3D se dibuja en las pantallas divididas
 
 func _exit_tree() -> void:
-	if _root_had_3d:
+	if _root_had_3d and is_inside_tree():
 		get_viewport().disable_3d = false
 
 ## Ubica la pantalla i de n: 1 entera, 2 arriba/abajo, 3 y 4 en cuartos.
@@ -121,6 +139,9 @@ func _set_intro(on: bool) -> void:
 		views[i].z_index = 1 if on and i == 0 else 0
 
 func on_controller_ready(id: int) -> void:
+	if phase == Phase.VOTE:
+		send_to_player(id, {"t": "labels", "a": "Votar", "b": "Cambiar"})
+		return
 	var k := _kart(id)
 	if k.is_empty():
 		send_to_player(id, {"t": "labels", "a": "Corrés", "b": "la próxima"})
@@ -129,16 +150,27 @@ func on_controller_ready(id: int) -> void:
 	send_to_player(id, {"t": "team", "color": "#" + k.color.to_html(false), "name": KartModel.CHARACTERS[k.character]})
 
 func on_input(id: int, input: Dictionary) -> void:
+	if phase == Phase.VOTE:
+		vote.on_input(id, input)
+		return
 	var k := _kart(id)
 	if not k.is_empty():
 		k.input = input
 
 func on_player_disconnected(id: int) -> void:
+	_gone[id] = true
+	if phase == Phase.VOTE:
+		vote.set_present(id, false)
+		return
 	var k := _kart(id)
 	if not k.is_empty():
 		k.auto = true
 
 func on_player_reconnected(id: int) -> void:
+	_gone.erase(id)
+	if phase == Phase.VOTE:
+		vote.set_present(id, true)
+		return
 	var k := _kart(id)
 	if not k.is_empty():
 		k.auto = k.finished
@@ -162,6 +194,9 @@ func ranking() -> Array:
 func _physics_process(dt: float) -> void:
 	clock += dt
 	match phase:
+		Phase.VOTE:
+			if vote.tick(dt):
+				begin_race(vote.winner)
 		Phase.INTRO:
 			if clock >= INTRO_TIME:
 				_enter(Phase.COUNTDOWN)
@@ -260,14 +295,17 @@ func _message(k: Dictionary) -> String:
 		return str(clampi(ceili((COUNT_TIME - clock) / COUNT_TIME * 3.0), 1, 3))
 	if phase == Phase.RACE and clock < 1.0:
 		return "¡YA!"
+	var last: float = k.sim.progress - track.length * (LAPS - 1)
+	if last > 0.0 and last < 45.0:
+		return "¡ÚLTIMA VUELTA!"
 	return ""
 
 ## Vuelo de presentación: del lago a la plaza y de ahí a la grilla.
 func _fly(cam: Camera3D) -> void:
 	var end_eye: Vector3 = cam.position
 	var end_look: Vector3 = cam.position - cam.global_basis.z * 10.0
-	var eyes := [Vector3(-62, 16, 118), Vector3(-22, 24, 74), Vector3(-34, 9, 80), end_eye]
-	var looks := [Vector3(10, 9, 50), Vector3(8, 12, 32), Vector3(20, 5, 74), end_look]
+	var eyes: Array = world.intro_eyes + [end_eye]
+	var looks: Array = world.intro_looks + [end_look]
 	var t := clampf(clock / INTRO_TIME, 0, 1) * 3.0
 	var i := mini(int(t), 2)
 	var u := t - i
@@ -293,6 +331,8 @@ func _set_quality(q: int) -> void:
 	RaceQuality.apply(q, world, views)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if world == null:
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if event.keycode == KEY_G:

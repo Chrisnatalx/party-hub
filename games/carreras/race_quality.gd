@@ -11,10 +11,11 @@ static func apply(level: int, world: RaceWorld, views: Array) -> void:
 	e.ssil_enabled = level == 2
 	e.ssao_enabled = level >= 1
 	e.volumetric_fog_enabled = level >= 1
-	e.fog_density = 0.0024 if level >= 1 else 0.0045
+	e.fog_density = world.fog_density * (1.0 if level >= 1 else 1.9)
 	world.moon.directional_shadow_max_distance = [55.0, 85.0, 110.0][level]
 	world.moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level == 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	world.snowfall.visible_instance_count = [1800, 3200, -1][level]
+	if world.snowfall != null:
+		world.snowfall.visible_instance_count = int(world.flakes * [0.4, 0.7, 1.0][level])
 	for v: RaceView in views:
 		var vp := v.viewport
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]

@@ -107,8 +107,9 @@ static func _window(k: MeshKit, c: Vector3, right: Vector3, out: Vector3, w: flo
 	k.xf = keep
 
 ## Casa de pueblo con frente hacia +Z. style 0..5 cambia medidas, colores y techo.
-static func house(style: int) -> Mesh:
-	return _once("house%d" % style, func():
+## skin: "" = pueblo nevado, "candy" = jengibre con glasé, "beach" = parador encalado con techo de paja.
+static func house(style: int, skin := "") -> Mesh:
+	return _once("house%d%s" % [style, skin], func():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 100 + style
 		var k := MeshKit.new()
@@ -117,6 +118,22 @@ static func house(style: int) -> Mesh:
 		var h: float = [3.4, 5.6, 5.2, 3.6, 5.4, 3.3][style]
 		var rise: float = w * [0.62, 0.55, 0.72, 0.5, 0.62, 0.75][style]
 		var wall: Color = [Color("9c4a34"), Color("d8b98a"), Color("7d2f35"), Color("c98f5a"), Color("5f7f86"), Color("b5683d")][style]
+		var beam := DARK_WOOD
+		var roof := DARK_WOOD
+		var cover := Color("dbe6f6")
+		var cap := Color("dfe8f7")
+		if skin == "candy":
+			wall = [Color("a8744a"), Color("c0915f"), Color("8a5c3a"), Color("c99f70"), Color("9c6b45"), Color("b5855a")][style]
+			beam = Color("fff3ea")
+			roof = Color("7a4323")
+			cover = [Color("ff9ec4"), Color("fff0e6"), Color("a8ecd0"), Color("ffd2e3"), Color("c9b0ff"), Color("fff0b8")][style]
+			cap = cover
+		elif skin == "beach":
+			wall = [Color("f7efe0"), Color("8fd6d8"), Color("ffd9a0"), Color("f5a58c"), Color("e8f3f0"), Color("ffe9b8")][style]
+			beam = Color("8a5a35")
+			roof = Color("7a5230")
+			cover = Color("c79a54")
+			cap = Color("e8d3a4")
 		var hw := w * 0.5
 		var hd := d * 0.5
 		k.paint(Color("55565c"), 0.9).box(Vector3(0, 0.0, 0), Vector3(w + 0.3, 1.0, d + 0.3))
@@ -128,7 +145,7 @@ static func house(style: int) -> Mesh:
 			k.vert(Vector3(0, h + rise, z), nor)
 			k.tri(i, i + 1, i + 2)
 		# Vigas a la vista
-		k.paint(DARK_WOOD, 0.8)
+		k.paint(beam, 0.8)
 		for x in [-hw, hw]:
 			for z in [-hd, hd]:
 				k.box(Vector3(x, h * 0.5 + 0.2, z), Vector3(0.26, h, 0.26))
@@ -150,8 +167,8 @@ static func house(style: int) -> Mesh:
 			var along := (eave - ridge).normalized()
 			k.xf = keep * Transform3D(Basis(along, nor, along.cross(nor)), mid)
 			var len_r := ridge.distance_to(eave)
-			k.paint(DARK_WOOD, 0.85).box(Vector3(0, 0, 0), Vector3(len_r, 0.16, d + 1.3))
-			k.paint(Color("dbe6f6"), 0.75)
+			k.paint(roof, 0.85).box(Vector3(0, 0, 0), Vector3(len_r, 0.16, d + 1.3))
+			k.paint(cover, 0.75 if skin != "candy" else 0.3)
 			var secs := []
 			for q in 9:
 				var t := q / 8.0
@@ -166,14 +183,14 @@ static func house(style: int) -> Mesh:
 		# Chimenea
 		var cx := hw * 0.45
 		k.paint(Color("6e3a30"), 0.9).box(Vector3(cx, h + rise * 0.85, -hd * 0.35), Vector3(0.9, rise * 0.95, 0.9))
-		k.paint(Color("dfe8f7"), 0.7).ball(Vector3(cx, h + rise * 1.34, -hd * 0.35), Vector3(0.62, 0.22, 0.62), 12, 6)
+		k.paint(cap, 0.7).ball(Vector3(cx, h + rise * 1.34, -hd * 0.35), Vector3(0.62, 0.22, 0.62), 12, 6)
 		# Puerta con corona
 		var door_x: float = [0.0, -hw * 0.45, 0.0, hw * 0.4, 0.0, -hw * 0.3][style]
 		k.paint(Color("8c1c24") if style % 2 == 0 else Color("1f4d38"), 0.45).box(Vector3(door_x, 1.55, hd + 0.03), Vector3(1.25, 2.3, 0.14))
 		k.paint(DARK_WOOD, 0.8)
 		k.box(Vector3(door_x, 2.78, hd + 0.08), Vector3(1.7, 0.22, 0.3))
 		k.paint(Color("8a8f99"), 0.9).box(Vector3(door_x, 0.3, hd + 0.75), Vector3(1.9, 0.3, 1.3))
-		k.paint(Color("dfe8f7"), 0.7).ball(Vector3(door_x, 2.92, hd + 0.12), Vector3(0.95, 0.13, 0.26), 10, 5)
+		k.paint(cap, 0.7).ball(Vector3(door_x, 2.92, hd + 0.12), Vector3(0.95, 0.13, 0.26), 10, 5)
 		wreath(k, Vector3(door_x, 2.0, hd + 0.16), 0.36)
 		k.paint(WARM, 0.2, 0.0, 1.0).ball(Vector3(door_x + 1.05, 2.25, hd + 0.22), Vector3(0.11, 0.17, 0.11), 8, 6)
 		# Ventanas al frente, a los costados y en el hastial
@@ -187,7 +204,7 @@ static func house(style: int) -> Mesh:
 				_window(k, Vector3(hw, y, z), Vector3.FORWARD, Vector3.RIGHT, 1.0, 1.25, rng.randf() < 0.75)
 				_window(k, Vector3(-hw, y, z), Vector3.BACK, Vector3.LEFT, 1.0, 1.25, rng.randf() < 0.75)
 		_window(k, Vector3(0, h + rise * 0.24, hd + 0.02), Vector3.RIGHT, Vector3.BACK, 0.9, 0.9, true)
-		return k.commit(RaceLook.prop(0.75)))
+		return k.commit(RaceLook.prop(0.75 if skin == "" else 0.0)))
 
 static func wreath(k: MeshKit, c: Vector3, r: float) -> void:
 	k.paint(Color("155c34"), 0.9)
@@ -341,10 +358,12 @@ static func light_arch(i: int) -> Mesh:
 		return k.commit(RaceLook.prop(0.0)))
 
 ## Pórtico de largada, centrado en la pista y mirando a los que llegan (-Z local = avance).
-static func start_gate() -> Mesh:
-	return _once("gate", func():
+static func start_gate(colors: Array) -> Mesh:
+	return _once("gate" + str(colors), func():
 		var k := MeshKit.new()
-		var stripes := [RED, RED, WHITE, WHITE, RED, RED, WHITE, WHITE]
+		var a0: Color = colors[0]
+		var b0: Color = colors[1]
+		var stripes := [a0, a0, b0, b0, a0, a0, b0, b0]
 		for sg in [-1.0, 1.0]:
 			var post := []
 			for i in 48:
@@ -352,7 +371,7 @@ static func start_gate() -> Mesh:
 			k.paint(WHITE, 0.2).tube(post, 0.42, 32, stripes, 0.28)
 			k.paint(GOLD, 0.2, 0.95).ball(Vector3(sg * 9.3, 7.5, 0), Vector3.ONE * 0.68, 20, 14)
 			k.paint(Color("dfe8f7"), 0.7).ball(Vector3(sg * 9.3, 0.3, 0), Vector3(1.4, 0.7, 1.4), 16, 8)
-		k.paint(Color("7d1420"), 0.4).box(Vector3(0, 6.3, 0), Vector3(17.8, 1.7, 0.5))
+		k.paint(colors[2], 0.4).box(Vector3(0, 6.3, 0), Vector3(17.8, 1.7, 0.5))
 		k.paint(GOLD, 0.25, 0.9)
 		for y in [5.42, 7.18]:
 			k.box(Vector3(0, y, 0), Vector3(18.0, 0.14, 0.62))

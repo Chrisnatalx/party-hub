@@ -81,7 +81,8 @@ func step(dt: float, x: float, brake: bool, slide: bool) -> void:
 	var r := Vector2(-f.y, f.x)
 	vf = vel.dot(f)
 	var vl := vel.dot(r) * exp(-(DRIFT_GRIP if drift != 0 else GRIP) * dt)
-	var top := MAX_SPEED * power * (BOOST_SPEED if boost > 0.0 else (0.6 if offroad() else 1.0))
+	# En bajada va más rápido y en subida afloja.
+	var top := MAX_SPEED * power * (1.0 - clampf(track.dir(s).y, -0.2, 0.2) * 0.7) * (BOOST_SPEED if boost > 0.0 else (0.6 if offroad() else 1.0))
 	if brake:
 		vf = move_toward(vf, -7.0, BRAKE * dt)
 	elif vf > top:
