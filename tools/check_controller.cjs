@@ -1,11 +1,11 @@
 // Abre la página del control como iPhone 13 (host) y Pixel 7, se une y arranca la partida.
 // Requiere una instancia de Godot recién arrancada (godot --headless --path .): la sala debe estar vacía.
-// Uso: node tools/check_controller.cjs   (GAME=arena por defecto, GAME=futbol prueba los dos botones, labels y barra de equipo; capturas en SHOTS_DIR o en el directorio temporal del sistema, con futbol también futbol-pad-iphone.png y futbol-pad-pixel.png)
+// Uso: node tools/check_controller.cjs   (GAME=arena por defecto, GAME=carreras prueba Derrape y Freno, GAME=futbol prueba los dos botones, labels y barra de equipo; capturas en SHOTS_DIR o en el directorio temporal del sistema, con futbol también futbol-pad-iphone.png y futbol-pad-pixel.png)
 const { chromium, devices } = require('playwright');
 const BASE = 'http://127.0.0.1:8080/';
 const GAME = process.env.GAME || 'arena';
-const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol' }[GAME];
-if (!GAME_NAME) throw new Error('GAME debe ser arena o futbol');
+const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol', carreras: 'Carreras' }[GAME];
+if (!GAME_NAME) throw new Error('GAME debe ser arena, futbol o carreras');
 const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
 
 (async () => {
@@ -98,6 +98,10 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     }
     await a.screenshot({ path: `${OUT}/futbol-pad-iphone.png` });
     await b.screenshot({ path: `${OUT}/futbol-pad-pixel.png` });
+  } else if (GAME === 'carreras') {
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Derrape' && document.querySelector('#btn-b').textContent === 'Freno' && !document.querySelector('#team-bar').hidden, null, { timeout: 5000 });
+    await a.screenshot({ path: `${OUT}/carreras-pad-iphone.png` });
+    console.log('  ok  carreras: botones Derrape / Freno y barra con el color del kart');
   } else {
     if (await a.isVisible('#btn-b')) throw new Error('#btn-b debería estar oculto en arena');
     if (await a.evaluate(() => document.body.classList.contains('two-buttons'))) throw new Error('body.two-buttons no va en arena');
@@ -140,10 +144,10 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
   if (sockets.length !== 1) throw new Error(`esperaba 1 reconexión, hubo ${sockets.length}`);
   if (!sent.some((p) => JSON.parse(p).t === 'join')) throw new Error('la reconexión no mandó join');
   console.log('  ok  al volver con socket zombi reconecta una sola vez');
-  if (GAME === 'futbol') {
+  if (GAME !== 'arena') {
     // El layout nuevo resetea textos y barra; el juego los vuelve a mandar.
     await a.waitForFunction(() => !document.querySelector('#team-bar').hidden && document.querySelector('#btn-a').textContent !== 'A', null, { timeout: 5000 });
-    console.log('  ok  futbol: tras reconectar vuelven la barra de equipo y los textos');
+    console.log('  ok  ' + GAME + ': tras reconectar vuelven la barra de equipo y los textos');
   }
 
   if (errors.length) throw new Error('errores en la página: ' + errors.join(' | '));
