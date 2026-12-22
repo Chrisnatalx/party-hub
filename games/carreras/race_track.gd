@@ -5,7 +5,8 @@ extends RefCounted
 
 const HALF_W := 7.0  # medio ancho del asfalto helado
 const EDGE := 8.3  # hasta dónde llega un kart: ahí está el banco de nieve
-## (x, z, altura). La largada es el primer punto, en la recta del pueblo, hacia +X.
+## (x, z, altura). La largada es el primer punto, en una recta hacia +X. Las demás pistas
+## están en race_tracks.gd.
 const POINTS := [
 	Vector3(-20, 82, 0), Vector3(35, 80, 0), Vector3(80, 64, 1), Vector3(101, 28, 4),
 	Vector3(86, -10, 7), Vector3(50, -24, 8), Vector3(18, -16, 6.5), Vector3(-10, -12, 4),
@@ -13,15 +14,17 @@ const POINTS := [
 	Vector3(-120, -24, 0), Vector3(-115, 34, 0), Vector3(-72, 76, 0),
 ]
 
+var points: Array
 var length := 0.0
 var count := 0
 var pos := PackedVector3Array()
 var fwd := PackedVector3Array()  # tangente unitaria (con pendiente)
 
-func _init() -> void:
+func _init(p_points: Array = POINTS) -> void:
+	points = p_points
 	var curve := Curve3D.new()
 	curve.bake_interval = 0.25
-	var m := POINTS.size()
+	var m := points.size()
 	for i in m + 1:
 		var h := (_p(i + 1) - _p(i - 1)) / 6.0
 		curve.add_point(_p(i), -h, h)
@@ -33,7 +36,7 @@ func _init() -> void:
 		fwd.append((pos[(i + 1) % count] - pos[(i - 1 + count) % count]).normalized())
 
 func _p(i: int) -> Vector3:
-	var q: Vector3 = POINTS[posmod(i, POINTS.size())]
+	var q: Vector3 = points[posmod(i, points.size())]
 	return Vector3(q.x, q.z, q.y)
 
 func at(s: float) -> Vector3:

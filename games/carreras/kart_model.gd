@@ -7,6 +7,7 @@ const CHARACTERS := ["Noel", "Duende", "Reno", "Nieve"]
 const GOLD := RaceProps.GOLD
 const SKIN := Color("eab692")
 
+var spray_color := Color(0.88, 0.93, 1.0, 0.62)  # lo define la pista, antes de setup()
 var body: Node3D  # se inclina; las ruedas quedan apoyadas
 var _wheels: Array[Node3D] = []
 var _front: Array[Node3D] = []
@@ -115,7 +116,7 @@ func _effects() -> void:
 		qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		qm.albedo_texture = soft
-		qm.albedo_color = Color(0.88, 0.93, 1.0, 0.62)
+		qm.albedo_color = spray_color
 		qm.vertex_color_use_as_albedo = true
 		qm.roughness = 1.0
 		q.material = qm

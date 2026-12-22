@@ -30,14 +30,15 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 | 1 | Elegir Arena |
 | 2 | Elegir Fútbol |
 | 3 | Elegir Carreras |
-| G | En Carreras: cambiar la calidad gráfica (Alta, Media, Baja) |
-| F | En Carreras: mostrar u ocultar los FPS |
-| Enter | Empezar el último juego elegido, con 1/2/3 o desde el celular del anfitrión (al abrir, Arena) |
+| 4 | Elegir Bosque encantado |
+| G | En Carreras y Bosque: cambiar la calidad gráfica (Alta, Media, Baja) |
+| F | En Carreras y Bosque: mostrar u ocultar los FPS |
+| Enter | Empezar el último juego elegido, con 1/2/3/4 o desde el celular del anfitrión (al abrir, Arena) |
 | Esc | Cortar la partida y volver al lobby |
 | Tab | Probar otra dirección IP (si el QR no conecta) |
 | F11 o Alt+Enter | Pantalla completa (entrar y salir) |
 
-1, 2 y 3 se pueden apretar en cualquier momento, también durante una partida: cuentan para la próxima. Las del teclado numérico andan solo con Bloq Num activado.
+1, 2, 3 y 4 se pueden apretar en cualquier momento, también durante una partida: cuentan para la próxima. Las del teclado numérico andan solo con Bloq Num activado.
 
 ## Juegos
 - **Arena**: empujá a los demás fuera de la plataforma. Joystick para moverte y **A** para embestir. Gana el primero en llegar a 3 rondas. La bolita frena cuando soltás el stick, tiene una velocidad máxima y, después de embestir o de recibir un golpe, pierde el control un instante (el empujón se nota).
@@ -53,7 +54,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 
   Reglas: la pelota que sale da lateral, córner o saque de arco según quién la tocó último; las faltas dan tiro libre. En cada saque el juego se congela, y si quien debe sacar no lo hace en unos segundos, saca la IA. El reloj dura 4 minutos reales mostrados como 90'; si hay empate, **gol de oro**. Si alguien se desconecta, la IA toma su futbolista y lo devuelve al reconectar.
 
-- **Carreras** (demo gráfica): 3 vueltas a una pista navideña de noche. Pantalla dividida para 1 a 4 personas; la PC completa hasta 6 karts. Si son más de 4, los demás esperan y corren primero la próxima.
+- **Carreras** (demo gráfica): 5 vueltas. Antes de largar se vota la pista con el celular (20 s; joystick para elegir, **A** vota, **B** cambia; si hay empate, se sortea): Pueblo navideño, Fábrica de juguetes, Montaña y cueva de hielo, Mundo de golosinas o Playa navideña. Pantalla dividida para 1 a 4 personas; la PC completa hasta 6 karts. Si son más de 4, los demás esperan y corren primero la próxima.
 
   | Control | Qué hace |
   |---|---|
@@ -62,6 +63,18 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
   | **B** (Freno) | Frenar |
 
   Arranca en calidad **Alta** y baja sola si no llega a 48 FPS. Todavía no tiene poderes ni elección de personaje.
+
+- **Bosque encantado**: supervivencia en equipo, de 1 a 8. Un círculo de luz cruza el bosque y hay que moverse con él: afuera se pierde vida. Vienen cada vez más bichos, la luz frena en 3 oleadas y al final espera el **Rey Tronco**. Una partida entera dura unos 6 minutos.
+
+  | Control | Qué hace |
+  |---|---|
+  | Joystick | Moverte (el arma ataca sola al bicho más cercano) |
+  | **A** (Esquivar) | Salto rápido; durante el salto no te pegan |
+  | **B** (Poder) | Ataque especial, cuando la barra de abajo está llena |
+
+  Al empezar cada persona elige un personaje, y no se repiten: Zorro (farol de fuego), Búho (cetro de hielo), Ardilla (ametralladora de nueces), Erizo (rayo saltarín), Oso (martillo sísmico), Conejo (luna bumerán), Sapo (bombas de esporas) y Ciervo (hojas que giran). Quien no elige en 30 s recibe uno libre.
+
+  Si alguien cae, un amigo lo levanta quedándose al lado casi 3 segundos. Pierden si caen todos a la vez. Jugando de a uno te levantás sin ayuda 2 veces, y de a dos, 1 vez cada persona. Las luces verdes que sueltan los bichos suben el nivel de todo el equipo y los corazones curan. Si alguien se desconecta, la PC maneja su personaje hasta que vuelva.
 
 ## La tele (imagen)
 - **Lo más estable es el cable HDMI.** La proyección inalámbrica (Win+K / Miracast, AirPlay, Smart View) puede cortarse sola; eso no lo controla el juego. Si se corta, el juego sigue corriendo: volvé a conectar la proyección y apretá F11 dos veces si quedó en ventana.
@@ -126,17 +139,24 @@ GAME=futbol node tools/sim_phones.mjs
 GAME=futbol node tools/check_controller.cjs
 GAME=carreras node tools/sim_phones.mjs
 GAME=carreras node tools/check_controller.cjs
+GAME=bosque node tools/sim_phones.mjs
+GAME=bosque node tools/check_controller.cjs
 ```
-`GAME` es `arena` (por defecto), `futbol` o `carreras`. Si Playwright está instalado global y Node no lo encuentra, agregá `NODE_PATH=<carpeta global de node_modules>` antes del comando.
+`GAME` es `arena` (por defecto), `futbol`, `carreras` o `bosque`. Si Playwright está instalado global y Node no lo encuentra, agregá `NODE_PATH=<carpeta global de node_modules>` antes del comando.
 
 Capturas del Fútbol en la tele (necesita pantalla o `xvfb`; guarda lobby, saque, juego, gol, saque de banda/córner y final en la carpeta indicada):
 ```bash
 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 -s res://tools/futbol_screenshots.gd -- /carpeta/de/salida
 ```
 
-Capturas de Carreras (necesita Vulkan; sin placa anda con `mesa-vulkan-drivers`, lento). Los números son segundos de carrera:
+Capturas de Carreras (necesita Vulkan; sin placa anda con `mesa-vulkan-drivers`, lento). Después de la carpeta van la pista (`village`, `toys`, `ice`, `candy`, `beach`, o `voto` para la votación), cuántas personas y los segundos de carrera:
 ```bash
-xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 1280x720 --rendering-method forward_plus -s res://tools/carreras_screenshots.gd -- /carpeta/captura 4 9
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 1280x720 --rendering-method forward_plus -s res://tools/carreras_screenshots.gd -- /carpeta/captura village 4 9
+```
+
+Fotos de Bosque (retratos de los 8 personajes y cartel del inicio), con el mismo comando y otro script:
+```bash
+xvfb-run -a -s "-screen 0 640x480x24" godot --path . --resolution 640x480 --rendering-method forward_plus -s res://tools/art.gd -- games/bosque/fotos bosque retratos
 ```
 
 ## Armar los ejecutables

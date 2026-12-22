@@ -4,8 +4,8 @@
 const { chromium, devices } = require('playwright');
 const BASE = 'http://127.0.0.1:8080/';
 const GAME = process.env.GAME || 'arena';
-const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol', carreras: 'Carreras' }[GAME];
-if (!GAME_NAME) throw new Error('GAME debe ser arena, futbol o carreras');
+const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol', carreras: 'Carreras', bosque: 'Bosque encantado' }[GAME];
+if (!GAME_NAME) throw new Error('GAME debe ser arena, futbol, carreras o bosque');
 const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
 
 (async () => {
@@ -98,8 +98,22 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     }
     await a.screenshot({ path: `${OUT}/futbol-pad-iphone.png` });
     await b.screenshot({ path: `${OUT}/futbol-pad-pixel.png` });
+  } else if (GAME === 'bosque') {
+    // Primero se elige personaje con A; cuando eligieron las dos personas empieza el juego.
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Elegir', null, { timeout: 5000 });
+    for (const p of [a, b]) await p.dispatchEvent('#btn-a', 'pointerdown', { pointerId: 9, isPrimary: true, bubbles: true });
+    await a.waitForTimeout(300);
+    for (const p of [a, b]) await p.dispatchEvent('#btn-a', 'pointerup', { pointerId: 9, isPrimary: true, bubbles: true });
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Esquivar' && document.querySelector('#btn-b').textContent === 'Poder' && !document.querySelector('#team-bar').hidden, null, { timeout: 8000 });
+    await a.screenshot({ path: `${OUT}/bosque-pad-iphone.png` });
+    console.log('  ok  bosque: Elegir -> Esquivar / Poder y barra con el color de la persona');
   } else if (GAME === 'carreras') {
-    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Derrape' && document.querySelector('#btn-b').textContent === 'Freno' && !document.querySelector('#team-bar').hidden, null, { timeout: 5000 });
+    // Primero se vota la pista con A.
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Votar', null, { timeout: 5000 });
+    for (const p of [a, b]) await p.dispatchEvent('#btn-a', 'pointerdown', { pointerId: 9, isPrimary: true, bubbles: true });
+    await a.waitForTimeout(300);
+    for (const p of [a, b]) await p.dispatchEvent('#btn-a', 'pointerup', { pointerId: 9, isPrimary: true, bubbles: true });
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Derrape' && document.querySelector('#btn-b').textContent === 'Freno' && !document.querySelector('#team-bar').hidden, null, { timeout: 12000 });
     await a.screenshot({ path: `${OUT}/carreras-pad-iphone.png` });
     console.log('  ok  carreras: botones Derrape / Freno y barra con el color del kart');
   } else {

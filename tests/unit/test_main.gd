@@ -13,8 +13,8 @@ func _make() -> void:
 	m = Main.new()
 	add_child(m.session)
 	add_child(m.lobby)
-	for id in ["arena", "futbol", "carreras"]:
-		m.session.register_game(id, {"arena": "Arena", "futbol": "Fútbol", "carreras": "Carreras"}[id], func() -> PartyGame:
+	for id in ["arena", "futbol", "carreras", "bosque"]:
+		m.session.register_game(id, {"arena": "Arena", "futbol": "Fútbol", "carreras": "Carreras", "bosque": "Bosque encantado"}[id], func() -> PartyGame:
 			started.append(id)
 			var g := FakeGame.new()
 			add_child(g)
@@ -42,7 +42,7 @@ func _key(code: Key) -> void:
 func test_por_defecto_arena_y_la_ayuda_lo_dice() -> void:
 	_make()
 	assert_eq(m.selected_game, "arena")
-	assert_true(m.lobby.help_text().contains("1 = Arena  2 = Fútbol  3 = Carreras"), m.lobby.help_text())
+	assert_true(m.lobby.help_text().contains("1 = Arena  2 = Fútbol  3 = Carreras  4 = Bosque encantado"), m.lobby.help_text())
 	assert_true(m.lobby.help_text().ends_with("Enter = empezar (Arena)"), m.lobby.help_text())
 	_free_main()
 
@@ -63,6 +63,13 @@ func test_tecla_3_elige_carreras() -> void:
 	assert_true(m.lobby.help_text().ends_with("Enter = empezar (Carreras)"), m.lobby.help_text())
 	_free_main()
 
+func test_tecla_4_elige_bosque() -> void:
+	_make()
+	_key(KEY_4)
+	assert_eq(m.selected_game, "bosque")
+	assert_true(m.lobby.help_text().ends_with("Enter = empezar (Bosque encantado)"), m.lobby.help_text())
+	_free_main()
+
 func test_enter_arranca_el_juego_elegido() -> void:
 	_make()
 	m.session.handle_message(10, {"t": "join", "name": "Ana", "token": ""})
@@ -81,6 +88,7 @@ func test_main_registra_arena_y_futbol() -> void:
 	assert_eq(m.session.game_name("arena"), "Arena")
 	assert_eq(m.session.game_name("futbol"), "Fútbol")
 	assert_eq(m.session.game_name("carreras"), "Carreras")
+	assert_eq(m.session.game_name("bosque"), "Bosque encantado")
 	var g: PartyGame = m.session._games["futbol"].factory.call()
 	assert_eq(g.controller_layout(), "joystick_2buttons")
 	g.free()

@@ -36,6 +36,10 @@ func _init() -> void:
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.add_child(hud)
 
+## Ajusta la lente al clima de la pista.
+func set_frost(amount: float) -> void:
+	_lens.set_shader_parameter("frost_amount", amount)
+
 ## Persigue al kart: más atrás y más abierta con velocidad, se inclina en la curva y tiembla al chocar.
 func follow(k: KartSim, p: Vector3, heading: float, dt: float) -> void:
 	_t += dt
