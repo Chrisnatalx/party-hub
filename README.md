@@ -29,12 +29,15 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 |---|---|
 | 1 | Elegir Arena |
 | 2 | Elegir Fútbol |
-| Enter | Empezar el último juego elegido, con 1/2 o desde el celular del anfitrión (al abrir, Arena) |
+| 3 | Elegir Carreras |
+| G | En Carreras: cambiar la calidad gráfica (Alta, Media, Baja) |
+| F | En Carreras: mostrar u ocultar los FPS |
+| Enter | Empezar el último juego elegido, con 1/2/3 o desde el celular del anfitrión (al abrir, Arena) |
 | Esc | Cortar la partida y volver al lobby |
 | Tab | Probar otra dirección IP (si el QR no conecta) |
 | F11 o Alt+Enter | Pantalla completa (entrar y salir) |
 
-1 y 2 se pueden apretar en cualquier momento, también durante una partida: cuentan para la próxima. Las del teclado numérico andan solo con Bloq Num activado.
+1, 2 y 3 se pueden apretar en cualquier momento, también durante una partida: cuentan para la próxima. Las del teclado numérico andan solo con Bloq Num activado.
 
 ## Juegos
 - **Arena**: empujá a los demás fuera de la plataforma. Joystick para moverte y **A** para embestir. Gana el primero en llegar a 3 rondas. La bolita frena cuando soltás el stick, tiene una velocidad máxima y, después de embestir o de recibir un golpe, pierde el control un instante (el empujón se nota).
@@ -49,6 +52,16 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
   Para ubicarte en la tele: cada humano lleva un chevron del color de su celular sobre la cabeza y su nombre en pantalla (en 2D, sin pisarse entre sí). Si un humano queda fuera de cuadro, aparece una marca en el borde de la pantalla que indica por dónde está.
 
   Reglas: la pelota que sale da lateral, córner o saque de arco según quién la tocó último; las faltas dan tiro libre. En cada saque el juego se congela, y si quien debe sacar no lo hace en unos segundos, saca la IA. El reloj dura 4 minutos reales mostrados como 90'; si hay empate, **gol de oro**. Si alguien se desconecta, la IA toma su futbolista y lo devuelve al reconectar.
+
+- **Carreras** (demo gráfica): 3 vueltas a una pista navideña de noche. Pantalla dividida para 1 a 4 personas; la PC completa hasta 6 karts. Si son más de 4, los demás esperan y corren primero la próxima.
+
+  | Control | Qué hace |
+  |---|---|
+  | Joystick a los costados | Doblar (acelera solo) |
+  | **A** (Derrape) | Mantenelo mientras doblás: se llena la barra. Al soltar, turbo: corto si está celeste, largo si está naranja |
+  | **B** (Freno) | Frenar |
+
+  Arranca en calidad **Alta** y baja sola si no llega a 48 FPS. Todavía no tiene poderes ni elección de personaje.
 
 ## La tele (imagen)
 - **Lo más estable es el cable HDMI.** La proyección inalámbrica (Win+K / Miracast, AirPlay, Smart View) puede cortarse sola; eso no lo controla el juego. Si se corta, el juego sigue corriendo: volvé a conectar la proyección y apretá F11 dos veces si quedó en ventana.
@@ -92,6 +105,11 @@ Con el Fútbol:
 - [ ] ¿"Pedí" funciona: la IA te pasa cuando lo apretás?
 - [ ] ¿El tamaño de la cámara está bien en la tele?
 
+Con Carreras:
+- [ ] Con **F**: ¿cuántos FPS da en Alta con 1 persona? ¿Y con 4? (no está medido en una placa real)
+- [ ] ¿Se siente bien doblar y derrapar con el retraso de la tele?
+- [ ] ¿Los bots son demasiado fáciles o difíciles?
+
 ## Para desarrollo
 ```bash
 godot --headless --path . --import
@@ -106,12 +124,19 @@ node tools/sim_phones.mjs
 node tools/check_controller.cjs
 GAME=futbol node tools/sim_phones.mjs
 GAME=futbol node tools/check_controller.cjs
+GAME=carreras node tools/sim_phones.mjs
+GAME=carreras node tools/check_controller.cjs
 ```
-`GAME` es `arena` (por defecto) o `futbol`. Si Playwright está instalado global y Node no lo encuentra, agregá `NODE_PATH=<carpeta global de node_modules>` antes del comando.
+`GAME` es `arena` (por defecto), `futbol` o `carreras`. Si Playwright está instalado global y Node no lo encuentra, agregá `NODE_PATH=<carpeta global de node_modules>` antes del comando.
 
 Capturas del Fútbol en la tele (necesita pantalla o `xvfb`; guarda lobby, saque, juego, gol, saque de banda/córner y final en la carpeta indicada):
 ```bash
 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 -s res://tools/futbol_screenshots.gd -- /carpeta/de/salida
+```
+
+Capturas de Carreras (necesita Vulkan; sin placa anda con `mesa-vulkan-drivers`, lento). Los números son segundos de carrera:
+```bash
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 1280x720 --rendering-method forward_plus -s res://tools/carreras_screenshots.gd -- /carpeta/captura 4 9
 ```
 
 ## Armar los ejecutables

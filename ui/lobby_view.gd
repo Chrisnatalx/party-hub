@@ -110,7 +110,7 @@ func help_text() -> String:
 
 func _update_help() -> void:
 	var enter := "Enter = empezar (%s)" % _selected_name if _selected_name != "" else "Enter = empezar"
-	_help.text = "★ = anfitrión elige desde el celular  ·  1 = Arena  2 = Fútbol  ·  " + enter
+	_help.text = "★ = anfitrión elige desde el celular  ·  1 = Arena  2 = Fútbol  3 = Carreras  ·  " + enter
 
 func show_error(text: String) -> void:
 	_error.text = text

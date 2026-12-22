@@ -1,11 +1,11 @@
 // Simula 9 celulares contra el juego corriendo (godot --headless --path .).
-// Uso: [GAME=arena|futbol] node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
+// Uso: [GAME=arena|futbol|carreras] node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
 // Necesita una instancia de Godot recién arrancada: la sala debe estar vacía (lobby, sin partida).
 const host = process.argv[2] ?? '127.0.0.1';
 const URL = `ws://${host}:8081`;
 const GAME = process.env.GAME || 'arena';
-const LAYOUT = { arena: 'joystick_button', futbol: 'joystick_2buttons' }[GAME];
-if (!LAYOUT) throw new Error('GAME debe ser arena o futbol');
+const LAYOUT = { arena: 'joystick_button', futbol: 'joystick_2buttons', carreras: 'joystick_2buttons' }[GAME];
+if (!LAYOUT) throw new Error('GAME debe ser arena, futbol o carreras');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function phone(name, token = '') {
@@ -67,6 +67,11 @@ if (GAME === 'futbol') {
   const teams = await Promise.all(phones.map(checkTeamAndLabels));
   const names = teams.map((t) => t.name);
   check(names.filter((n) => n === 'Rojo').length === 4 && names.filter((n) => n === 'Azul').length === 4, `cada humano recibe team (4 Rojo y 4 Azul: ${names.join(', ')}) y labels`);
+}
+if (GAME === 'carreras') {
+  // Corren 4; los otros 4 miran y su celular lo dice.
+  const labels = await Promise.all(phones.map((p) => p.waitFor('labels')));
+  check(labels.filter((l) => l.a === 'Derrape' && l.b === 'Freno').length === 4 && labels.filter((l) => l.a === 'Corrés').length === 4, '4 corren y 4 esperan la próxima');
 }
 
 for (let k = 0; k < 30; k++) {
