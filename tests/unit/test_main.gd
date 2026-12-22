@@ -26,6 +26,7 @@ func _free_main() -> void:
 		return
 	m.http.free()
 	m.ws.free()
+	m.intro.free()
 	m.free()
 	m = null
 
