@@ -1305,10 +1305,10 @@ func fire_at(i: int) -> Vector2:
 	return AuroraMap.ARENA + AuroraMap.FIRES[i]
 
 func _toughness() -> float:
-	return 3.0 + 10.0 * heroes.size() + 2.5 * boss_phase
+	return 8.0 + 2.0 * boss_phase if heroes.size() < 2 else 3.0 + 10.0 * heroes.size() + 2.5 * boss_phase
 
 func _armor() -> float:
-	return 1.4 + 2.2 * heroes.size() + 1.0 * boss_phase
+	return 3.0 + boss_phase if heroes.size() < 2 else 2.0 + 4.0 * heroes.size() + 1.5 * boss_phase
 
 func _boss_enter(m: String) -> void:
 	boss_mode = m

@@ -104,6 +104,11 @@ func setup(p_sim: AuroraSim, p_world: AdventureWorld) -> void:
 		_orbs.append([o, l])
 	var body := MeshInstance3D.new()
 	body.mesh = AuroraModels.sled()
+	var wood: ShaderMaterial = body.mesh.surface_get_material(0).duplicate()
+	wood.set_shader_parameter("yields", 0.0)  # van arriba: no se vuelve trama
+	wood.set_shader_parameter("whole", 1.0)
+	body.material_override = wood
+	_w()._mats.append(wood)
 	_sled.add_child(body)
 	add_child(_sled)
 	_sled_fire = _w()._fire(Vector3.ZERO, 0.62, 3.0, 11.0, false)
@@ -277,7 +282,7 @@ func draw(dt: float) -> void:
 	var folk := PackedVector4Array()
 	for i in 8:
 		var h: AdventureBase.Hero = sim.heroes[i] if i < sim.heroes.size() else null
-		folk.append(Vector4(h.p.x, h.p.y + 1.1, h.p.z, 1.0) if h != null and not sim.flying() and tour < 0.0 else Vector4.ZERO)
+		folk.append(Vector4(h.p.x, h.p.y + 1.1, h.p.z, 1.0) if h != null and not sim.flying() and tour < 0.0 and (sim.step != AuroraSim.Step.SLED or sim.sled_mode == "push") else Vector4.ZERO)
 	_w().folk = folk
 	world.update(dt, camera.position, reach if not sim.flying() and not sim.in_arena() and tour < 0.0 else 0.0)
 	world.trample(sim.heroes)
@@ -649,6 +654,11 @@ func _make_boss() -> void:
 	_boss.add_child(l)
 	_core.mesh = AuroraModels.core()
 	add_child(_core)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("ff70d0")
+	glow.light_energy = 5.0
+	glow.omni_range = 11.0
+	_core.add_child(glow)
 
 func _draw_boss(dt: float) -> void:
 	var on := sim.in_arena()
@@ -702,9 +712,9 @@ func _draw_boss(dt: float) -> void:
 				spark((_boss.transform * (Vector3(_rng.randf_range(-0.7, 0.7), 1.5, _rng.randf_range(-0.4, 1.2)) * hip)), Vector3(0, -1, 0), 0.10, 0.9, Color("a8e0ff"), 9.0, 0.2)
 		n.set_instance_shader_parameter("heat", heat)
 	if _core.visible:
-		var p := sim.heart() - Vector3(0, 0, 1.2)
+		var p: Vector3 = _boss.transform * (_head.position + _head.basis * (Vector3(0, 0.30, 0.74) * hip))  # en la frente, entre los cuernos
 		_core.position = _core.position.lerp(p, 1.0 - exp(-12.0 * dt)) if _core.position.distance_to(p) < 8.0 else p
-		_core.scale = Vector3.ONE * (1.25 + 0.14 * sin(now * 8.0))
+		_core.scale = Vector3.ONE * (1.6 + 0.14 * sin(now * 8.0))
 		if _rng.randf() < dt * 26.0:
 			spark(p + _jit(1.0) + Vector3(0, 0, 0.8), Vector3(0, 1.4, 0), 0.2, 0.8, Color("ff9ae0"))
 	var mouth: Vector3 = _boss.transform * (_head.position + _head.basis * (Vector3(0, -0.42, 1.0) * hip))
