@@ -8,7 +8,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 - PC y celulares en **el mismo WiFi**. Algunas redes de invitados bloquean la conexión entre dispositivos; si no conecta, probá con la red principal.
 
 ## Cómo jugar (ejecutable, sin Godot)
-1. Bajá de la carpeta `dist/` el archivo de tu sistema: `PartyHub-windows.zip` (Windows) o `PartyHub-macos.zip` (Mac). En GitHub: abrí el archivo y tocá **Download raw file**. Descomprimilo.
+1. Bajá de la carpeta `dist/` el archivo de tu sistema: `PartyHub-windows.zip` (Windows) o `PartyHub-macos.zip` (Mac). En GitHub: abrí el archivo y tocá **Download raw file**. Descomprimilo. En Windows quedan dos archivos, `PartyHub.exe` y `PartyHub.pck`: tienen que estar siempre en la misma carpeta. El `.exe` es el de Godot oficial sin modificar, para que los antivirus desconfíen menos.
 2. Abrilo con doble clic. Arranca **en pantalla completa** en la pantalla donde se abre (F11 o Alt+Enter alterna con ventana).
    - **Windows**: como el .exe no está firmado, SmartScreen puede decir "Windows protegió su PC": tocá **Más información > Ejecutar de todas formas**. Después aparece el aviso del Firewall: marcá **Redes privadas** y aceptá.
    - **Mac**: como la app no está notarizada por Apple, la primera vez hacé **clic derecho > Abrir > Abrir** (si no aparece la opción: Configuración del Sistema > Privacidad y seguridad > **Abrir igualmente**). Aceptá "permitir conexiones entrantes".
