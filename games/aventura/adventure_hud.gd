@@ -32,6 +32,7 @@ var _note_c := Color.WHITE
 var _bump := 0.0
 var _last := 0
 var _t := 0.0
+var flash := 0.0  # destello blanco al cambiar de lugar
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -55,6 +56,7 @@ func tell(s: String) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	flash = maxf(0.0, flash - dt * 0.9)
 	_msg_t += dt
 	_note_t += dt
 	_story_t += dt
@@ -99,6 +101,8 @@ func _draw() -> void:
 			RaceHud.text(self, Vector2(size.x * 0.5, size.y - 50 * u), story, int(42 * u), Color(1.0, 0.95, 0.80, fade), HORIZONTAL_ALIGNMENT_CENTER)
 	if sim == null or camera == null or story != "":
 		return
+	if flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.98, 0.92, smoothstep(0.0, 0.9, flash)))
 	if not final.is_empty():
 		_draw_final(u)
 		return

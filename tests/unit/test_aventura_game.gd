@@ -164,3 +164,21 @@ func test_dibuja_todas_las_misiones_sin_errores() -> void:
 		assert_true(g.view.camera.position.is_finite(), "misión %d" % s)
 	for q in 3:
 		g.set_quality(q)
+
+func test_la_camara_muestra_a_todo_el_grupo() -> void:
+	var before := get_tree().root.size
+	get_tree().root.size = Vector2i(1920, 1080)  # como la tele
+	var g = _game(4)
+	g._play()
+	for spread in [[Vector2(-15, 0), Vector2(15, 0)], [Vector2(0, -14), Vector2(0, 14)], [Vector2(-8, 11), Vector2(9, -10)]]:
+		for i in 4:
+			var q: Vector2 = Vector2(40, 0) + spread[i % 2] + Vector2(i, 0)
+			g.sim.heroes[i].p = Vector3(q.x, ValleyMap.height(q.x, q.y), q.y)
+			g.sim.heroes[i].v = Vector3.ZERO
+		g.sim._group()
+		for i in 240:
+			g.view.draw(1.0 / 60.0)
+		for h in g.sim.heroes:
+			assert_eq(h.bubble, 0.0)
+			assert_true(g.view.camera.is_position_in_frustum(h.p + Vector3(0, 0.6, 0)), "%s con %s" % [h.p, spread])
+	get_tree().root.size = before

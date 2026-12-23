@@ -204,6 +204,8 @@ func _announce(events: Array) -> void:
 					saved.clear()
 				else:
 					saved.store(e[1], sim.star_got.keys())
+				if e[1] in [AdventureSim.Step.FLIGHT, AdventureSim.Step.GUARDIAN]:
+					hud.flash = 1.0
 				_mission()
 			"bubble": hud.note("%s viaja en burbuja y vuelve con el grupo" % e[2], Color("bff4ff"))
 			"wrong": hud.note("¡Esa no era! Escuchen otra vez", Color("ffb0b0"))
