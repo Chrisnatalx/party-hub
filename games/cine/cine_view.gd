@@ -18,7 +18,6 @@ static func distance_for(half: Vector3) -> float:
 	return clampf(NEAR + maxf(0.0, Vector2(half.x, half.z).length() - 0.8) * 1.75, NEAR, FAR)
 
 var _fill := OmniLight3D.new()
-var _dolls := {}  # CineHero de cada persona
 var _torches := {}
 var _smoke: Array = []  # cuerpo de humo de cada sombra: [nodo, atraso]
 var _halves := {}  # llama violeta de un farol a medio prender
@@ -58,16 +57,11 @@ func setup(p_sim: AdventureSim, p_world: AdventureWorld) -> void:
 
 func _add_body(h: AdventureBase.Hero) -> void:
 	super._add_body(h)
-	var c := CineHero.new()
-	c.dress(_bodies[h], h)
-	_plush.clear()  # el pelaje es propio
-	_dolls[h] = c
 	var t := CineProps.flames(5, Vector2(0.36, 0.62), 0.05, 0.9)
 	t.material_override.set_shader_parameter("speed", 1.5)
 	t.visible = false
 	add_child(t)
 	_torches[h] = t
-	_bodies[h].merge({"step": 0, "fast": 0.0})
 
 func _dirt(p: Vector3) -> float:
 	return smoothstep(2.6, 0.9, absf(p.z - ValleyMap.path_z(p.x)))
@@ -76,18 +70,13 @@ func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	super._draw_hero(h, dt, ahead)
 	var b: Dictionary = _bodies[h]
 	var life: CineLife = (world as CineWorld).life
-	var gust := 0.6 + 0.5 * sin(now * 0.7 + b.root.position.x * 0.2) + 0.3 * sin(now * 1.9)
-	_dolls[h].move(dt, now, Vector3(world.breeze.x, 0.1, world.breeze.y) * 2.4 * gust * world.gale, camera.position.distance_to(b.root.position))
 	# cada pie que apoya levanta tierra u hojas; al frenar, patina
-	var pace := int(floor((b.walk - PI * 0.5) / PI))
+	var m: HeroMotion = b.rig.motion
 	var flat := Vector2(h.v.x, h.v.z).length()
-	if h.ground and pace != b.step and b.foot > 0.35:
-		var side: float = 0.17 if posmod(pace, 2) == 0 else -0.17
-		life.stomp(b.root.position + Vector3(cos(b.yaw) * side, 0, -sin(b.yaw) * side), h.v, clampf(flat / AdventureBase.SPEED, 0.3, 1.0), _dirt(h.p))
-	b.step = pace
-	b.fast = lerpf(b.fast, flat, 1.0 - exp(-7.0 * dt))
-	if h.ground and b.fast - flat > 1.6 and _rng.randf() < dt * 34.0:
-		life.stomp(b.root.position + Vector3(sin(b.yaw), 0, cos(b.yaw)) * 0.25, -Vector3(sin(b.yaw), 0, cos(b.yaw)) * b.fast * 1.6, 0.9, _dirt(h.p))
+	if m.stepped >= 0 and flat > 2.0:
+		life.stomp(m.plant[m.stepped], h.v, clampf(flat / AdventureBase.SPEED, 0.3, 1.0), _dirt(h.p))
+	if m.skid > 0.5 and flat > 1.5 and _rng.randf() < dt * 34.0:
+		life.stomp(m.plant[_rng.randi() % 2], h.v * 1.4, 0.9, _dirt(h.p))
 	var torch: MultiMeshInstance3D = _torches[h]
 	torch.visible = h.carry == "flame"
 	# Tan cerca, la antorcha quemaba la imagen: alumbra más el suelo que la cara de quien la lleva.
@@ -96,7 +85,7 @@ func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	f.position = Vector3(0.95, 1.5, 1.35)
 	f.light_specular = 0.2
 	if torch.visible:
-		torch.global_position = _dolls[h].tip.global_position + Vector3(0, -0.10, 0)
+		torch.global_position = b.tip + Vector3(0, -0.06, 0)
 		torch.scale = Vector3.ONE * clampf(h.carry_t / 5.0, 0.45, 1.0)
 
 func _event(e: Array) -> void:
@@ -190,10 +179,6 @@ func mark(p: Vector3, r: float, life: float, kind: float, c: Color) -> void:
 		var a := TAU * i / 22.0
 		var d := Vector3(cos(a), 0, sin(a))
 		spark(p + d * 0.4 + Vector3(0, 0.25, 0), d * r * 1.1 + Vector3(0, 0.8, 0), 0.13, 0.9, c, 1.5, 2.0)
-
-func set_quality(level: int) -> void:
-	for h in _dolls:
-		_dolls[h].set_layers(level)
 
 # ---------------------------------------------------------------- faroles
 

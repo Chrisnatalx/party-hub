@@ -223,13 +223,8 @@ func _setup_camera() -> void:
 	camera.add_child(_fill)
 
 func set_quality(level: int) -> void:
-	for b: MeshInstance3D in _plush:
-		b.material_override = CineKit.fur(level)
-		b.layers = 3
+	super(level)
 	for h in _bodies:
-		for f: MeshInstance3D in _bodies[h].feet + [_bodies[h].arm]:
-			f.material_override = CineKit.skin()
-			f.layers = 3
 		_layer(_bodies[h].dragon.root)
 	for q in _ants + _bugs + _pups:
 		_layer(q[0])
@@ -337,11 +332,9 @@ func draw(dt: float) -> void:
 	_move_camera(dt)
 
 func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
-	super._draw_hero(h, dt, ahead)
 	var b: Dictionary = _bodies[h]
-	if h.carry == "load":  # empuja con todo el cuerpo
-		b.body.rotation.x += 0.28
-		b.arm.rotation.x = 1.3
+	b.rig.motion.shy = 0.6 if sim.tied.has(h) else 0.0
+	super._draw_hero(h, dt, ahead)
 	if sim.step == S.POND and sim.aboard(h):
 		b.root.position.y += (Vector2(h.p.x, h.p.z) - sim.boat).dot(_tilt[0]) * -0.16
 
@@ -367,15 +360,7 @@ func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	var root: Node3D = b.root
 	root.visible = d.visible
 	root.transform = d.transform * Transform3D(Basis(), Vector3(0, 0.95, 0.05)).scaled_local(Vector3.ONE * 1.25)
-	b.body.position = Vector3(0, 0.03 * sin(now * 7.0 + h.id), 0)
-	b.body.rotation = Vector3(0.22 - tilt.x * 0.3, 0, -tilt.y * 0.5)
-	b.body.scale = Vector3.ONE
-	spring(b.hang, Vector3(h.fv.x * 0.030, -h.fv.y * 0.030, -0.18), 40.0, 6.0, dt)
-	_pose(b, h, clampf(-h.fv.x * 0.05, -0.5, 0.5), tilt.x * 0.3, 0.6, 0.0)
-	for i in 2:
-		b.feet[i].position = Vector3((i * 2 - 1) * 0.46, -0.10, 0.1)
-	for q in ["leaf", "fruit", "flame", "bubble"]:
-		b[q].visible = false
+	_sit(h, "libelula", now * 7.0 + h.id, dt)
 	if _rng.randf() < dt * 40.0:
 		spark(d.transform * Vector3(_rng.randf_range(-4, 4), 0.4, -1.5), Vector3.ZERO, 0.10, 0.6, h.color.lightened(0.3), 0.0, 1.0)
 

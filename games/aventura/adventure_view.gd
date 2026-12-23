@@ -25,6 +25,7 @@ func setup(p_sim: AdventureSim, p_world: AdventureWorld) -> void:
 	sim = p_sim
 	_sim = p_sim
 	world = p_world
+	_crew.fill_with(Color(0.20, 0.21, 0.26))
 	focus = sim.center
 	for h in sim.heroes:
 		_add_body(h)

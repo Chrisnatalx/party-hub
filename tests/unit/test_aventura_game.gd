@@ -261,11 +261,11 @@ func test_la_calidad_ultra_se_prende_se_apaga_y_se_recuerda() -> void:
 	g.set_quality(3)
 	g.view.draw(0.1)
 	assert_true(g.world.env.sdfgi_enabled)
-	assert_true(g.view._plush[0].material_override.next_pass != null)
+	assert_eq(g.view._crew.level, 3, "el pelo sigue a la calidad")
 	g.set_quality(2)
 	g.view.draw(0.1)
 	assert_true(not g.world.env.sdfgi_enabled)
-	assert_true(g.view._plush[0].material_override.next_pass == null)
+	assert_eq(g.view._crew.level, 2)
 	g._remember()
 	g.quality = 0
 	g._recall()

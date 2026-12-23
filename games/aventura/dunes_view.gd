@@ -44,9 +44,6 @@ func setup(p_sim: DunesSim, p_world: AdventureWorld) -> void:
 	_fire = Color("ffd070")
 	for h in sim.heroes:
 		_add_body(h)
-		var s := MeshInstance3D.new()
-		s.mesh = DunesModels.scarf(h.color)
-		_bodies[h].body.add_child(s)
 	_setup_route(DunesModels.hoop(), DunesModels.bug(), func(i: int) -> Mesh: return DunesModels.shards(1.4, 4.0, i % 4))
 	var i := 0
 	for n in get_children():  # las rocas de cristal nacen de la arena
@@ -229,22 +226,11 @@ func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	var air := clampf(h.f.y / 2.0, 0.0, 1.0)
 	var hill := atan((DunesMap.wave(at + 2.0) - DunesMap.wave(at - 2.0)) / 4.0)
 	b.lean = lerpf(b.lean, h.fv.x * 0.028, 1.0 - exp(-9.0 * dt))
-	b.squash = lerpf(b.squash, 0.0, 1.0 - exp(-7.0 * dt))
 	d.rotation = Vector3(-hill * (1.0 - air) - clampf(h.fv.y * 0.02, -0.4, 0.4) * air, PI - h.fv.x * 0.02, b.lean)
 	var root: Node3D = b.root
 	root.visible = d.visible
 	root.transform = d.transform * Transform3D(Basis(Vector3.UP, 0.55), Vector3(0, 0.12, 0)).scaled_local(Vector3.ONE * 1.4)
-	var tall: float = 1.0 - b.squash - 0.10 * (1.0 - air)
-	b.body.position = Vector3.ZERO
-	b.body.rotation = Vector3(0.16 + 0.10 * air, 0, 0.06 * sin(now * 6.0 + h.id))
-	b.body.scale = Vector3(2.0 - tall, tall, 2.0 - tall)
-	spring(b.hang, Vector3(h.fv.x * 0.03, clampf(-h.fv.y * 0.03, -0.3, 0.3), -0.26), 60.0, 7.0, dt)
-	_pose(b, h, 0.3 + clampf(h.fv.x * -0.03, -0.4, 0.4), 0.1 * air, 1.0, 0.0)
-	for i in 2:
-		b.feet[i].position = Vector3((i * 2 - 1) * 0.36, 0.0, 0.1)
-	b.arm.rotation.x = 0.4 + 0.3 * sin(now * 4.0 + h.id)
-	for q in ["leaf", "fruit", "flame", "bubble"]:
-		b[q].visible = false
+	_sit(h, "duna", now * 9.0 + h.id, dt)
 	if h.f.y <= 0.02:  # estela de arena
 		for i in 2:
 			if _rng.randf() < dt * 55.0:
@@ -706,7 +692,7 @@ func _event(e: Array) -> void:
 			puff(_sky(e[1], sim.dist), 22, 8.0, 0.5, 0.6, Color(SAND, 0.8), 9.0)
 			for h in sim.heroes:
 				if h.f.distance_to(e[1]) < 1.0:
-					_bodies[h].squash = 0.25
+					_bodies[h].rig.motion.thud(0.8)
 		"ramp": burst(_sky(e[1], sim.dist), 24, 9.0, 0.3, 0.7, DunesModels.TURQ, 2.0)
 		"ray":
 			shake(0.35)

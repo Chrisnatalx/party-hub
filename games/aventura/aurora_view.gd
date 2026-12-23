@@ -27,7 +27,6 @@ var _balls: Array = []
 var _imps: Array = []
 var _cub := {}
 var _pack: Array = []  # lobos que llegan
-var _frost := {}  # persona -> material de escarcha
 var _ice := {}  # persona -> hielo que la encierra
 var _boss := Node3D.new()
 var _beast := MeshInstance3D.new()
@@ -56,13 +55,6 @@ func setup(p_sim: AuroraSim, p_world: AdventureWorld) -> void:
 	_fire = Color("9affd8")
 	for h in sim.heroes:
 		_add_body(h)
-		var b: MeshInstance3D = _bodies[h].body
-		var s := MeshInstance3D.new()
-		s.mesh = DunesModels.scarf(h.color)
-		b.add_child(s)
-		_frost[h] = AuroraModels.shader("frost", {"limb": 1})
-		b.material_overlay = _frost[h]
-		_shade(b, StandardMaterial3D.new())
 		var cold := _node(AuroraModels.block(false), Vector3.ZERO)
 		cold.scale = Vector3(0.72, 0.98, 0.72)
 		_ice[h] = cold
@@ -222,14 +214,8 @@ func _setup_camera() -> void:
 
 ## Con mucha gente cada personaje se ve más chico: menos capas de pelo, que son lo que más pesa.
 func set_quality(level: int) -> void:
+	super(level)
 	level = maxi(0, level - (2 if sim.heroes.size() > 5 else (1 if sim.heroes.size() > 3 else 0)))
-	for b: MeshInstance3D in _plush:
-		b.material_override = CineKit.fur(level)
-		b.layers = 3
-	for h in _bodies:
-		for f: MeshInstance3D in _bodies[h].feet + [_bodies[h].arm]:
-			f.material_override = CineKit.skin()
-			f.layers = 3
 	for q in _pelts:
 		q[0].material_override = AuroraModels.pelt(level, q[1], q[2])
 		q[0].layers = 3
@@ -321,8 +307,13 @@ func draw(dt: float) -> void:
 	_move_camera(dt)
 
 func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
-	super._draw_hero(h, dt, ahead)
 	var b: Dictionary = _bodies[h]
+	b.rig.motion.shy = 1.0 if sim.frozen.has(h) else (smoothstep(0.35, 0.9, b.rig.cold) if sim.chilly() else 0.0)  # tirita
+	super._draw_hero(h, dt, ahead)
+	if sim.step == AuroraSim.Step.SLED and sim.sled_mode == "ride":  # sentado en el trineo, agarrado
+		b.root.transform = Transform3D(_sled.basis.orthonormalized() * Basis(Vector3.UP, PI * 0.5), b.at + Vector3(0, 0.06, 0))
+		b.root.visible = true
+		b.rig.ride(h, HeroMotion.SEATS["trineo"], Vector2(h.input.y * 9.0, 0.0), now * 15.0 + h.id, dt, now, _far(b.at))
 	var f: OmniLight3D = b.flame
 	f.light_energy *= 0.6
 	f.position = Vector3(0.95, 1.5, 1.35)
@@ -331,9 +322,7 @@ func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 		b.root.position.y -= 0.09  # se hunde un poco
 	var stuck: bool = sim.frozen.has(h)
 	var cold := 1.0 if stuck else (clampf(1.0 - h.air / AdventureBase.AIR, 0.0, 1.0) * 0.9 if sim.chilly() else 0.0)
-	_frost[h].set_shader_parameter("cold", lerpf(float(_frost[h].get_shader_parameter("cold") if _frost[h].get_shader_parameter("cold") != null else 0.0), cold, 1.0 - exp(-5.0 * dt)))
-	if sim.chilly() and cold > 0.35 and not stuck:  # tirita
-		b.body.position.x += sin(now * 47.0 + h.id) * 0.018 * cold
+	b.rig.cold = lerpf(b.rig.cold, cold, 1.0 - exp(-5.0 * dt))
 	_ice[h].visible = stuck
 	if stuck:
 		_ice[h].position = b.root.position - Vector3(0, 0.2, 0)
@@ -345,6 +334,9 @@ func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 		var face := Vector3(sin(b.yaw), 0, cos(b.yaw))
 		for i in 3:
 			dust(b.root.position + Vector3(0, 1.52, 0) + face * 0.62, face * _rng.randf_range(0.5, 0.9) + Vector3(0, 0.25, 0), 0.07, 1.1, Color(WHITE, 0.26), -0.2, 1.5, 3.0)
+
+func _hauls(h: AdventureBase.Hero) -> bool:
+	return sim.step == AuroraSim.Step.SLED and sim.sled_mode == "push" and sim.pushes(h)
 
 func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	var b: Dictionary = _bodies[h]
@@ -371,15 +363,7 @@ func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	var root: Node3D = b.root
 	root.visible = d.visible
 	root.transform = Transform3D(d.basis.orthonormalized() * 1.25, d.position + d.basis * Vector3(0, 1.42 + 0.10 * sin(w.phase - 0.09) * lerpf(1.0, 0.75, air), -0.08))
-	b.body.position = Vector3.ZERO
-	b.body.rotation = Vector3(0.24 + 0.06 * beat - 0.12 * air, 0, 0)
-	b.body.scale = Vector3.ONE
-	_pose(b, h, clampf(-h.fv.x * 0.04, -0.4, 0.4), -0.1, 1.0, 0.0)
-	for i in 2:
-		b.feet[i].position = Vector3((i * 2 - 1) * 0.42, -0.12, 0.22)
-	b.arm.rotation.x = 0.5 + 0.15 * beat
-	for q in ["leaf", "fruit", "flame", "bubble"]:
-		b[q].visible = false
+	_sit(h, "lobo", w.phase, dt)
 	if h.f.y <= 0.02 and d.visible:
 		for i in 2:
 			if _rng.randf() < dt * 46.0 / (1.0 + sim.heroes.size() * 0.15):
