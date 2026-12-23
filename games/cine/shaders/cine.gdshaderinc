@@ -65,3 +65,7 @@ float grain_of(vec4 frag) {
 bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect, vec3 cam, vec3 w) {
 	return grain_of(frag) < smoothstep(0.18, 0.82, max(way_open(screen, depth, aspect), folk_open(cam, w)));
 }
+// Sin el hueco persona por persona: así lo usan los capítulos de la aventura.
+bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect) {
+	return grain_of(frag) < way_open(screen, depth, aspect);
+}

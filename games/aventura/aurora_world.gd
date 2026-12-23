@@ -693,7 +693,7 @@ func update(dt: float, cam: Vector3, focus: float) -> void:
 		m.set_shader_parameter("gale", gale)
 		m.set_shader_parameter("focus_depth", focus)
 		m.set_shader_parameter("aurora", aurora)
-		m.set_shader_parameter("folk", folk)
+		m.set_shader_parameter("heroes_at", folk)
 		m.set_shader_parameter("moon", MOON.normalized())
 	_sky_mat.set_shader_parameter("power", aurora)
 	_sky_mat.set_shader_parameter("haze", _blown * 0.85)
