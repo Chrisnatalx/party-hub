@@ -967,6 +967,7 @@ func _new_beat(first := false) -> void:
 		if list.is_empty():
 			list = range(AuroraMap.BELLS).filter(func(b): return not lights.any(func(q): return q[1] == b))
 		lights.append([a, list[rng.randi() % list.size()], false])
+	events.append(["beat"])
 
 func bell_near(h: Hero) -> int:
 	for i in AuroraMap.BELLS:
@@ -1218,8 +1219,8 @@ func _ride(dt: float) -> void:
 	for i in heroes.size():
 		for j in range(i + 1, heroes.size()):
 			var d: Vector2 = heroes[i].f - heroes[j].f
-			if absf(d.y) < 1.5 and absf(d.x) < 2.2:
-				var push := (signf(d.x) if d.x != 0.0 else 1.0) * (2.2 - absf(d.x)) * 3.0 * dt
+			if absf(d.y) < 1.5 and absf(d.x) < 2.5:
+				var push := (signf(d.x) if d.x != 0.0 else 1.0) * (2.5 - absf(d.x)) * 7.0 * dt
 				heroes[i].f.x += push
 				heroes[j].f.x -= push
 	for q in rings:
@@ -1274,7 +1275,7 @@ func _think_ride(h: Hero) -> void:
 	var to := h.f.x
 	for q in rings:
 		if q[0] > dist:
-			to = q[1].x + turn * 1.6 * (1.0 if turn % 2 == 0 else -1.0)
+			to = q[1].x + turn * 2.4 * (1.0 if turn % 2 == 0 else -1.0)
 			break
 	for q in pillars:
 		if q[0] > dist - 2.0 and q[0] - dist < 24.0 and absf(h.f.x - q[1]) < q[2] + 1.8:
