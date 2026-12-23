@@ -150,6 +150,20 @@ func test_en_soledad_ayuda_la_vaquita_y_con_mas_gente_si_nadie_se_anima() -> voi
 				_run(s, 2.0)
 		assert_true(s.got.has(7), "%d personas" % n)
 
+func test_si_nadie_llega_las_campanillas_bajan_hasta_la_mano() -> void:
+	var s := _sim(1, S.LEAVES)
+	var h: AdventureBase.Hero = s.heroes[0]
+	s.idle_t = 90.0
+	for i in GroveMap.BELLS.size():
+		_put(h, Vector2(GroveMap.BELLS[i].x, GroveMap.BELLS[i].z + 0.8))
+		s.idle_t = 90.0
+		h.ground = true
+		_hold(h, 0, 0, true)
+		_run(s, 0.6)
+		_hold(h, 0, 0)
+		_run(s, 0.6)
+	assert_eq(s.step, S.DEW, "con un salto común")
+
 # ---------------------------------------------------------------- rocío
 
 func _dewdrop(s: GroveSim, at: Vector2, size := 1) -> GroveSim.Drop:
@@ -299,6 +313,16 @@ func test_si_alguien_no_sube_la_hoja_sale_igual() -> void:
 	assert_true(not s.sailing)
 	_run(s, 10.0)
 	assert_true(s.sailing)
+
+func test_si_nadie_maneja_la_hoja_la_lleva_la_brisa() -> void:
+	var s := _sim(1, S.POND)
+	_put(s.heroes[0], s.boat)
+	s.heroes[0].p.y = GroveMap.WATER + 0.4
+	var t := 0.0
+	while s.step == S.POND and t < 500.0:
+		s.tick(DT)
+		t += DT
+	assert_eq(s.step, S.WAIT, "llegó en %d s" % t)
 
 func test_las_libelulas_bajan_antes_si_hay_calma() -> void:
 	var times := []

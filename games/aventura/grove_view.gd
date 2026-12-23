@@ -520,6 +520,8 @@ func _draw_leaves(dt: float) -> void:
 		q[0].visible = near and not open
 		q[1].visible = near and open
 		for j in 2:
+			if not open and sim.step == S.LEAVES:
+				q[j].position = sim.bell_at(i)
 			q[j].rotation = Vector3(0.10 * sin(now * 1.4 + i), 0.0, 0.12 * sin(now * 1.1 + i * 2.0))
 		if open and q[2] == null:
 			q[2] = world._glow(GroveMap.bell(i) + Vector3(0, -1.0, 0.5), Color("b9a8ff"), 2.5, 9.0)

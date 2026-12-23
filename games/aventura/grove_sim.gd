@@ -77,6 +77,7 @@ var _pair := {}
 var _alone := {}
 var moth_t := 0.0
 var moth_rest := 0.0
+var idle_t := 0.0  # segundos sin conseguir una campanilla o un nenúfar
 var boat := GroveMap.DOCK
 var boat_v := Vector2.ZERO
 var lean := Vector2.ZERO  # dónde está el peso, en radios de hoja
@@ -127,6 +128,7 @@ func _gather(to: Vector2) -> void:
 func _enter(s: int) -> void:
 	step = s
 	step_time = 0.0
+	idle_t = 0.0
 	got = {}
 	shots.clear()
 	bugs = []
@@ -715,6 +717,11 @@ func _ants(dt: float) -> void:
 
 # ---------------------------------------------------------------- 2 · trampolines
 
+## Dónde cuelga cada campanilla: si pasa mucho sin que nadie llegue, el tallo se va inclinando.
+func bell_at(i: int) -> Vector3:
+	var tall: float = GroveMap.BELLS[i].y
+	return GroveMap.bell(i) - Vector3(0, (tall - 2.6) * smoothstep(60.0, 85.0, idle_t), 0)
+
 func tip_at(i: int, side: int) -> Vector2:
 	return GroveMap.SEESAWS[i] + Vector2(side * GroveMap.SEESAW_R, 0)
 
@@ -748,6 +755,7 @@ func _landed(h: Hero, fall: float) -> void:
 				return
 
 func _leaves(dt: float) -> void:
+	idle_t += dt
 	for i in 2:
 		var a := _standing(i, -1)
 		var b := _standing(i, 1)
@@ -769,10 +777,11 @@ func _leaves(dt: float) -> void:
 		if got.has(i):
 			continue
 		for h in heroes:
-			if h.bubble <= 0.0 and (h.p + Vector3(0, 1.0, 0)).distance_to(GroveMap.bell(i)) < (2.3 if i < 6 else 3.4):
+			if h.bubble <= 0.0 and (h.p + Vector3(0, 1.0, 0)).distance_to(bell_at(i)) < (2.3 if i < 6 else 3.4):
+				events.append(["got", bell_at(i), "bell", got.size() + 1])
 				got[i] = true
 				h.helped += 1
-				events.append(["got", GroveMap.bell(i), "bell", got.size()])
+				idle_t = 0.0
 				break
 	if got.size() == GroveMap.BELLS.size():
 		_next()
@@ -997,6 +1006,9 @@ func _pond(dt: float) -> void:
 	var to := sum / m if m > 0 else Vector2.ZERO
 	lean = lean.lerp(to, 1.0 - exp(-5.0 * dt))
 	boat_v += lean * 7.6 * dt
+	idle_t += dt
+	if idle_t > 45.0:  # una brisa la va llevando
+		boat_v += (course() - boat_v).limit_length(1.0) * 2.6 * dt
 	boat_v *= exp(-0.95 * dt)
 	var was := boat
 	boat += boat_v * dt
@@ -1035,12 +1047,26 @@ func _pond(dt: float) -> void:
 	for i in GroveMap.LAMPS.size():
 		if not got.has(i) and boat.distance_to(GroveMap.LAMPS[i]) < BOAT_R + 1.0:
 			got[i] = true
+			idle_t = 0.0
 			for h in on:
 				h.helped += 1
 			events.append(["got", Vector3(GroveMap.LAMPS[i].x, GroveMap.WATER + 1.0, GroveMap.LAMPS[i].y), "lamp", got.size()])
 	if got.size() == GroveMap.LAMPS.size() and boat.x > 419.0:
 		events.append(["ashore"])
 		_next()
+
+## Hacia dónde conviene ir: el próximo nenúfar, dando la vuelta a los juncos.
+func course() -> Vector2:
+	var left := range(GroveMap.LAMPS.size()).filter(func(i): return not got.has(i))
+	var to: Vector2 = GroveMap.LAMPS[left[0]] if not left.is_empty() else Vector2(423, 0)
+	var way := (to - boat).limit_length(4.0)
+	for q in GroveMap.REEDS:
+		var d: Vector2 = q[0] - boat
+		var near: float = d.length() - q[1] - BOAT_R
+		if near < 3.5 and d.dot(way) > 0.0:
+			var side := signf(d.cross(way)) if absf(d.cross(way)) > 0.1 else 1.0
+			way = d.orthogonal().normalized() * -side * 3.4 + way * 0.25 - d.normalized() * maxf(0.0, 0.8 - near)
+	return way
 
 ## Gotas que caen de las hojas de arriba: hacen olas que corren la hoja.
 func _rain(dt: float, on: Array) -> void:
@@ -1299,7 +1325,7 @@ func target(from: Vector3) -> Vector3:
 					sleep.append(GroveMap.ground(a.p, 0.6))
 			return ReefSim._closest(from, sleep if not sleep.is_empty() else loads.filter(func(l): return not l.done).map(func(l): return GroveMap.ground(l.p, 1.0)))
 		Step.LEAVES:
-			return ReefSim._closest(from, range(GroveMap.BELLS.size()).filter(func(i): return not got.has(i)).map(func(i): return GroveMap.bell(i)))
+			return ReefSim._closest(from, range(GroveMap.BELLS.size()).filter(func(i): return not got.has(i)).map(func(i): return bell_at(i)))
 		Step.DEW:
 			return ReefSim._closest(from, range(drunk.size()).filter(func(i): return thirst(i) > 0).map(func(i): return GroveMap.ground(GroveMap.SPROUTS[i][0], 1.5)))
 		Step.WINGS:
@@ -1360,7 +1386,7 @@ func _think(h: Hero) -> void:
 					to = Vector2(p[0], p[1])
 					a = h.ground and me.distance_to(to) < 2.9 and me.distance_to(to) > 1.0 and not h.a_was
 				else:
-					var goal_ := GroveMap.bell(i) if k == way.size() - 1 else GroveMap.pad(way[k + 1])
+					var goal_ := bell_at(i) if k == way.size() - 1 else GroveMap.pad(way[k + 1])
 					to = Vector2(goal_.x, goal_.z)
 					a = h.v.y < 0.0 and h.p.y > goal_.y and me.distance_to(to) > 1.5
 			else:
@@ -1384,15 +1410,7 @@ func _think(h: Hero) -> void:
 		Step.POND:
 			to = boat + Vector2.from_angle(turn * 1.3) * 1.0
 			if sailing:
-				var left := range(GroveMap.LAMPS.size()).filter(func(i): return not got.has(i))
-				var goal_: Vector2 = GroveMap.LAMPS[left[0]] if not left.is_empty() else Vector2(423, 0)
-				var way := (goal_ - boat).limit_length(4.0)
-				for q in GroveMap.REEDS:
-					var d: Vector2 = q[0] - boat
-					var near: float = d.length() - q[1] - BOAT_R
-					if near < 3.5 and d.dot(way) > 0.0:
-						var side := signf(d.cross(way)) if absf(d.cross(way)) > 0.1 else 1.0
-						way = d.orthogonal().normalized() * -side * 3.4 + way * 0.25 - d.normalized() * maxf(0.0, 0.8 - near)
+				var way := course()
 				var push := ((way - boat_v) * 0.35 / BOAT_R * 2.0).limit_length(0.55)
 				to = boat + push * BOAT_R + Vector2.from_angle(TAU * turn / heroes.size()) * (0.8 if heroes.size() > 1 else 0.0)
 			elif h.p.x < 357.5:
