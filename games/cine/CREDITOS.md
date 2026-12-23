@@ -11,7 +11,7 @@ Todo es de [Poly Haven](https://polyhaven.com/license), licencia **CC0**: se pue
 | `log`, `twigs` | dead_tree_trunk, dry_branches_medium_01 |
 | `fern`, `grass`, `reed` | fern_02, grass_medium_01, grass_medium_02 |
 | `celandine`, `periwinkle`, `weed`, `nettle` | celandine_01, periwinkle_plant, weed_plant_02, nettle_plant |
-| follaje de los árboles | ramas de island_tree_02 y tree_small_02 |
+| `tex/leaves` (ramitas de copas y arbustos), `tex/loose` (hojas sueltas) | hojas de island_tree_02 y jacaranda_tree, rearmadas en ramitas propias |
 | `sky/bosque.hdr` | forest_slope |
 
-Los troncos, las raíces, los faroles y los personajes son propios (`cine_kit.gd`, `bosque_models.gd`). Para rehacer texturas y mallas: `tools/cine/`.
+Son propios los troncos, las raíces, los faroles (`cine_kit.gd`), los hongos, la estrella, las sombras de humo, el fuego, los pajaritos y las mariposas (`cine_props.gd`), y los peluches con su ropa y sus manos (`mesh/plush_*`, `mesh/paw_*`, `mesh/tunic`, `mesh/boot`, `tex/strand`, modelados en `tools/cine/plush.py` y `strands.py`). Para rehacer texturas y mallas: `tools/cine/`.

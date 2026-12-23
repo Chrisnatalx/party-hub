@@ -27,16 +27,21 @@ vec3 mood_of(vec3 c, float life) {
 vec3 wave_light(float life) {
 	return vec3(1.0, 0.62, 0.22) * pow(4.0 * life * (1.0 - life), 6.0) * 0.35;
 }
-// Trama fina: true = no dibujar. Abre un hueco redondo entre la cámara y el grupo.
-bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect) {
+// Cuánto hay que abrir (0..1) lo que está entre la cámara y el grupo: un hueco redondo.
+float way_open(vec2 screen, float depth, float aspect) {
 	if (focus_depth < 0.5 || depth > focus_depth - 1.6) {
-		return false;
+		return 0.0;
 	}
 	vec2 d = (screen - vec2(0.5, 0.56)) * vec2(aspect, 1.0);
 	float wide = smoothstep(8.5, 15.0, focus_depth); // grupo separado: hueco más grande, y nada pegado a la cámara
 	float open = smoothstep(mix(0.52, 0.98, wide), mix(0.26, 0.62, wide), length(d)) * smoothstep(focus_depth - 1.6, focus_depth - 3.0, depth);
-	open = max(open, wide * smoothstep(0.68, 0.52, depth / focus_depth)) * yields;
-	open = max(open, smoothstep(1.6, 0.7, depth));
-	float grain = fract(52.9829189 * fract(dot(frag.xy, vec2(0.06711056, 0.00583715))));
-	return grain < open;
+	open = max(open, wide * smoothstep(0.68, 0.52, depth / focus_depth)) * mix(step(depth, 2.4), 1.0, yields); // lo bajo no tapa: no se trama
+	return max(open, smoothstep(1.6, 0.7, depth));
+}
+float grain_of(vec4 frag) {
+	return fract(52.9829189 * fract(dot(frag.xy, vec2(0.06711056, 0.00583715))));
+}
+// Trama fina: true = no dibujar.
+bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect) {
+	return grain_of(frag) < smoothstep(0.18, 0.82, way_open(screen, depth, aspect));
 }

@@ -11,6 +11,8 @@ uniform float moss = 0.6;
 uniform vec3 tint = vec3(1.0);
 uniform float relief = 1.0;
 uniform float painted = 0.0; // 1 = la malla trae color por vértice (r = más musgo, g = sombra)
+uniform float ember = 0.0;   // 1 = leña que se quema: carbón cerca del centro, con brasas en las grietas
+uniform vec3 ember_at = vec3(0.0);
 varying vec3 w;
 varying vec3 wn;
 
@@ -47,4 +49,12 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.5;
 	SPECULAR = 0.35;
 	EMISSION = wave_light(life) * a;
+	if (ember > 0.5) {
+		float burn = smoothstep(0.85, 0.20, length(w - ember_at) + (patchy - 0.5) * 0.5);
+		float hot = texture(noise_tex, w.xz * 0.9 + w.y * 0.8 + TIME * 0.015).r;
+		ALBEDO *= mix(1.0, 0.10, burn);
+		ROUGHNESS = mix(ROUGHNESS, 0.95, burn);
+		float crack = smoothstep(0.62, 0.30, c.g + n.a * 0.25) * smoothstep(0.40, 0.66, hot);
+		EMISSION += vec3(1.0, 0.16, 0.02) * burn * (crack * 2.6 + smoothstep(0.55, 0.75, hot) * 0.5) * (0.75 + 0.25 * sin(TIME * 3.0 + w.x * 9.0));
+	}
 }
