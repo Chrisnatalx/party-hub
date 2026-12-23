@@ -51,7 +51,7 @@ void fragment() {
 	slab *= 1.0 - 0.45 * smoothstep(0.05, 0.0, abs(texture(noise_tex, p * 0.05 + tone).r - 0.5));
 	float ring = smoothstep(0.10, 0.04, abs(fract(length(p - vec2(210.0, -1.0)) / 7.0) - 0.5) * 2.0);
 	slab = mix(slab, mix(vec3(0.05, 0.36, 0.42), vec3(0.80, 0.58, 0.22), step(0.5, fract(atan(p.y + 1.0, p.x - 210.0) * 7.0))), ring * 0.8 * step(p.x, 500.0));
-	slab = mix(slab, sand, joint * 0.9);
+	slab = mix(slab, sand * 0.35, joint * 0.9);
 	float dust = smoothstep(0.52, 0.68, big * 0.5 + mid * 0.5);  // arena que tapa partes
 	float paved = COLOR.g * (1.0 - dust * 0.85) * flat_;
 	col = mix(col, slab, paved);

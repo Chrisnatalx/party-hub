@@ -114,6 +114,10 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
       await a.waitForTimeout(300);
       for (const p of pages) await p.dispatchEvent('#btn-a', 'pointerup', { pointerId: 9, isPrimary: true, bubbles: true });
     };
+    await a.waitForTimeout(1000);
+    await press([a]);  // el capítulo
+    await a.waitForFunction(() => document.querySelector('#btn-b').textContent === 'Cambiar', null, { timeout: 5000 });
+    await a.waitForTimeout(400);
     await press([a, b]);
     await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Saltear', null, { timeout: 9000 });
     await a.waitForTimeout(1800);
