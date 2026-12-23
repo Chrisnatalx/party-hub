@@ -15,6 +15,15 @@ const LAMP_SPEED := 2.5
 const DARK_TIME := 3.5  # segundos que se aguanta en lo oscuro
 const HIDDEN := 6  # luces escondidas en las almejas
 const EYES := 7
+const ALONE := 25.0  # segundos empujando sin ayuda: después la rueda hermana cede
+const CLAM_TRIES := 4
+## La luz duerme siempre en conchas de un mismo color; lo dice un acertijo.
+const SHELL_CLUES := [
+	["Del color de una mandarina duerme la luz", "La luz duerme en conchas color zanahoria"],
+	["Del color de un flamenco duerme la luz", "La luz duerme en conchas color chicle"],
+	["Del color de una rana duerme la luz", "La luz duerme en conchas color pasto"],
+]
+const SHELL_NAMES := ["mandarina", "flamenco", "rana"]
 const BUDS := 6
 const REACH := 36.0  # largo del tentáculo que barre
 
@@ -29,7 +38,13 @@ var eels: Array = []
 var fish: Array = []  # [pos, quién la lleva o null, en casa]
 var turns := PackedFloat32Array([0, 0, 0])  # vueltas de cada rueda
 var spin := PackedFloat32Array([0, 0, 0])  # velocidad, para dibujarla
-var clams: Array = []  # [qué guarda ("light", "star", "puff"), abierta, pos de la luz]
+var sisters: Array = []  # ruedas que sólo giran si giran a la vez
+var alone_t := 0.0
+var waiting := false  # alguien empuja una rueda hermana y falta la otra
+var _pushed := {}  # rueda -> última vez que la empujaron
+var clams: Array = []  # [qué guarda ("light", "star", "puff"), abierta, pos de la luz, color, de a dos, [quién, cuándo], intentos]
+var clue := ""
+var shell := 0  # color de las conchas con luz
 var lamp := 0.0  # metros recorridos por la medusa farol
 var lamp_on := false  # hay alguien cerca: avanza
 var dark := {}  # Hero -> segundos a oscuras
@@ -81,10 +96,17 @@ func _enter(s: int) -> void:
 		Step.WHEELS:
 			turns = PackedFloat32Array([0, 0, 0])
 			spin = PackedFloat32Array([0, 0, 0])
+			sisters = [] if heroes.size() < 2 else ([1, 2] if heroes.size() < 6 else [0, 1, 2])
+			alone_t = 0.0
+			_pushed = {}
 		Step.CLAMS:
+			shell = rng.randi() % 3
+			var others := range(3).filter(func(q): return q != shell)
+			clue = SHELL_CLUES[shell][rng.randi() % 2] if rng.randf() < 0.6 else "Ni %s ni %s: ahí duerme la luz" % [SHELL_NAMES[others[0]], SHELL_NAMES[others[1]]]
+			var big := 0 if heroes.size() < 2 else (2 if heroes.size() < 5 else 4)
 			clams = []
 			for i in ReefMap.CLAMS.size():
-				clams.append(["light" if i < HIDDEN else ("star" if i < HIDDEN + 4 else "puff"), false, Vector3.INF])
+				clams.append(["light" if i < HIDDEN else ("star" if i < HIDDEN + 4 else "puff"), false, Vector3.INF, shell if i < HIDDEN else others[i % 2], i < big or (big > 0 and (i == HIDDEN or i == HIDDEN + 5)), [], 0])
 			for i in range(clams.size() - 1, 0, -1):  # se mezclan con el azar de la partida
 				var j := rng.randi() % (i + 1)
 				var keep: Array = clams[i]
@@ -117,6 +139,9 @@ func in_arena() -> bool: return step >= Step.GUARDIAN
 func goal() -> int:
 	return [ReefMap.CORALS.size(), ReefMap.FISH.size(), ReefMap.WHEELS.size(), HIDDEN, 1, 1, 1, 3, 1][step]
 
+func leash() -> float:
+	return 34.0 if step == Step.WHEELS else LEASH
+
 func done_count() -> int:
 	match step:
 		Step.FISH: return fish.filter(func(q): return q[2]).size()
@@ -141,6 +166,12 @@ func hint() -> Array:
 			return ["¡Ahora!   Magia al corazón", Color("ff9ae0")]
 		var left := buds.filter(func(q): return q[1]).size()
 		return ["%s" % ("¡Un brote más!" if left == 1 else "Revienten los %d brotes" % left), Color("ffe27a")]
+	if step == Step.WHEELS and sisters.any(func(i): return turns[i] < TURNS):
+		if waiting:
+			return ["¡Falta que giren la otra!" if sisters.size() == 2 else "¡Tienen que girar las tres!", Color("ffd27a")]
+		return ["Las ruedas violetas giran sólo si giran juntas: repártanse", Color("d9b0ff")]
+	if step == Step.CLAMS:
+		return ["“%s”" % clue, Color("ffe0a0")]
 	if step == Step.LAMP:
 		return [] if lamp_on else ["La medusa espera: acérquense", Color("9fd0ff")]
 	return []
@@ -300,7 +331,7 @@ func _shoot(dt: float) -> void:
 			for j in clams.size():
 				if not clams[j][1] and q[0].distance_to(ReefMap.ground(ReefMap.CLAMS[j], 0.8)) < 1.9:
 					hit = true
-					_open_clam(j, q[3])
+					_knock(j, q[3])
 					break
 		elif step == Step.GUARDIAN and boss_mode == "guard":
 			for b in buds:
@@ -401,7 +432,9 @@ func fish_home(i: int) -> Vector3:
 
 ## Ruedas de la ciudad: giran con quien nada alrededor en el sentido de las flechas. Con más
 ## gente gira más rápido; sola una persona también puede.
+## Las hermanas además se esperan: cada una gira sólo mientras empujan también las otras.
 func _wheels(dt: float) -> void:
+	waiting = false
 	for i in ReefMap.WHEELS.size():
 		if turns[i] >= TURNS:
 			spin[i] = move_toward(spin[i], 0.0, dt)
@@ -411,7 +444,12 @@ func _wheels(dt: float) -> void:
 			var d: Variant = Vector2(h.p.x, h.p.z) - ReefMap.WHEELS[i]
 			if h.bubble <= 0.0 and d.length() < ReefMap.WHEEL_R + 2.6 and d.length() > 1.4 and h.p.y < ReefMap.height(h.p.x, h.p.z) + 4.0:
 				push += maxf(0.0, d.normalized().cross(Vector2(h.v.x, h.v.z))) / SWIM
+		if push >= 0.25:
+			_pushed[i] = time
 		var want := 0.0 if push < 0.25 else 0.11 + 0.10 * sqrt(push)
+		if want > 0.0 and sisters.has(i) and sisters.any(func(q): return turns[q] < TURNS and time - _pushed.get(q, -9.0) > PAIR_TIME):
+			want = 0.0
+			waiting = true
 		spin[i] = lerpf(spin[i], want, 1.0 - exp(-3.0 * dt))
 		var before := int(turns[i] * 8.0)
 		turns[i] = minf(TURNS, turns[i] + spin[i] * dt)
@@ -422,8 +460,29 @@ func _wheels(dt: float) -> void:
 				if Vector2(h.p.x, h.p.z).distance_to(ReefMap.WHEELS[i]) < ReefMap.WHEEL_R + 3.0:
 					h.helped += 2
 			events.append(["got", ReefMap.ground(ReefMap.WHEELS[i], 2.0), "wheel", done_count()])
+	if waiting:
+		alone_t += dt
+		if alone_t > ALONE:
+			sisters = []
+			events.append(["yield"])
 	if done_count() == ReefMap.WHEELS.size():
 		_next()
+
+## Magia a una almeja: las grandes piden la de dos personas casi a la vez.
+func _knock(i: int, by: Hero) -> void:
+	var c: Array = clams[i]
+	if c[4] and c[6] < CLAM_TRIES and (c[5].is_empty() or c[5][0] == by or time - c[5][1] > PAIR_TIME):
+		c[5] = [by, time]
+		c[6] += 1
+		events.append(["knock", ReefMap.ground(ReefMap.CLAMS[i], 1.2)])
+		return
+	if not c[5].is_empty() and c[5][0] != by:
+		c[5][0].helped += 1
+	_open_clam(i, by)
+
+## Almejas cerradas del color del acertijo.
+func _right_clams() -> Array:
+	return range(clams.size()).filter(func(i): return not clams[i][1] and clams[i][3] == shell).map(func(i): return ReefMap.ground(ReefMap.CLAMS[i], 1.5))
 
 func _open_clam(i: int, by: Hero) -> void:
 	var c: Array = clams[i]
@@ -624,7 +683,9 @@ func target(from: Vector3) -> Vector3:
 		Step.CLAMS:
 			var out := clams.filter(func(c): return c[0] == "light" and c[1]).filter(func(c): return not got.has(clams.find(c))).map(func(c): return c[2])
 			if out.is_empty():
-				out = range(clams.size()).filter(func(i): return not clams[i][1]).map(func(i): return ReefMap.ground(ReefMap.CLAMS[i], 1.5))
+				if step_time < THINK_TIME:  # no se sopla la respuesta: sólo dónde está el jardín
+					return ReefMap.ground(Vector2(279, 0), 3.0) if from.x < 254.0 else Vector3.INF
+				out = _right_clams()
 			return _closest(from, out)
 		Step.LAMP: return lamp_pos()
 		Step.MANTA: return ReefMap.ground(ReefMap.MANTA, 2.0)
@@ -658,17 +719,18 @@ func _think(h: Hero) -> void:
 					h.face = Vector2(e.p.x - h.p.x, e.p.z - h.p.z).normalized()
 					b = not h.b_was
 		Step.WHEELS:
-			for i in 3:
-				if turns[i] < TURNS:
-					var d: Variant = me - ReefMap.WHEELS[i]
-					var a: Variant = d.angle() + 0.55
-					var q: Vector2 = ReefMap.WHEELS[i] + Vector2.from_angle(a) * ReefMap.WHEEL_R
-					to = ReefMap.ground(q, 0.6)
-					break
+			var left := range(3).filter(func(q): return turns[q] < TURNS)
+			var free := left.filter(func(q): return not sisters.has(q))
+			if not left.is_empty():
+				var i: int = free[0] if not free.is_empty() else left[turn % left.size()]
+				var c: Vector2 = ReefMap.WHEELS[i]
+				to = ReefMap.ground(c + Vector2.from_angle((me - c).angle() + 0.55) * ReefMap.WHEEL_R, 0.6)
 		Step.CLAMS:
 			var at := target(h.p)
+			if at == Vector3.INF or step_time < THINK_TIME and at.x == 279.0:
+				at = _closest(center, _right_clams())
 			for i in clams.size():
-				if not clams[i][1] and ReefMap.ground(ReefMap.CLAMS[i], 0.8).distance_to(h.p) < 7.0 and h.cool <= 0.0:
+				if not clams[i][1] and clams[i][3] == shell and ReefMap.ground(ReefMap.CLAMS[i], 0.8).distance_to(h.p) < 7.0 and h.cool <= 0.0:
 					h.face = (ReefMap.CLAMS[i] - me).normalized()
 					b = not h.b_was
 			if at != Vector3.INF:

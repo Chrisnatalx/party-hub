@@ -179,3 +179,54 @@ func test_todo_queda_dentro_del_agua_y_antes_de_su_puerta() -> void:
 				assert_true(ReefMap.at(q).y < ReefMap.height(p.x, p.y) + ReefMap.CEILING + 1.5, "muy alto: %s" % q)
 	for p in ReefMap.stars():
 		assert_true(absf(p.z) < ReefMap.HALF and p.x < 466.0, str(p))
+
+func _spin(s: ReefSim, who: Array, secs: float) -> void:
+	for i in int(secs / DT):
+		for q in who:
+			var h: AdventureBase.Hero = s.heroes[q[0]]
+			var c: Vector2 = ReefMap.WHEELS[q[1]]
+			var d := Vector2(h.p.x, h.p.z) - c
+			var go := c + Vector2.from_angle(d.angle() + 0.55) * ReefMap.WHEEL_R - Vector2(h.p.x, h.p.z)
+			_hold(h, go.normalized().x, go.normalized().y)
+		s.tick(DT)
+
+func test_las_ruedas_hermanas_giran_solo_juntas() -> void:
+	assert_true(_sim(1, S.WHEELS).sisters.is_empty())
+	assert_eq(_sim(2, S.WHEELS).sisters.size(), 2)
+	assert_eq(_sim(7, S.WHEELS).sisters.size(), 3)
+	var s := _sim(2, S.WHEELS)
+	for i in 2:
+		_put(s.heroes[i], ReefMap.ground(ReefMap.WHEELS[1 + i] + Vector2(4.6, 0), 1.5))
+	_spin(s, [[0, 1]], 4.0)
+	assert_eq(s.turns[1], 0.0, "sola no gira")
+	assert_true(s.waiting)
+	_spin(s, [[0, 1], [1, 2]], 4.0)
+	assert_true(s.turns[1] > 0.1 and s.turns[2] > 0.1, "juntas giran")
+	assert_eq(s.heroes[0].bubble, 0.0, "repartirse no los manda a la burbuja")
+
+func test_la_rueda_hermana_cede_si_nadie_ayuda() -> void:
+	var s := _sim(2, S.WHEELS)
+	for i in 2:
+		_put(s.heroes[i], ReefMap.ground(ReefMap.WHEELS[1] + Vector2(4.6 - 9.2 * i, 0), 1.5))
+	_spin(s, [[0, 1]], ReefSim.ALONE + 6.0)
+	assert_true(s.turns[1] > 0.1)
+
+func test_el_acertijo_dice_el_color_de_las_seis_con_luz() -> void:
+	for n in [1, 2, 6]:
+		var s := _sim(n, S.CLAMS)
+		for c in s.clams:
+			assert_eq(c[0] == "light", c[3] == s.shell)
+		assert_eq(s.clams.filter(func(c): return c[4]).size(), {1: 0, 2: 4, 6: 6}[n], "almejas de a dos con %d" % n)
+		assert_true(s.clue != "")
+		assert_eq(s.target(ReefMap.ground(ReefMap.CLAMS[5])), Vector3.INF, "la flecha no sopla")
+
+func test_la_almeja_grande_pide_magia_de_dos_y_cede() -> void:
+	var s := _sim(2, S.CLAMS)
+	var big := range(14).filter(func(i): return s.clams[i][4])
+	s._knock(big[0], s.heroes[0])
+	assert_false(s.clams[big[0]][1])
+	s._knock(big[0], s.heroes[1])
+	assert_true(s.clams[big[0]][1], "entre dos se abre")
+	for i in ReefSim.CLAM_TRIES + 1:
+		s._knock(big[1], s.heroes[0])
+	assert_true(s.clams[big[1]][1], "insistiendo, también")

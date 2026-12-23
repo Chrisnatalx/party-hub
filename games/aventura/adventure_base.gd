@@ -10,6 +10,8 @@ const LEASH := 20.0  # más lejos que esto del grupo: burbuja
 const HEARTS := 3
 const AIR := 15.0
 const BUBBLE := 4.0
+const PAIR_TIME := 1.6  # margen para hacer algo de a dos "a la vez"
+const THINK_TIME := 45.0  # segundos con un acertijo: después la flecha muestra la respuesta
 const FLY_SPEED := 27.0
 const FLY_LENGTH := 5600.0
 const FLY_BOX := Vector2(17, 8.5)
@@ -33,6 +35,7 @@ class Hero:
 	var bubble := 0.0
 	var carry := ""  # "", "flame" o "fruit"
 	var carry_t := 0.0
+	var carry_kind := 0  # color de la fruta que lleva
 	var cool := 0.0
 	var a_was := false
 	var b_was := false
@@ -76,6 +79,10 @@ func add_hero(id: int, name: String, kind: int, color: Color, auto := false) -> 
 	heroes.append(h)
 	return h
 
+## Cuánto se puede alejar alguien del grupo: más cuando la misión pide repartirse.
+func leash() -> float:
+	return LEASH
+
 ## true en la misión que se juega volando (o montando) hacia adelante.
 func flying() -> bool:
 	return false
@@ -116,7 +123,7 @@ func _group() -> void:
 	if m > 0:
 		center = mid / m
 	for h in heroes:
-		if h.bubble <= 0.0 and Vector2(h.p.x - center.x, h.p.z - center.z).length() > LEASH and not in_arena():
+		if h.bubble <= 0.0 and Vector2(h.p.x - center.x, h.p.z - center.z).length() > leash() and not in_arena():
 			_bubble(h)
 
 func _bubble(h: Hero) -> void:

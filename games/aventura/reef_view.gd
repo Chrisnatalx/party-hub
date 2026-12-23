@@ -10,6 +10,8 @@ var _corals: Array = []  # [dormido, despierto, luz]
 var _fish: Array = []
 var _eels: Array = []  # [cabeza, [eslabones], burbuja, [rastro]]
 var _wheels: Array = []
+var _duos: Array = []  # marcas violetas de las almejas de a dos: [nodo, almeja]
+const SHELLS := [Color("ff8a24"), Color("ff5fa8"), Color("5fd04a")]  # mandarina, flamenco, rana
 var _clams: Array = []  # [nodo, valva de arriba, lengua]
 var _orbs: Array = []
 var _jelly := Node3D.new()
@@ -79,7 +81,7 @@ func setup(p_sim: ReefSim, p_world: AdventureWorld) -> void:
 			root.add_child(mi)
 			parts.append(mi)
 		parts[1].position.y = 0.05
-		_clams.append([root, parts[1], parts[2]])
+		_clams.append([root, parts[1], parts[2], parts[0]])
 		_orbs.append(_node(ReefModels.light_orb(), Vector3.ZERO))
 	_bell.mesh = ReefModels.lamp_jelly()
 	_bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # la luz está adentro
@@ -163,6 +165,16 @@ func refresh() -> void:
 		if sim.wall() > ReefMap.GATES[i] + 1.0:
 			world.open_gate(i, sim.step_time > 1.0 or sim.time < 0.1)
 	_octo.visible = sim.step >= ReefSim.Step.GUARDIAN
+	if sim.step == ReefSim.Step.CLAMS and _duos.is_empty():  # recién ahora se sortearon
+		for i in _clams.size():
+			var c: Array = sim.clams[i]
+			_clams[i][3].mesh = ReefModels.shell(false, SHELLS[c[3]], 0.45)
+			_clams[i][1].mesh = ReefModels.shell(true, SHELLS[c[3]], 0.45)
+			if c[4]:
+				_clams[i][0].scale = Vector3.ONE * 1.4
+				var n := _node(DunesModels.duo(), ReefMap.ground(ReefMap.CLAMS[i] + Vector2(0, 1.2), 0.12))
+				n.scale = Vector3.ONE * 1.5
+				_duos.append([n, i])
 
 func _wake_coral(i: int) -> void:
 	if _corals[i][2] == null:
@@ -251,7 +263,8 @@ func _move_camera(dt: float) -> void:
 		tilt = 0.26
 	else:
 		var least := 21.0 if sim.step == ReefSim.Step.LAMP else (18.0 if sim.step == ReefSim.Step.MANTA else 15.0)
-		var want := clampf(maxf(maxf(12.5 + half.x * 1.25, 12.0 + half.z * 1.7), 12.5 + half.y * 2.6), least, 46.0)
+		var wide := 1.6 if sim.step == ReefSim.Step.WHEELS else 1.25  # se reparten: más aire a los costados
+		var want := clampf(maxf(maxf(12.5 + half.x * wide, 12.0 + half.z * 1.7 * wide / 1.25), 12.5 + half.y * 2.6), least, 46.0)
 		reach = lerpf(reach, want, 1.0 - exp(-(4.0 if want > reach else 1.2) * dt))
 		c.x += 1.6 if half.x < 6.0 else 0.0
 		c.y += 0.8
@@ -298,11 +311,21 @@ func _draw_missions(dt: float) -> void:
 	for i in _eels.size():
 		_draw_eel(i, dt)
 	for i in _wheels.size():
+		_wheels[i].mesh = ReefModels.wheel(sim.step == ReefSim.Step.WHEELS and sim.sisters.has(i))
 		_wheels[i].rotation.y = -(sim.turns[i] if sim.step == ReefSim.Step.WHEELS else (ReefSim.TURNS if sim.step > ReefSim.Step.WHEELS else 0.0)) * TAU
 		if sim.step == ReefSim.Step.WHEELS and sim.turns[i] < ReefSim.TURNS and _rng.randf() < dt * 16.0:  # huella que muestra para dónde
 			var a := now * 1.6 + _rng.randf() * 0.5 + (PI if _rng.randf() < 0.5 else 0.0)
-			spark(ReefMap.ground(ReefMap.WHEELS[i], 1.0) + Vector3(cos(a), 0, sin(a)) * 5.0, Vector3(-sin(a), 0.1, cos(a)) * 2.4, 0.2, 0.9, Color("8dfff0"))
+			spark(ReefMap.ground(ReefMap.WHEELS[i], 1.0) + Vector3(cos(a), 0, sin(a)) * 5.0, Vector3(-sin(a), 0.1, cos(a)) * 2.4, 0.2, 0.9, Color("c890ff") if sim.sisters.has(i) else Color("8dfff0"))
+	if sim.step == ReefSim.Step.WHEELS:  # un hilo de luz une a las hermanas que faltan
+		var left: Array = sim.sisters.filter(func(q): return sim.turns[q] < ReefSim.TURNS)
+		for i in left.size() - 1:
+			if _rng.randf() < dt * (50.0 if sim.waiting else 25.0):
+				var t := _rng.randf()
+				var p: Vector2 = ReefMap.WHEELS[left[i]].lerp(ReefMap.WHEELS[left[i + 1]], t)
+				spark(ReefMap.ground(p, 1.6 + 1.6 * sin(t * PI)), Vector3(0, 0.2, 0), 0.2, 1.0, Color("ffd27a") if sim.waiting else Color("b878ff"))
 	# almejas
+	for q in _duos:
+		q[0].visible = sim.step == ReefSim.Step.CLAMS and not sim.clams[q[1]][1]
 	for i in _clams.size():
 		var open := 0.12 + 0.05 * sin(now * 1.1 + i)
 		if sim.step > ReefSim.Step.CLAMS or (sim.step == ReefSim.Step.CLAMS and sim.clams[i][1]):
@@ -483,6 +506,9 @@ func _event(e: Array) -> void:
 				shake(0.9)
 		"follow": burst(e[1], 12, 3.0, 0.16, 0.6, Color("ffe08a"), -1.0)
 		"trapped": burst(e[1], 26, 5.0, 0.22, 0.8, Color("c8f4ff"), -2.0)
+		"knock":
+			burst(e[1], 26, 5.0, 0.24, 0.7, Color("b878ff"), -1.0)
+			mark(e[1] - Vector3(0, 1.0, 0), 3.4, ReefSim.PAIR_TIME, 1.0, Color("b878ff"))
 		"tick": burst(ReefMap.ground(ReefMap.WHEELS[e[1]], 1.6), 8, 5.0, 0.16, 0.5, Color("ffe08a"), 0.0)
 		"clam":
 			burst(e[1] + Vector3(0, 0.6, 0), 40 if e[2] == "puff" else 20, 7.0 if e[2] == "puff" else 4.0, 0.24, 1.2, Color("d8f6ff"), -3.0)

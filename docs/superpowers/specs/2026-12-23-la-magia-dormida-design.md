@@ -77,7 +77,24 @@ Qué cambia según cuántas personas juegan:
 - Nadie queda trabado si alguien deja el celular: el espejo pesado cede al sexto empujón de una sola persona, y las losas dejan de exigirlo a los 75 s.
 - De a uno, al escorpión le alcanza un rebote en todas las etapas; con más gente, dos desde la segunda.
 - Medido con bots: 6 min 37 s (ocho) a 8 min 14 s (uno). Con personas, los 20 min son una **estimación**.
-- Los capítulos 1 y 2 no tienen puzzles según la cantidad de gente: sólo cambia la fuerza del guardián.
+
+### Puzzles y coordinación en los capítulos 1 y 2
+**Pedido:** sumar puzzles, acertijos y desafíos de coordinación. Cuáles y cómo lo decidí yo, a confirmar jugando. Violeta significa siempre "de a dos".
+
+| Misión | Qué se suma | 1 | 2 a 4 | 5 o más |
+|---|---|---|---|---|
+| Faroles del bosque | Faroles dobles: dos llamas con menos de 9 s entre una y otra | 0 | 2 | 4 |
+| Canción del árbol | Acordes: dos flores a la vez, en las vueltas 1 a 4 | 0 | 0, 1, 1, 2 | 1, 2, 2, 3 |
+| Ruedas de la ciudad | Ruedas hermanas: giran sólo si giran juntas | 0 | 2 | 2 (3 desde seis personas) |
+| Almejas dormilonas | Gigantes: magia de dos personas (con luz y señuelos) | 0 | 4 | 6 |
+
+Acertijos, con cualquier cantidad de gente y sorteados en cada partida:
+- **Dragones:** cada uno pide dos frutas con una pista de color. Si no es esa, estornuda y la fruta vuelve a su árbol. Las frutas también se distinguen por la forma.
+- **Almejas:** una pista dice en conchas de qué color duerme la luz. Las equivocadas pueden dar estrellas. Las conchas se distinguen **sólo por color**: revisar si juega alguien daltónico.
+
+- La flecha no sopla la respuesta hasta pasados 45 s.
+- Nadie queda trabado: el farol cede al tercer intento, el acorde después de tres, la rueda a los 25 s y la almeja al quinto golpe.
+- En las ruedas y en el nido se permite alejarse más del grupo antes de volver en burbuja.
 
 ## Piezas (`games/aventura/`)
 - `valley_map.gd`: forma del terreno y posiciones. Lo usan las reglas y el dibujo.

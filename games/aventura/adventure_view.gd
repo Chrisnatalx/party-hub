@@ -13,6 +13,7 @@ var _guardian := MeshInstance3D.new()
 var _fists: Array = []
 var _core := MeshInstance3D.new()  # cristal del puño
 var _falling: Array = []  # piedras del guardián
+var _duos: Array = []  # marca violeta de los faroles que se prenden de a dos: [nodo, farol]
 var _pads: Array = []
 var _pad_glow := PackedFloat32Array([0, 0, 0, 0, 0])
 var _flash := 0.0
@@ -95,6 +96,12 @@ func refresh() -> void:
 	for n in _things:
 		n.queue_free()
 	_things = []
+	for q in _duos:
+		q[0].queue_free()
+	_duos = []
+	if sim.step == AdventureSim.Step.LANTERNS:
+		for i in sim.twins:
+			_duos.append([_node(DunesModels.duo(), sim.spot(ValleyMap.LANTERNS, i) - Vector3(0, 0.72, 0)), i])
 	var list: Array = {0: ValleyMap.LIGHTS, 1: ValleyMap.LANTERNS, 3: ValleyMap.PEARLS, 5: ValleyMap.FRUITS}.get(sim.step, [])
 	for i in list.size():
 		var at := sim.spot(list, i)
@@ -102,7 +109,7 @@ func refresh() -> void:
 			0: _things.append(_node(_wisp(), at))
 			1: _things.append(_node(AdventureModels.lantern(false), at - Vector3(0, 0.9, 0)))
 			3: _things.append(_node(AdventureModels.pearl(), at - Vector3(0, 0.7, 0)))
-			5: _things.append(_node(AdventureModels.fruit(), at - Vector3(0, 0.6, 0)))
+			5: _things.append(_node(AdventureModels.fruit(sim.fruit_kind[i]), at - Vector3(0, 0.6, 0)))
 	if sim.step > AdventureSim.Step.LANTERNS and _done_lanterns.is_empty():
 		for i in ValleyMap.LANTERNS.size():
 			_light_lantern(i)
@@ -226,6 +233,12 @@ func _draw_things(dt: float) -> void:
 					spark(n.position + _jit(0.4), Vector3(0, 0.7, 0), 0.14, 1.1, Color("ffe27a"))
 			1:
 				n.visible = on
+				if on and sim.half.has(i):  # una llama sola: se va achicando
+					var left: float = sim.half[i] / AdventureSim.TWIN_TIME
+					if _rng.randf() < dt * 60.0:
+						spark(n.position + Vector3(0, 2.35, 0) + _jit(0.2), Vector3(0, 1.6, 0), 0.25 + 0.45 * left, 0.6, Color("c890ff").lerp(Color("ffb060"), _rng.randf()), -1.0, 1.0, -0.2, 1.0)
+				elif on and sim.twins.has(i) and _rng.randf() < dt * 8.0:
+					spark(n.position + Vector3(0, 2.4, 0) + _jit(0.5), Vector3(0, 0.7, 0), 0.14, 1.1, Color("b878ff"))
 			3:
 				n.visible = on
 				if on and _rng.randf() < dt * 3.0:
@@ -235,7 +248,9 @@ func _draw_things(dt: float) -> void:
 				n.rotation.y = now
 				n.position.y = sim.spot(ValleyMap.FRUITS, i).y - 0.6 + 0.12 * sin(now * 2.0 + i)
 				if on and _rng.randf() < dt * 5.0:
-					spark(n.position + _jit(0.6) + Vector3(0, 0.6, 0), Vector3(0, 0.6, 0), 0.12, 0.9, Color("ffb13d"))
+					spark(n.position + _jit(0.6) + Vector3(0, 0.6, 0), Vector3(0, 0.6, 0), 0.12, 0.9, [Color("ff7a60"), Color("6fb4ff"), Color("ffe25a")][sim.fruit_kind[i]])
+	for q in _duos:
+		q[0].visible = not sim.got.has(q[1])
 	_spin_stars()
 	for i in 5:
 		_pad_glow[i] = maxf(0.0, _pad_glow[i] - dt * 1.7)
@@ -357,6 +372,11 @@ func _event(e: Array) -> void:
 			if e[2] == "crystal":
 				burst(e[1], 120, 16.0, 0.45, 1.5, c, 4.0)
 				shake(0.9)
+		"half":
+			burst(e[1], 26, 4.0, 0.28, 0.8, Color("b878ff"), -1.0)
+			mark(e[1] - Vector3(0, 2.3, 0), 3.4, AdventureSim.TWIN_TIME, 1.0, Color("b878ff"))
+		"fade": burst(e[1], 20, 2.0, 0.4, 1.2, Color(0.5, 0.5, 0.65, 0.7), -1.0)
+		"sneeze": burst(e[1], 46, 9.0, 0.35, 0.8, Color("bfe0ff"), 1.0)
 		"flame": burst(e[1] + Vector3(0, 1.4, 0), 14, 3.0, 0.28, 0.5, Color("ff9a3a"), -2.0)
 		"butterfly": burst(e[1], 40, 6.0, 0.24, 1.3, [Color("d6a0ff"), Color("8ad0ff"), Color("ffb13d")][_rng.randi() % 3], -1.5)
 		"note":

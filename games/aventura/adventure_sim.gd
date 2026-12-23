@@ -9,6 +9,16 @@ enum Step { LIGHTS, LANTERNS, SONG, PEARLS, TURTLE, FRUITS, FLIGHT, GUARDIAN, DO
 const BOUNCE := 16.0
 const FLAME := 24.0  # segundos que dura el fuego en la mano
 const SONGS := 4
+const TWIN_TIME := 9.0  # segundos que un farol doble espera la segunda llama
+const TWIN_TRIES := 2  # si no llegó nadie estas veces, alcanza con una llama
+const CHORD_TRIES := 3
+## Frutas del nido: cada dragón pide la suya con un acertijo.
+const FRUIT_CLUES := [
+	["Del color de lo que late en el pecho", "Del color de una frutilla madura", "Del color de un camión de bomberos"],
+	["Del color del mar profundo", "Del color del cielo sin nubes", "Del color de un arándano"],
+	["Del color de un limón", "Del color de un pollito", "Del color de una banana"],
+]
+const FRUIT_NAMES := ["la frutilla", "el mar", "el limón"]
 const SHADOWS := [Vector2(108, -4), Vector2(118, 6), Vector2(126, -15), Vector2(132, 12), Vector2(140, -2), Vector2(147, -10)]
 class Shadow:
 	var home := Vector2.ZERO
@@ -17,7 +27,17 @@ class Shadow:
 	var t := 0.0
 
 var shadows: Array = []
+var twins: Array = []  # faroles que piden dos llamas
+var half := {}  # farol doble -> segundos que le quedan a la primera llama
+var _late := {}  # farol doble -> veces que se apagó esperando
+var fruit_kind: Array = []  # color de cada fruta
+var wishes: Array = []  # lo que pide cada dragón: [color, acertijo]
+var riddle_t := 0.0
 var song: Array = []
+var song2: Array = []  # segunda flor de cada nota, o -1: esas se tocan de a dos
+var _touch: Array = []  # primera flor de un acorde: [quién, flor, cuándo]
+var _played := {}  # flor -> cuándo sonó: rebotar enseguida sobre ella no cuenta
+var _solo := 0
 var song_round := 0
 var song_at := -1  # nota que se está mostrando; -1 = toca la gente
 var song_t := 0.0
@@ -63,6 +83,11 @@ func _enter(s: int) -> void:
 	step_time = 0.0
 	got = {}
 	match s:
+		Step.LANTERNS:
+			twins = [] if heroes.size() < 2 else ([2, 5] if heroes.size() < 5 else [0, 2, 3, 5])
+			half = {}
+			_late = {}
+		Step.FRUITS: _make_wishes()
 		Step.SONG:
 			song_round = 0
 			_new_song()
@@ -92,6 +117,9 @@ func _enter(s: int) -> void:
 func goal() -> int:
 	return [ValleyMap.LIGHTS.size(), ValleyMap.LANTERNS.size(), SONGS, ValleyMap.PEARLS.size(), 1, ValleyMap.FRUITS.size(), 1, 3, 1][step]
 
+func leash() -> float:
+	return 32.0 if step == Step.FRUITS else LEASH  # la fruta y el nido pueden quedar lejos
+
 func flying() -> bool:
 	return step == Step.FLIGHT
 
@@ -113,8 +141,15 @@ func boss_bar() -> Array:
 	return [boss_hp / boss_max, boss_mode == "stuck"] if step == Step.GUARDIAN and boss_mode != "wake" else []
 
 func hint() -> Array:
+	if step == Step.LANTERNS and twins.any(func(i): return not got.has(i)):
+		return ["¡Rápido, otra llama!", Color("ffd27a")] if not half.is_empty() else ["Los faroles violetas piden dos llamas casi juntas", Color("d9b0ff")]
+	if step == Step.FRUITS:
+		var w := wish()
+		return [] if w.is_empty() else ["“%s”   %d / 2" % [w[1], fed() % 2], Color("ffe0a0")]
 	if step != Step.SONG:
 		return []
+	if chord():
+		return ["¡De a dos!   Dos flores a la vez   %d / %d" % [song_done, song.size()], Color("d9b0ff")]
 	return ["Escuchen…", Color("9fd0ff")] if song_at >= 0 else ["¡Ahora ustedes!   %d / %d" % [song_done, song.size()], Color("9dffb0")]
 
 func done_count() -> int:
@@ -152,7 +187,7 @@ func tick(dt: float) -> void:
 		Step.SONG: _song(dt)
 		Step.PEARLS: _collect(ValleyMap.PEARLS, 1.8, "pearl")
 		Step.TURTLE: _turtle(dt)
-		Step.FRUITS: _fruits()
+		Step.FRUITS: _fruits(dt)
 		Step.GUARDIAN: _guardian(dt)
 
 # ---------------------------------------------------------------- moverse
@@ -405,32 +440,71 @@ func _lanterns(dt: float) -> void:
 		for i in ValleyMap.LANTERNS.size():
 			var at := spot(ValleyMap.LANTERNS, i)
 			if not got.has(i) and (h.p + Vector3(0, 0.9, 0)).distance_to(at) < 2.4:
-				got[i] = true
-				h.helped += 2
 				h.carry = ""
+				h.helped += 1
+				if twins.has(i) and not half.has(i) and _late.get(i, 0) < TWIN_TRIES:
+					half[i] = TWIN_TIME
+					events.append(["half", at + Vector3(0, 1.6, 0)])
+					break
+				half.erase(i)
+				got[i] = true
+				h.helped += 1
 				events.append(["got", at + Vector3(0, 1.6, 0), "lantern", got.size()])
 				break
+	for i in half.keys():
+		half[i] -= dt
+		if half[i] <= 0.0:
+			half.erase(i)
+			_late[i] = _late.get(i, 0) + 1
+			events.append(["fade", spot(ValleyMap.LANTERNS, i) + Vector3(0, 1.6, 0)])
 	if got.size() == ValleyMap.LANTERNS.size():
 		_next()
 
 func _new_song() -> void:
 	song = []
+	song2 = []
+	_touch = []
+	_solo = 0
 	for i in 3 + song_round:
 		var k := rng.randi() % 5
-		while i > 0 and k == song[-1]:
+		while i > 0 and (k == song[-1] or k == song2[-1]):
 			k = rng.randi() % 5
 		song.append(k)
+		song2.append(-1)
+		if i >= song_round + 3 - chords():  # los acordes van al final
+			var other := rng.randi() % 5
+			while other == k or (i > 0 and (other == song[-2] or other == song2[-2])):
+				other = rng.randi() % 5
+			song2[i] = other
 	song_done = 0
 	song_at = 0
 	song_t = -1.6
 
+## Cuántas notas de esta vuelta se tocan de a dos.
+func chords() -> int:
+	if heroes.size() < 2:
+		return 0
+	return (song_round + 1) / 2 + (1 if heroes.size() >= 5 else 0)
+
+## Le toca a la gente y la nota que sigue es de a dos.
+func chord() -> bool:
+	return step == Step.SONG and song_at < 0 and song_done < song.size() and song2[song_done] >= 0 and _solo < CHORD_TRIES
+
+func _sound(i: int, human: bool) -> void:
+	events.append(["note", song[i], human])
+	if song2[i] >= 0:
+		events.append(["note", song2[i], human])
+
 func _song(dt: float) -> void:
+	if not _touch.is_empty() and time - _touch[2] > PAIR_TIME:
+		_touch = []
+		_solo += 1
 	if song_at < 0:
 		return
 	var before := song_t
 	song_t += dt
 	if before < 0.0 and song_t >= 0.0:
-		events.append(["note", song[song_at], false])
+		_sound(song_at, false)
 	if song_t >= 0.85:
 		song_t = 0.0
 		song_at += 1
@@ -438,7 +512,7 @@ func _song(dt: float) -> void:
 			song_at = -1
 			events.append(["your_turn"])
 		else:
-			events.append(["note", song[song_at], false])
+			_sound(song_at, false)
 
 func _step_pad(h: Hero) -> void:
 	if step != Step.SONG or song_at >= 0:
@@ -446,13 +520,29 @@ func _step_pad(h: Hero) -> void:
 	for i in 5:
 		if Vector2(h.p.x, h.p.z).distance_to(ValleyMap.PADS[i]) > 1.75:
 			continue
-		if i != song[song_done]:
+		if time - _played.get(i, -9.0) < 0.9:  # todavía está sonando
+			return
+		var pair: int = song2[song_done]
+		if i != song[song_done] and i != pair:
+			_touch = []
 			events.append(["wrong", h.p])
 			song_done = 0
 			song_at = 0
 			song_t = -1.8
 			return
-		events.append(["note", i, true])
+		if chord() and (_touch.is_empty() or _touch[0] == h or _touch[1] == i):
+			_touch = [h, i, time]
+			events.append(["note", i, true])
+			return
+		if _touch.is_empty():
+			_sound(song_done, true)
+		else:
+			events.append(["note", i, true])
+			_touch[0].helped += 1
+		_touch = []
+		_solo = 0
+		_played[song[song_done]] = time
+		_played[pair] = time
 		h.helped += 1
 		song_done += 1
 		if song_done == song.size():
@@ -496,7 +586,30 @@ func _turtle(dt: float) -> void:
 	if way.length() < 0.3:
 		_next()
 
-func _fruits() -> void:
+## Dos frutas de cada color, repartidas al azar, y el orden en que las piden los dragones.
+func _make_wishes() -> void:
+	fruit_kind = [0, 0, 1, 1, 2, 2]
+	var order := [0, 1, 2]
+	for list in [fruit_kind, order]:
+		for i in range(list.size() - 1, 0, -1):
+			var j := rng.randi() % (i + 1)
+			var keep: int = list[i]
+			list[i] = list[j]
+			list[j] = keep
+	wishes = []
+	for i in 3:
+		var c: int = order[i]
+		var clue: String = FRUIT_CLUES[c][rng.randi() % 3]
+		if i == 1:  # el segundo lo dice al revés
+			clue = "Ni como %s ni como %s" % [FRUIT_NAMES[order[0]], FRUIT_NAMES[order[2]]]
+		wishes.append([c, clue])
+	riddle_t = 0.0
+
+func wish() -> Array:
+	return wishes[fed() / 2] if step == Step.FRUITS and fed() < 6 else []
+
+func _fruits(dt: float) -> void:
+	riddle_t += dt
 	for h in heroes:
 		if h.bubble > 0.0:
 			continue
@@ -505,13 +618,20 @@ func _fruits() -> void:
 				if not got.has(i) and (h.p + Vector3(0, 0.8, 0)).distance_to(spot(ValleyMap.FRUITS, i)) < 1.8:
 					got[i] = h  # la lleva alguien
 					h.carry = "fruit"
+					h.carry_kind = fruit_kind[i]
 					events.append(["fruit", h.p])
 					break
 		elif Vector2(h.p.x, h.p.z).distance_to(ValleyMap.NEST) < 5.0:
+			if h.carry_kind != wish()[0]:  # no era esa: estornudo, y vuelve a su árbol
+				_drop(h)
+				events.append(["sneeze", h.p + Vector3.UP])
+				continue
 			for i in got:
 				if got[i] is Hero and got[i] == h:
 					got[i] = true
 			h.carry = ""
+			if fed() % 2 == 0:
+				riddle_t = 0.0
 			h.helped += 2
 			events.append(["got", h.p + Vector3.UP, "fruit", fed()])
 	if fed() == ValleyMap.FRUITS.size():
@@ -612,14 +732,14 @@ func _think(h: Hero, dt: float) -> void:
 	match step:
 		Step.LIGHTS: to = _aim(h, ValleyMap.LIGHTS, turn)
 		Step.LANTERNS:
-			to = Vector3(ValleyMap.FIRE.x, 0, ValleyMap.FIRE.y) if h.carry == "" else _aim(h, ValleyMap.LANTERNS, turn)
+			to = Vector3(ValleyMap.FIRE.x, 0, ValleyMap.FIRE.y) if h.carry == "" else _aim(h, ValleyMap.LANTERNS, turn, _easy_lanterns())
 			for s in shadows:
 				if s.away <= 0.0 and s.p.distance_to(me) < 7.0 and h.cool <= 0.0:
 					h.face = (s.p - me).normalized()
 					b = not h.b_was
 		Step.SONG:
-			if song_at < 0 and turn == 0:
-				var q: Vector2 = ValleyMap.PADS[song[song_done]]
+			if song_at < 0 and (turn == 0 or (turn == 1 and chord())):
+				var q: Vector2 = ValleyMap.PADS[song[song_done] if turn == 0 else song2[song_done]]
 				to = Vector3(q.x, 0, q.y)
 				if me.distance_to(q) < 0.8:
 					a = h.ground and not h.a_was
@@ -642,7 +762,7 @@ func _think(h: Hero, dt: float) -> void:
 			if _on_turtle(h):
 				a = false
 		Step.FRUITS:
-			to = Vector3(ValleyMap.NEST.x, 0, ValleyMap.NEST.y) if h.carry == "fruit" or got.size() == ValleyMap.FRUITS.size() else _aim(h, ValleyMap.FRUITS, turn)
+			to = Vector3(ValleyMap.NEST.x, 0, ValleyMap.NEST.y) if h.carry == "fruit" or got.size() == ValleyMap.FRUITS.size() else _aim(h, ValleyMap.FRUITS, turn, _wished())
 		Step.GUARDIAN:
 			to = Vector3(ValleyMap.ARENA.x + turn * 1.5 - 4.0, 0, ValleyMap.ARENA.y + 9.0)
 			if boss_mode == "stuck":
@@ -680,12 +800,25 @@ func _think(h: Hero, dt: float) -> void:
 		h.input.x = fix.x * 0.2
 		h.input.y = fix.y * 0.2
 
+## Faroles por orden: el que ya tiene una llama, los simples y al final uno doble, todos juntos.
+func _easy_lanterns() -> Array:
+	if not half.is_empty():
+		return half.keys()
+	var left := range(ValleyMap.LANTERNS.size()).filter(func(i): return not got.has(i))
+	var easy := left.filter(func(i): return not twins.has(i))
+	return easy if not easy.is_empty() else left.slice(0, 1)
+
+## Frutas libres del color que se pide.
+func _wished() -> Array:
+	var w := wish()
+	return range(ValleyMap.FRUITS.size()).filter(func(i): return not w.is_empty() and fruit_kind[i] == w[0] and not got.has(i))
+
 ## Próximo objetivo sin resolver; si está alto, primero va al hongo que lo alcanza.
-func _aim(h: Hero, list: Array, turn: int) -> Vector3:
+func _aim(h: Hero, list: Array, turn: int, only: Array = range(99)) -> Vector3:
 	var best := 1e9
 	var pick := -1
 	for i in list.size():
-		if not got.has(i):
+		if not got.has(i) and only.has(i):
 			var d: float = Vector2(h.p.x, h.p.z).distance_to(list[i]) + (i * 7 + turn * 13) % 11
 			if d < best:
 				best = d
@@ -709,15 +842,18 @@ func target(from: Vector3) -> Vector3:
 	var list: Array = {0: ValleyMap.LIGHTS, 1: ValleyMap.LANTERNS, 3: ValleyMap.PEARLS, 5: ValleyMap.FRUITS}.get(step, [])
 	if step == Step.LANTERNS and not heroes.any(func(h): return h.carry == "flame"):
 		return Vector3(ValleyMap.FIRE.x, 2.5, ValleyMap.FIRE.y)
-	if step == Step.FRUITS and (got.size() == list.size() or heroes.all(func(h): return h.carry == "fruit")):
-		return Vector3(ValleyMap.NEST.x, 15.0, ValleyMap.NEST.y)
+	if step == Step.FRUITS:
+		if _wished().is_empty() or heroes.all(func(h): return h.carry == "fruit"):
+			return Vector3(ValleyMap.NEST.x, 15.0, ValleyMap.NEST.y)
+		if riddle_t < THINK_TIME:  # no se sopla la respuesta: sólo dónde está la huerta
+			return Vector3(350, 6, 0) if from.x < 326.0 else Vector3.INF
 	if step == Step.SONG:
 		return Vector3(ValleyMap.PADS[2].x, 2.5, ValleyMap.PADS[2].y)
 	if step == Step.TURTLE and not turtle_go:
 		return Vector3(turtle.x, 2.0, turtle.y)
 	var best := Vector3.INF
 	for i in list.size():
-		if not got.has(i):
+		if not got.has(i) and (step != Step.FRUITS or _wished().has(i)):
 			var at := spot(list, i)
 			if best == Vector3.INF or at.distance_squared_to(from) < best.distance_squared_to(from):
 				best = at

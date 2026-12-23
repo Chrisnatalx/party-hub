@@ -164,6 +164,7 @@ func test_la_fruta_se_lleva_al_nido_y_si_se_cae_vuelve() -> void:
 	h.bubble = 0.0
 	_put(h, ValleyMap.FRUITS[0])
 	_run(s, 0.1)
+	s.wishes[0][0] = s.fruit_kind[0]
 	_put(h, ValleyMap.NEST)
 	_run(s, 0.1)
 	assert_eq(s.fed(), 1)
@@ -235,3 +236,88 @@ func test_dos_personas_en_el_mismo_lugar_se_separan() -> void:
 		_put(h, Vector2(4, 2))
 	_run(s, 1.5)
 	assert_true(s.heroes[0].p.distance_to(s.heroes[1].p) > 0.9, "%s %s" % [s.heroes[0].p, s.heroes[1].p])
+
+func test_el_farol_doble_pide_dos_llamas_casi_juntas() -> void:
+	assert_true(_sim(1, S.LANTERNS).twins.is_empty(), "de a uno no hay")
+	assert_eq(_sim(2, S.LANTERNS).twins.size(), 2)
+	assert_eq(_sim(6, S.LANTERNS).twins.size(), 4, "con más gente, más")
+	var s := _sim(2, S.LANTERNS)
+	s.shadows.clear()
+	var i: int = s.twins[0]
+	for k in 2:
+		_put(s.heroes[k], ValleyMap.FIRE)
+	_run(s, 0.1)
+	for k in 2:
+		_put(s.heroes[k], ValleyMap.LANTERNS[i] + Vector2(1.5, k * 1.3))
+	s.heroes[1].carry = ""
+	_run(s, 0.1)
+	assert_eq(s.done_count(), 0, "una sola llama no alcanza")
+	assert_true(s.half.has(i))
+	s.heroes[1].carry = "flame"
+	s.heroes[1].carry_t = 5.0
+	_run(s, 0.1)
+	assert_true(s.got.has(i), "con la segunda se prende")
+
+func test_el_farol_doble_no_deja_trabado_a_nadie() -> void:
+	var s := _sim(2, S.LANTERNS)
+	s.shadows.clear()
+	var i: int = s.twins[0]
+	for k in 3:
+		for h in s.heroes:
+			_put(h, ValleyMap.LANTERNS[i] + Vector2(1.5, 0))
+		s.heroes[0].carry = "flame"
+		s.heroes[0].carry_t = 5.0
+		_run(s, AdventureSim.TWIN_TIME + 0.5)
+	assert_true(s.got.has(i), "a la tercera alcanza con una llama")
+
+func _to_chord(s: AdventureSim) -> void:
+	s.song_round = 1
+	s._new_song()
+	s.song_at = -1
+	s.song_done = s.song.size() - 1
+
+func test_el_acorde_se_toca_de_a_dos() -> void:
+	assert_eq(_sim(1, S.SONG).chords(), 0)
+	assert_true(_sim(6, S.SONG).chords() > _sim(2, S.SONG).chords(), "con más gente, más acordes")
+	var s := _sim(2, S.SONG)
+	_to_chord(s)
+	assert_true(s.chord())
+	var last: int = s.song.size() - 1
+	for h in s.heroes:
+		_put(h, Vector2(177, 2))
+	_put(s.heroes[0], ValleyMap.PADS[s.song[last]], 1.0)
+	s.heroes[0].ground = false
+	_run(s, 0.6)
+	assert_eq(s.song_round, 1, "una sola flor no alcanza")
+	_put(s.heroes[1], ValleyMap.PADS[s.song2[last]], 1.0)
+	s.heroes[1].ground = false
+	_run(s, 0.6)
+	assert_eq(s.song_round, 2)
+
+func test_las_notas_seguidas_nunca_repiten_flor() -> void:
+	for sd in 30:
+		var s := _sim(8, S.SONG)
+		s.rng.seed = sd
+		for r in 4:
+			s.song_round = r
+			s._new_song()
+			for i in range(1, s.song.size()):
+				for q in [s.song[i], s.song2[i]]:
+					assert_true(q < 0 or (q != s.song[i - 1] and q != s.song2[i - 1]), "vuelta %d" % r)
+				assert_true(s.song[i] != s.song2[i])
+
+func test_el_dragon_rechaza_la_fruta_equivocada() -> void:
+	var s := _sim(1, S.FRUITS)
+	var h: AdventureSim.Hero = s.heroes[0]
+	for c in 3:
+		assert_eq(s.fruit_kind.count(c), 2)
+	var bad: int = range(6).filter(func(i): return s.fruit_kind[i] != s.wish()[0])[0]
+	_put(h, ValleyMap.FRUITS[bad])
+	_run(s, 0.1)
+	_put(h, ValleyMap.NEST)
+	_run(s, 0.1)
+	assert_eq(s.fed(), 0)
+	assert_false(s.got.has(bad), "volvió a su árbol")
+	assert_eq(s.target(h.p), Vector3.INF, "la flecha no sopla la respuesta")
+	s.riddle_t = AdventureSim.THINK_TIME + 1.0
+	assert_true(s.target(h.p) != Vector3.INF, "después de pensar un rato, ayuda")

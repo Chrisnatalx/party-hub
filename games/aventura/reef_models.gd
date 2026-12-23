@@ -331,8 +331,8 @@ static func dome(v: int) -> Mesh:
 		return k.commit(AdventureModels.living()))
 
 ## Rueda de la ciudad: gira alrededor de Y. Las flechas dicen para dónde nadar.
-static func wheel() -> Mesh:
-	return _once("wheel", func():
+static func wheel(sister := false) -> Mesh:
+	return _once("wheel%s" % sister, func():
 		var k := MeshKit.new()
 		var gold := Color("e0b45a")
 		k.paint(gold, 0.35, 0.6).tube(RaceProps.arc(Vector3(0, 1.5, 0), Vector3.RIGHT, Vector3.BACK, 3.0, 0, TAU, 56), 0.24, 12)
@@ -345,7 +345,9 @@ static func wheel() -> Mesh:
 			var s := Vector3(-d.z, 0, d.x)  # flecha en el sentido del giro
 			var p := d.rotated(Vector3.UP, -0.39) * 2.1 + Vector3(0, 1.62, 0)
 			s = s.rotated(Vector3.UP, -0.39)
-			k.paint(Color("8dfff0"), 0.2, 0.0, 0.9).lathe_at(p - s * 0.1, s, [Vector2(0.34, 0), Vector2(0, 0.8)], 4)
+			k.paint(Color("9a3cff") if sister else Color("8dfff0"), 0.2, 0.0, 0.7 if sister else 0.9).lathe_at(p - s * 0.1, s, [Vector2(0.34, 0), Vector2(0, 0.8)], 4)
+		if sister:
+			k.paint(Color("9a3cff"), 0.3, 0.0, 0.7).tube(RaceProps.arc(Vector3(0, 1.78, 0), Vector3.RIGHT, Vector3.BACK, 3.0, 0, TAU, 56), 0.13, 8)
 		return k.commit(AdventureModels.mat(0.8)))
 
 static func wheel_base() -> Mesh:
@@ -360,11 +362,11 @@ static func wheel_base() -> Mesh:
 # ---------------------------------------------------------------- almejas
 
 ## Una valva; la de arriba es la misma dada vuelta. Bisagra en el origen, abre hacia +Z.
-static func shell(top: bool) -> Mesh:
-	return _once("shell%s" % top, func():
+static func shell(top: bool, tone := Color("b08fd0"), glow := 0.0) -> Mesh:
+	return _once("shell%s%s" % [top, tone.to_html()], func():
 		var k := MeshKit.new()
 		var up := 1.0 if top else -1.0
-		for side in [[1.0, Color("b08fd0"), 0.75], [0.86, Color("ffd8e6"), 0.25]]:  # afuera y nácar adentro
+		for side in [[1.0, tone, 0.75], [0.86, Color("ffd8e6"), 0.25]]:  # afuera y nácar adentro
 			var rs := []
 			for i in 11:
 				var t := i / 10.0
@@ -383,8 +385,8 @@ static func shell(top: bool) -> Mesh:
 					k.n[q] = -k.n[q]
 				if side[0] > 0.9:
 					var band := 0.5 + 0.5 * sin(k.v[q].length() * 9.0)
-					var c: Color = (side[1] as Color).lerp(Color("5f4a8a"), band * 0.5)
-					k.c[q] = Color(c.r, c.g, c.b, 0.0)
+					var c: Color = (side[1] as Color).lerp(tone.darkened(0.55), band * 0.5)
+					k.c[q] = Color(c.r, c.g, c.b, glow)
 			_fix(k)
 		return k.commit(AdventureModels.mat(0.6)))
 

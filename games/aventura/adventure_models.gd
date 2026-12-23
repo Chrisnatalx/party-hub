@@ -204,11 +204,14 @@ static func crystal(c: Color) -> Mesh:
 
 # ---------------------------------------------------------------- objetos
 
-static func fruit() -> Mesh:
-	return _once("fruit", func():
+## Frutas de los dragones: roja redonda, azul alargada y amarilla achatada (se distinguen también por la forma).
+static func fruit(kind := 0) -> Mesh:
+	return _once("fruit%d" % kind, func():
 		var k := MeshKit.new()
-		k.paint(Color("ff5a3c"), 0.25, 0.0, 0.25).ball(Vector3(0, 0.5, 0), Vector3(0.55, 0.6, 0.55), 18, 12)
-		k.paint(Color("ffc93f"), 0.3, 0.0, 0.35)
+		var fat: Vector3 = [Vector3.ONE, Vector3(0.78, 1.25, 0.78), Vector3(1.3, 0.72, 1.3)][kind]
+		k.xf = Transform3D(Basis.from_scale(fat), Vector3(0, 0.5 - 0.5 * fat.y, 0))
+		k.paint([Color("ff3a30"), Color("2f7bff"), Color("ffd21f")][kind], 0.25, 0.0, 0.25).ball(Vector3(0, 0.5, 0), Vector3(0.55, 0.6, 0.55), 18, 12)
+		k.paint([Color("ffb0a0"), Color("b8e4ff"), Color("fff6b0")][kind], 0.3, 0.0, 0.35)
 		for i in 14:
 			var a := i * 2.4
 			var t := -0.75 + i * 0.11

@@ -15,7 +15,6 @@ const WARN := 1.5
 const GUST := 2.6
 const PATIENCE := 6  # empujones de una sola persona: después cede igual, para que nadie quede trabado
 const PATIENCE_T := 75.0  # segundos de una ronda de losas: después ya no hace falta quedarse arriba
-const PAIR_TIME := 1.6  # margen para apretar juntos
 const RAY := 45.0  # largo máximo de cada tramo de luz
 const HOP := 13.0  # salto en la tabla
 const RAMP := 19.5
