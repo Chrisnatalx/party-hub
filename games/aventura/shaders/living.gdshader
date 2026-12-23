@@ -1,0 +1,74 @@
+// Piedra, corteza y construcciones del valle, con relieve, musgo y la vuelta del color.
+// Lo muy áspero (UV2.x >= 0.88) es piedra si es gris o corteza si es marrón.
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+#include "vida.gdshaderinc"
+#include "detalle.gdshaderinc"
+uniform float focus_depth = 20.0;
+varying vec3 wpos;
+varying vec3 wnor;
+
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnor = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	float h = max(0.0, VERTEX.y - 1.0) * UV.y; // UV.y: cuánto se hamaca
+	float w = sin(TIME * 1.2 + o.x * 0.3 + o.z * 0.2) + 0.5 * sin(TIME * 2.7 + wpos.x);
+	VERTEX.x += w * h * 0.03;
+	VERTEX.y += w * h * 0.012;
+}
+
+void fragment() {
+	if (see_through(SCREEN_UV, FRAGCOORD.xy, -VERTEX.z, focus_depth)) {
+		discard;
+	}
+	vec3 col = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2));
+	float hi = max(COLOR.r, max(COLOR.g, COLOR.b));
+	float sat = (hi - min(COLOR.r, min(COLOR.g, COLOR.b))) / max(hi, 0.01);
+	float raw = smoothstep(0.84, 0.90, UV2.x) * (1.0 - COLOR.a);
+	float stone = raw * smoothstep(0.30, 0.20, sat);
+	float bark = raw * smoothstep(0.24, 0.32, sat) * step(COLOR.g, COLOR.r) * smoothstep(0.75, 0.6, COLOR.r);
+	vec3 n = normalize(wnor);
+	vec3 w = tri_weights(n);
+	float big = tri_noise(noise_tex, wpos * 0.07, w);
+	float mid = tri_noise(noise_tex, wpos * 0.33, w);
+	float fine = tri_noise(noise_tex, wpos * 1.3, w);
+	// piedra: manchas, vetas oscuras y bordes gastados
+	float vein = smoothstep(0.05, 0.0, abs(tri_noise(noise_tex, wpos * 0.16 + 0.3, w) - 0.5));
+	vec3 rock = col * mix(0.50, 1.40, mid * 0.55 + fine * 0.45) * mix(vec3(1.10, 1.0, 0.88), vec3(0.86, 0.98, 1.14), big);
+	rock *= 1.0 - vein * 0.5;
+	col = mix(col * mix(0.80, 1.15, mid), rock, stone);
+	// corteza: surcos a lo largo del tronco
+	float groove = texture(noise_tex, vec2(atan(n.z, n.x) * 1.4 + wpos.y * 0.02, wpos.y * 0.09)).r;
+	groove = smoothstep(0.36, 0.60, groove * 0.7 + fine * 0.3);
+	col = mix(col, col * mix(0.28, 1.45, groove), bark);
+	// musgo: arriba y del lado de la sombra
+	float moss = max(stone, bark * 0.85) * smoothstep(0.30, 0.78, n.y * 0.75 + (mid - 0.5) * 1.1 + (big - 0.5) * 0.6 + bark * smoothstep(3.0, 0.0, wpos.y) * 0.3);
+	col = mix(col, mix(vec3(0.045, 0.110, 0.022), vec3(0.17, 0.29, 0.05), fine), moss);
+	// césped sobre islas y rocas
+	float turf = raw * step(COLOR.r, COLOR.g) * smoothstep(0.35, 0.5, sat) * smoothstep(0.2, 0.6, n.y);
+	vec3 lawn = mix(vec3(0.050, 0.155, 0.030), vec3(0.17, 0.31, 0.055), smoothstep(0.15, 0.85, grit(wpos.xz * 0.35) * 0.35 + big * 0.65));
+	col = mix(col, lawn, turf * 0.85);
+	// cristales: caras planas, más claros hacia el filo
+	float gem = step(UV2.x, 0.2) * step(0.05, UV2.y) * smoothstep(0.6, 0.4, COLOR.a);
+	float life = life_at(wpos);
+	ALBEDO = mix(asleep(col), col, life);
+	float near = smoothstep(90.0, 15.0, -VERTEX.z); // de lejos el relieve fino sólo haría ruido
+	vec3 nn = tri_normal(wpos * 0.30, n, (stone + bark * 0.5 + 0.12) * mix(0.35, 1.0, near));
+	nn = tri_normal(wpos * 0.95, nn, (stone * 0.55 + bark * 0.7 + moss * 0.5) * near);
+	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
+	if (gem > 0.5) {
+		vec3 flat_ = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		NORMAL = normalize(mix(NORMAL, dot(flat_, VIEW) < 0.0 ? -flat_ : flat_, 0.85));
+	}
+	ROUGHNESS = clamp(UV2.x, 0.05, 1.0) - stone * (1.0 - moss) * 0.22 * smoothstep(0.4, 0.7, mid);
+	METALLIC = UV2.y * life;
+	AO = 1.0 - (stone * vein * 0.5 + bark * (1.0 - groove) * 0.6);
+	AO_LIGHT_AFFECT = 0.4;
+	BACKLIGHT = col * 0.25 * UV.y * life;
+	EMISSION = col * clamp(COLOR.a, 0.0, 1.0) * 1.5 * life + wave_light(life);
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	float inner = smoothstep(0.25, 0.75, texture(noise_tex, vec2(wpos.x + wpos.z, wpos.y * 0.35) * 0.007).r);
+	ALBEDO *= mix(1.0, mix(0.30, 0.85, inner), gem);
+	EMISSION += gem * life * col * (edge * 0.8 + inner * inner * 0.35);
+}

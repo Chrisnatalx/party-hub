@@ -6,6 +6,10 @@ extends Control
 const TIME := 30.0
 const COLS := 4
 
+var question := "¿Quién sos en el bosque?"
+var ready_text := "¡Al bosque!"
+var photo := "res://ui/art/bosque.jpg"
+var show_weapons := true
 var clock := 0.0
 var choice := {}  # id -> personaje, cuando terminó
 var _who := {}  # id -> {name, color, at, locked, armed, present, no}
@@ -17,7 +21,7 @@ var _end := -1.0
 func setup(players: Array) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_back)
-	_back.show_photo(load("res://ui/art/bosque.jpg"))
+	_back.show_photo(load(photo))
 	for i in BosqueSim.KINDS.size():
 		var path := "res://games/bosque/fotos/%s.jpg" % BosqueSim.KINDS[i].id
 		var c := PhotoCard.new(BosqueSim.KINDS[i].name, load(path) if ResourceLoader.exists(path) else null)
@@ -102,7 +106,7 @@ func _process(_dt: float) -> void:
 
 func _draw_front() -> void:
 	var u := minf(size.x / 1920.0, size.y / 1080.0)
-	RaceHud.text(_front, Vector2(size.x * 0.5, 100 * u), "¿Quién sos en el bosque?" if choice.is_empty() else "¡Al bosque!", int(76 * u), Color("fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
+	RaceHud.text(_front, Vector2(size.x * 0.5, 100 * u), question if choice.is_empty() else ready_text, int(76 * u), Color("fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
 	if choice.is_empty():
 		var w := 620.0 * u
 		_front.draw_rect(Rect2(size.x * 0.5 - w * 0.5, 128 * u, w, 9 * u), Color(1, 1, 1, 0.15))
@@ -110,7 +114,8 @@ func _draw_front() -> void:
 	RaceHud.text(_front, Vector2(size.x * 0.5, size.y - 26 * u), "Joystick = elegir   ·   A = confirmar   ·   B = cambiar", int(28 * u), Color("cfe0ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	for i in _cards.size():
 		var c: PhotoCard = _cards[i]
-		RaceHud.text(_front, c.position + Vector2(c.size.x * 0.5, 40 * u), BosqueSim.KINDS[i].weapon, int(25 * u), c.accent.lightened(0.6), HORIZONTAL_ALIGNMENT_CENTER)
+		if show_weapons:
+			RaceHud.text(_front, c.position + Vector2(c.size.x * 0.5, 40 * u), BosqueSim.KINDS[i].weapon, int(25 * u), c.accent.lightened(0.6), HORIZONTAL_ALIGNMENT_CENTER)
 		var here := _who.values().filter(func(w): return w.at == i and w.present)
 		for j in here.size():
 			var w: Dictionary = here[j]

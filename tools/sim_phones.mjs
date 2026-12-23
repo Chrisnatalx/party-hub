@@ -1,11 +1,11 @@
 // Simula 9 celulares contra el juego corriendo (godot --headless --path .).
-// Uso: [GAME=arena|futbol|carreras|bosque] node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
+// Uso: [GAME=arena|futbol|carreras|bosque|aventura] node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
 // Necesita una instancia de Godot recién arrancada: la sala debe estar vacía (lobby, sin partida).
 const host = process.argv[2] ?? '127.0.0.1';
 const URL = `ws://${host}:8081`;
 const GAME = process.env.GAME || 'arena';
-const LAYOUT = { arena: 'joystick_button', futbol: 'joystick_2buttons', carreras: 'joystick_2buttons', bosque: 'joystick_2buttons' }[GAME];
-if (!LAYOUT) throw new Error('GAME debe ser arena, futbol, carreras o bosque');
+const LAYOUT = { arena: 'joystick_button', futbol: 'joystick_2buttons', carreras: 'joystick_2buttons', bosque: 'joystick_2buttons', aventura: 'joystick_2buttons' }[GAME];
+if (!LAYOUT) throw new Error('GAME debe ser arena, futbol, carreras, bosque o aventura');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function phone(name, token = '') {
@@ -81,6 +81,16 @@ if (GAME === 'bosque') {
   await pickWithA('Elegir');
   const labels = await Promise.all(phones.map((p) => p.waitFor('labels', 9000)));
   check(labels.every((l) => l.a === 'Esquivar' && l.b === 'Poder'), 'los 8 entran al bosque con Esquivar / Poder');
+}
+if (GAME === 'aventura') {
+  // Con una aventura guardada aparece antes "Continuar": la PC sigue sola a los 20 s.
+  await pickWithA('Elegir');
+  let labels = await Promise.all(phones.map((p) => p.waitFor('labels', 9000)));
+  check(labels.every((l) => l.a === 'Saltear'), 'los 8 ven la presentación, que se puede saltear');
+  await sleep(1800);
+  for (const a of [true, false]) { phones[0].send({ t: 'input', x: 0, y: 0, a, b: false }); await sleep(120); }
+  labels = await Promise.all(phones.map((p) => p.waitFor('labels', 9000)));
+  check(labels.every((l) => l.a === 'Saltar' && l.b === 'Magia'), 'los 8 entran al valle con Saltar / Magia');
 }
 if (GAME === 'carreras') {
   // Votan la pista; después corren 4 y los otros 4 miran, y su celular lo dice.

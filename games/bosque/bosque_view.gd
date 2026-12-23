@@ -37,8 +37,8 @@ func setup(p_sim: BosqueSim) -> void:
 	for k in BosqueSim.BUGS.size():
 		var mm := _multi(BosqueModels.bug(k), BosqueSim.MAX_BUGS if k != BosqueSim.Bug.BOSS else 1, false, true)
 		_bugs.append(mm)
-	_spark_mat = _shader("spark")
-	_mark_mat = _shader("mark")
+	_spark_mat = BosqueShader.make("spark")
+	_mark_mat = BosqueShader.make("mark")
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
 	_sparks = _multi(q, SPARKS, true, true, _spark_mat, false)
@@ -69,11 +69,6 @@ func setup(p_sim: BosqueSim) -> void:
 	camera.far = 140.0
 	add_child(camera)
 	camera.make_current()
-
-func _shader(file: String) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load(BosqueModels.DIR + file + ".gdshader")
-	return m
 
 func _glow_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
