@@ -32,6 +32,7 @@ const CHASMS := [[113.0, 5.0, 145.0, 6.5, 0.0, 1.8], [161.0, 6.5, 193.0, 8.0, 0.
 
 const BANNERS := [Vector2(25.5, -7.5), Vector2(42.5, 11), Vector2(44, -17.5), Vector2(60, -7.5), Vector2(67, -21), Vector2(72.5, 17), Vector2(20, 15.5), Vector2(27, -20), Vector2(55, 20), Vector2(84, -18)]
 
+const ARCHES := [Vector2(8.5, 0), Vector2(88, 0), Vector2(268, 0), Vector2(295, 0), Vector2(342.5, 0), Vector2(474, 0)]  # se pasa por debajo
 const DIAL := Vector2(282, 0)  # la máquina de los astros
 const LEVERS := [Vector2(273, 7.5), Vector2(291, 7.5), Vector2(273.5, -8), Vector2(290.5, -8)]
 const HALL := Vector2(330, 0)
@@ -190,6 +191,9 @@ static func solids() -> Array:
 	for i in 5:
 		s.append([altar(i), 0.9, 1.3, "altar"])
 	s.append([DIAL, 2.2, 6.0, "orrery"])
+	for q in ARCHES:
+		for sg in [-1.0, 1.0]:
+			s.append([q + Vector2(0, 5.2 * sg), 1.0, 6.5, "arch"])
 	var ways := []  # por dónde se camina: queda libre
 	for a in ISLES.size() - 1:
 		for b in ISLES.size() - 1:

@@ -209,15 +209,25 @@ func _ring(p: Vector2, t: float, c: Color, u: float) -> void:
 	draw_circle(p, 20 * u, Color(0.02, 0.03, 0.10, 0.6), true, -1, true)
 	draw_arc(p, 14 * u, -PI * 0.5, -PI * 0.5 + TAU * clampf(t, 0.0, 1.0), 28, c, 8 * u, true)
 
+## Un capítulo puede traer "ending" (dos frases) y "tones" (los seis colores): si después no hay
+## otro, la aventura termina ahí y se cierra con eso en vez de "continuará…".
 func _draw_final(u: float) -> void:
 	var c := size.x * 0.5
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.10, 0.35))
+	var ending: Array = [] if more else chapter.get("ending", [])
+	var tones: Array = [] if ending.is_empty() else chapter.tones.call()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.10, 0.35 if ending.is_empty() else 0.24))
 	RaceHud.text(self, Vector2(c, 150 * u), chapter.won, int(88 * u), Color("fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
-	RaceHud.text(self, Vector2(c, 212 * u), "%s   ·   %s" % ["Primer cristal recuperado" if number == 1 else "Ya son %d cristales" % number, "A = seguir viaje al capítulo %d" % (number + 1) if more else "continuará…"], int(36 * u), Color("9affe0"), HORIZONTAL_ALIGNMENT_CENTER)
+	if not ending.is_empty():
+		RaceHud.text(self, Vector2(c, 212 * u), ending[0], int(38 * u), Color("fff0c8"), HORIZONTAL_ALIGNMENT_CENTER)
+		var foot := (350 + final.size() * 78 + 62) * u
+		RaceHud.text(self, Vector2(c, foot), ending[1], int(42 * u), Color("fff0c8"), HORIZONTAL_ALIGNMENT_CENTER)
+		RaceHud.text(self, Vector2(c, foot + 58 * u), "Fin", int(50 * u), Color("ffd98a"), HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		RaceHud.text(self, Vector2(c, 212 * u), "%s   ·   %s" % ["Primer cristal recuperado" if number == 1 else "Ya son %d cristales" % number, "A = seguir viaje al capítulo %d" % (number + 1) if more else "continuará…"], int(36 * u), Color("9affe0"), HORIZONTAL_ALIGNMENT_CENTER)
 	for i in AdventureChapters.CRYSTALS:
 		var at := Vector2(c + (i - 2.5) * 86 * u, 282 * u)
 		var pts := PackedVector2Array([at + Vector2(0, -34) * u, at + Vector2(20, -8) * u, at + Vector2(0, 34) * u, at + Vector2(-20, -8) * u])
-		draw_colored_polygon(pts, AdventureChapters.all()[i].crystal if i < number else Color(1, 1, 1, 0.16))
+		draw_colored_polygon(pts, tones[i] if i < tones.size() else (AdventureChapters.all()[i].crystal if i < number else Color(1, 1, 1, 0.16)))
 	for i in final.size():
 		var f: Dictionary = final[i]
 		var y := (350 + i * 78) * u
