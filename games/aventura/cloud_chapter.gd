@@ -2,12 +2,15 @@
 class_name CloudChapter
 extends RefCounted
 
+## Se cargan recién al entrar: nombrar las clases acá sumaba 250 ms al arranque de cualquier capítulo.
+const HERE := "res://games/aventura/"
+
 static func info() -> Dictionary:
 	return {
 		"name": "Ciudad de las Nubes", "photo": "res://ui/art/aventura6.jpg", "crystal": Color("ffd98a"),
-		"sim": func() -> AdventureBase: return CloudSim.new(),
-		"world": func() -> AdventureWorld: return CloudWorld.new(),
-		"view": func() -> AdventureStage: return CloudView.new(),
+		"sim": func() -> AdventureBase: return load(HERE + "cloud_sim.gd").new(),
+		"world": func() -> AdventureWorld: return load(HERE + "cloud_world.gd").new(),
+		"view": func() -> AdventureStage: return load(HERE + "cloud_view.gd").new(),
 		"start": "¡A la ciudad!", "won": "¡El mundo recuerda!",
 		"boss_heal": "El Olvido borró un recuerdo",
 		"story": [
@@ -29,5 +32,5 @@ static func info() -> Dictionary:
 		],
 		"dots": [true, true, true, true, false, false, false, true, false],
 		"ending": ["Los seis cristales volvieron a brillar.", "Y esta vez, nadie se va a olvidar."],
-		"tones": func() -> Array: return CloudWorld.tones(),  # los seis cristales, estén o no todos los capítulos
+		"tones": func() -> Array: return load(HERE + "cloud_world.gd").tones(),  # los seis cristales, estén o no todos los capítulos
 	}
