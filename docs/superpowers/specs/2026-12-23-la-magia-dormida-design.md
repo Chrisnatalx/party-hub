@@ -47,6 +47,38 @@
 - Al ganar un capítulo, A sigue con el próximo sin volver a la sala; el guardado queda al comienzo de ese capítulo.
 - Medido con bots: 6 a 8 min según cuánta gente haya. Los 20 min con personas son una **estimación**, no una medición.
 
+### Capítulo 3: Dunas de Cristal
+**Elegido por quien pidió el juego:** el desierto al atardecer, el templo con espejos, el escorpión de vidrio y que haya puzzles que dependan de la cantidad de jugadores. El resto lo decidí yo, a confirmar jugando.
+
+| # | Misión | Qué suma |
+|---|---|---|
+| 1 | El reloj de sol: 8 piezas entre 11 montículos | Desenterrar y llevar de a una; en tres duermen escarabajos |
+| 2 | Barriletes al viento: 8 | Subirse a un chorro de arena a tiempo y planear |
+| 3 | El templo de los espejos: 3 salas | Pensar el recorrido de la luz; espejos pesados de a dos |
+| 4 | Las losas del sol: 3 rondas | Coordinarse: todas prendidas a la vez |
+| 5 | La gran tormenta | Avanzar entre ráfagas y compartir los reparos |
+| 6 | Las tablas | Esperarse (12 s como máximo) |
+| 7 | ¡La gran bajada!: 5,6 km de dunas | Saltos, rampas, aros y remolinos |
+| 8 | El escorpión de vidrio: 3 corazones | Usar su propio rayo: rebota en los espejos |
+
+Qué cambia según cuántas personas juegan:
+
+| Personas | Espejos que giran de a dos (por sala) | Losas donde alguien se queda (rondas 1, 2, 3) | Losas de más por ronda |
+|---|---|---|---|
+| 1 | 0 | 0, 0, 0 | 0 |
+| 2 | 1 | 1, 1, 1 | 0 |
+| 3 | 1 | 1, 2, 2 | 0 |
+| 4 | 1 | 2, 3, 3 | 0 |
+| 5 y 6 | 2 | 2, 3, 4 | 1 |
+| 7 | 2 | 3, 4, 5 | 2 |
+| 8 | 2 | 3, 4, 5 | 2 |
+
+- Siempre queda al menos una persona libre para correr. El tiempo que duran las otras losas también baja con más gente.
+- Nadie queda trabado si alguien deja el celular: el espejo pesado cede al sexto empujón de una sola persona, y las losas dejan de exigirlo a los 75 s.
+- De a uno, al escorpión le alcanza un rebote en todas las etapas; con más gente, dos desde la segunda.
+- Medido con bots: 6 min 37 s (ocho) a 8 min 14 s (uno). Con personas, los 20 min son una **estimación**.
+- Los capítulos 1 y 2 no tienen puzzles según la cantidad de gente: sólo cambia la fuerza del guardián.
+
 ## Piezas (`games/aventura/`)
 - `valley_map.gd`: forma del terreno y posiciones. Lo usan las reglas y el dibujo.
 - `adventure_sim.gd`: reglas puras, sin nodos; avisa lo que pasa en `events`. Incluye el piloto automático.
@@ -54,6 +86,7 @@
 - `adventure_view.gd`: dibuja las reglas, efectos y cámara. `adventure_hud.gd`: carteles.
 - `adventure_base.gd`, `adventure_stage.gd`: lo común a todos los capítulos (reglas; dibujo y cámara). `adventure_chapters.gd`: la lista de capítulos con sus textos.
 - `reef_map.gd`, `reef_sim.gd`, `reef_world.gd`, `reef_models.gd`, `reef_view.gd`: capítulo 2.
+- `dunes_map.gd`, `dunes_sim.gd`, `dunes_world.gd`, `dunes_models.gd`, `dunes_view.gd`, `shaders/sand.gdshader`, `shaders/dust.gdshader`: capítulo 3.
 - `adventure_save.gd`, `adventure_menu.gd`: guardado y pantalla para continuar o elegir capítulo.
 - `aventura.gd`: etapas y contrato con el lobby.
 - `shaders/vida.gdshaderinc`: la ola de color, compartida por suelo, pasto, plantas y agua.
