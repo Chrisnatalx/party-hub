@@ -18,7 +18,7 @@ void vertex() {
 	on = NORMAL;
 }
 void fragment() {
-	if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y)) {
+	if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y) || covers(w, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 col = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2));

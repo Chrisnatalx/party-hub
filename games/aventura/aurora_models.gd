@@ -11,7 +11,7 @@ const IRON := Color("2b2f36")
 const VIOLET := Color("b46cff")
 const ICE := Color("bfe8ff")
 const FROST := Color("e9f4ff")
-const HIP := 4.0  # alto de cadera del coloso
+const HIP := 4.8  # alto de cadera del coloso
 
 static func _once(key: String, make: Callable) -> Variant:
 	return RaceLook._once("aurora_" + key, make)
@@ -49,7 +49,7 @@ static func flame() -> ShaderMaterial:
 ## Todos los que se despiertan con la magia.
 static func waking() -> Array:
 	return [snow(), needles(), solid("bark", 0.55, Color(0.62, 0.60, 0.62), 1.0), solid("rocks_a", 0.95, Color(1.25, 1.35, 1.55)), solid("rocks_b", 0.85, Color(1.1, 1.2, 1.35)), solid("log", 0.6, Color(0.72, 0.68, 0.66)),
-		ice(), ice(0.1, 1.7), ice(0.05, 1.3, false), ice(0.0, 1.5, false, Color(0.42, 0.16, 0.80)), prop(), prop(0.0)]
+		ice(), ice(0.1, 2.3), ice(0.05, 2.4, false), ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80)), prop(), prop(0.0)]
 
 static func pelt(level: int, hip: float, long_: float) -> ShaderMaterial:
 	return _once("m_pelt%d_%s" % [level, hip], func():
@@ -57,7 +57,7 @@ static func pelt(level: int, hip: float, long_: float) -> ShaderMaterial:
 		var last := first
 		var layers: int = [5, 9, 14, 20][level]
 		for i in layers:
-			var f := shader("beastfur", {"hip": hip, "shell": (i + 1.0) / layers, "long_": long_})
+			var f := shader("beastfur", {"hip": hip, "shell": (i + 1.0) / layers, "long_": long_, "fine": 90.0 if hip < 2.0 else 120.0})
 			last.next_pass = f
 			last = f
 		return first)
@@ -251,7 +251,7 @@ static func shards(v: int) -> Mesh:
 			var out := 0.0 if i == 0 else r.randf_range(0.35, 0.85)
 			k.paint([ICE, Color("9fd4ff"), Color("d4ecff")][i % 3])
 			shard(k, Vector3(cos(a) * out, -0.3, sin(a) * out), Vector3(cos(a) * out * 0.7, 1.0, sin(a) * out * 0.7), r.randf_range(0.22, 0.42) * (1.4 if i == 0 else 1.0), r.randf_range(1.2, 2.4) * (1.7 if i == 0 else 1.0), 6, r.randf() * 3.0)
-		return k.commit(ice(0.1, 1.7)))
+		return k.commit(ice(0.1, 2.3)))
 
 ## Columna de hielo de la cueva: de piso a techo, con cintura.
 static func pillar(v: int) -> Mesh:
@@ -274,7 +274,7 @@ static func pillar(v: int) -> Mesh:
 		for i in 9:
 			var a := i * 0.7 + v
 			shard(k, Vector3(cos(a) * 1.25, -0.2, sin(a) * 1.25), Vector3(cos(a) * 0.5, 1, sin(a) * 0.5), r.randf_range(0.16, 0.34), r.randf_range(0.6, 1.7), 6, a)
-		return k.commit(ice(0.1, 1.7)))
+		return k.commit(ice(0.1, 2.3)))
 
 # ---------------------------------------------------------------- aldea
 
@@ -462,7 +462,7 @@ static func plug(frozen: bool) -> Mesh:
 			for i in 9:
 				var a := i * 2.4
 				shard(k, Vector3(cos(a) * 0.45, 0.35, sin(a) * 0.45), Vector3(cos(a) * 0.9, 1, sin(a) * 0.9), 0.24, 0.8 + 0.3 * (i % 3), 6, a)
-			return k.commit(ice(0.0, 1.5, false, Color(0.42, 0.16, 0.80)))
+			return k.commit(ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80)))
 		k.paint(FROST, 0.72)
 		for i in 9:
 			var a := i * 2.4
@@ -477,7 +477,7 @@ static func block(pair: bool) -> Mesh:
 		var k := MeshKit.new()
 		k.paint(Color("cba8ff") if pair else Color("a6dcff"))
 		chamfer(k, Vector3(0, 1.3, 0), Vector3(2.62, 2.6, 2.62), 0.20)
-		return k.commit(ice(0.0, 1.5, false, Color(0.42, 0.16, 0.80)) if pair else ice(0.05, 1.3, false)))
+		return k.commit(ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80)) if pair else ice(0.05, 2.4, false)))
 
 ## Manijas y marcas: se ve que se empuja (y si hacen falta dos).
 static func block_trim(pair: bool) -> Mesh:
@@ -528,7 +528,7 @@ static func bell() -> Mesh:
 		for i in 7:
 			var a := TAU * i / 7.0
 			shard(k, Vector3(cos(a) * 0.47, -0.92, sin(a) * 0.47), Vector3(cos(a), 0.9, sin(a)), 0.07, 0.24, 5)
-		return k.commit(ice(0.0, 1.5, false, Color(0.12, 0.55, 0.70))))
+		return k.commit(ice(0.0, 2.4, false, Color(0.12, 0.55, 0.70))))
 
 static func clapper() -> Mesh:
 	return _once("clapper", func():
@@ -578,7 +578,7 @@ static func cave() -> Mesh:
 				var o := base + i * (rows + 1) + j
 				k.tri(o, o + 1, o + rows + 1)
 				k.tri(o + 1, o + rows + 2, o + rows + 1)
-		return k.commit(ice(0.1, 1.7)))
+		return k.commit(ice(0.1, 2.3)))
 
 static func ceiling_spikes(v: int) -> Mesh:
 	return _once("spikes%d" % v, func():
@@ -589,7 +589,7 @@ static func ceiling_spikes(v: int) -> Mesh:
 			var a := i * 2.4
 			k.paint(Color("b8e4ff"))
 			shard(k, Vector3(cos(a) * 0.3 * i, 0.4, sin(a) * 0.3 * i), Vector3(r.randf_range(-0.1, 0.1), -1, r.randf_range(-0.1, 0.1)), r.randf_range(0.14, 0.42), r.randf_range(1.0, 3.4), 6, a)
-		return k.commit(ice(0.1, 1.7)))
+		return k.commit(ice(0.1, 2.3)))
 
 ## Pared de hielo que cierra el paso hasta terminar la misión.
 static func wall(v: int) -> Mesh:
@@ -600,7 +600,7 @@ static func wall(v: int) -> Mesh:
 		for i in 9:
 			k.paint([ICE, Color("9fd4ff"), Color("86c4f6")][i % 3])
 			shard(k, Vector3(r.randf_range(-0.7, 0.7), -0.8, -2.6 + i * 0.65), Vector3(r.randf_range(-0.25, 0.25), 1, r.randf_range(-0.25, 0.25)), r.randf_range(0.6, 1.0), r.randf_range(3.2, 6.2), 6, i * 1.3)
-		return k.commit(ice(0.1, 1.7)))
+		return k.commit(ice(0.1, 2.3)))
 
 # ---------------------------------------------------------------- trineo y bajada
 
@@ -703,7 +703,7 @@ static func spikes_up() -> Mesh:
 			var q := 0.42 * sqrt(i)
 			k.paint(Color("8ec8ff") if i % 2 == 0 else ICE)
 			shard(k, Vector3(cos(a) * q, -0.6, sin(a) * q), Vector3(cos(a) * q * 0.35, 1, sin(a) * q * 0.35), 0.42 - 0.02 * i, 4.6 - 0.27 * i, 6, a)
-		return k.commit(ice(0.05, 1.3, false)))
+		return k.commit(ice(0.05, 2.4, false)))
 
 static func imp() -> Mesh:
 	return _once("imp", func():
@@ -716,7 +716,7 @@ static func imp() -> Mesh:
 			var d := Vector3(cos(a) * q, y, sin(a) * q - 0.25).normalized()
 			shard(k, Vector3(0, 0.62, 0) + d * 0.28, d, 0.13, 0.46, 5, a)
 		k.ball(Vector3(0, 0.62, 0), Vector3(0.42, 0.40, 0.42), 14, 9)
-		return k.commit(ice(0.0, 1.5, false, Color(0.12, 0.55, 0.70))))
+		return k.commit(ice(0.0, 2.4, false, Color(0.12, 0.55, 0.70))))
 
 static func imp_face() -> Mesh:
 	return _once("imp_face", func():
@@ -809,8 +809,8 @@ static func colossus() -> Mesh:
 	return _once("colossus", func():
 		var k := MeshKit.new()
 		k.xf = Transform3D(Basis().scaled(Vector3.ONE * HIP), Vector3.ZERO)
-		var wool := Color("7a5b48")
-		var pale := Color("c9ab88")
+		var wool := Color("a37c60")
+		var pale := Color("e6cba6")
 		k.color = wool
 		flesh(k, 0, [Vector3(0, 1.22, -1.22), Vector3(0, 1.22, -0.80), Vector3(0, 1.30, -0.20), Vector3(0, 1.46, 0.36), Vector3(0, 1.36, 0.82)],
 			[Vector2(0.34, 0.34), Vector2(0.60, 0.62), Vector2(0.66, 0.70), Vector2(0.76, 0.86), Vector2(0.52, 0.60)], 34, 8)
@@ -899,7 +899,7 @@ static func armor(i: int) -> Mesh:
 					var d := Vector3(cos(a), sin(a), -0.15)
 					shard(k, Vector3(0, 1.36 + 0.1 * (z + 0.4), z) + d * Vector3(0.62, 0.70, 1), d, r.randf_range(0.12, 0.20), r.randf_range(0.35, 0.95) * (1.0 - 0.3 * absf(z + 0.2)), 6, q)
 		k.xf = Transform3D.IDENTITY
-		return k.commit(ice(0.05, 1.3, false)))
+		return k.commit(ice(0.05, 2.4, false)))
 
 ## El cristal que late en el pecho.
 static func core() -> Mesh:

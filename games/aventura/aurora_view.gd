@@ -59,6 +59,7 @@ func setup(p_sim: AuroraSim, p_world: AdventureWorld) -> void:
 		b.add_child(s)
 		_frost[h] = AuroraModels.shader("frost", {"limb": 1})
 		b.material_overlay = _frost[h]
+		_shade(b, StandardMaterial3D.new())
 		var cold := _node(AuroraModels.block(false), Vector3.ZERO)
 		cold.scale = Vector3(0.72, 0.98, 0.72)
 		_ice[h] = cold
@@ -153,6 +154,21 @@ func _route() -> void:
 	for q in sim.ramps:
 		_node(AuroraModels.ramp(), _sky(Vector2(q[1], 0), q[0])).visibility_range_end = 420.0
 
+## La sombra la hace una copia sin pelo: si no, cada capa se dibuja otra vez por cada sombra.
+func _shade(n: MeshInstance3D, mat: Material) -> void:
+	var c := MeshInstance3D.new()
+	c.mesh = n.mesh
+	c.material_override = mat
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	c.extra_cull_margin = n.extra_cull_margin
+	n.add_child(c)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.set_meta("shade", c)
+
+func _pose_beast(n: MeshInstance3D, key: String, v: Variant) -> void:
+	n.set_instance_shader_parameter(key, v)
+	n.get_meta("shade").set_instance_shader_parameter(key, v)
+
 ## Lobo listo para moverse: {root, body, phase, run, yaw}.
 func _wolf(coat: int, pup: bool) -> Dictionary:
 	var root := Node3D.new()
@@ -161,7 +177,8 @@ func _wolf(coat: int, pup: bool) -> Dictionary:
 	n.mesh = AuroraModels.wolf(coat, pup)
 	n.extra_cull_margin = 1.0
 	root.add_child(n)
-	_pelts.append([n, 1.0, 0.13 if pup else 0.15])
+	_pelts.append([n, 1.0, 0.10 if pup else 0.12])
+	_shade(n, AuroraModels.shader("beast", {"hip": 1.0}))
 	return {"root": root, "body": n, "phase": coat * 1.3, "run": 0.0, "yaw": 0.0, "at": Vector3.ZERO, "wings": []}
 
 func _mount(c: Color) -> Dictionary:
@@ -186,7 +203,9 @@ func _setup_camera() -> void:
 	_light.position = Vector3(-2.5, 2.2, 0.5)
 	camera.add_child(_light)
 
+## Con mucha gente cada personaje se ve más chico: menos capas de pelo, que son lo que más pesa.
 func set_quality(level: int) -> void:
+	level = maxi(0, level - (2 if sim.heroes.size() > 5 else (1 if sim.heroes.size() > 3 else 0)))
 	for b: MeshInstance3D in _plush:
 		b.material_override = CineKit.fur(level)
 		b.layers = 3
@@ -255,6 +274,11 @@ func draw(dt: float) -> void:
 	var power := 1.45 if sim.won() else (0.55 if tour >= 0.0 else 0.14 + 0.86 * (sim.step + part()) / 8.0)
 	_w().aurora = power if first else lerpf(_w().aurora, power, 1.0 - exp(-0.7 * dt))
 	world.mood(place(), 1.0 if first else 1.0 - exp(-1.1 * dt))
+	var folk := PackedVector4Array()
+	for i in 8:
+		var h: AdventureBase.Hero = sim.heroes[i] if i < sim.heroes.size() else null
+		folk.append(Vector4(h.p.x, h.p.y + 1.1, h.p.z, 1.0) if h != null and not sim.flying() and tour < 0.0 else Vector4.ZERO)
+	_w().folk = folk
 	world.update(dt, camera.position, reach if not sim.flying() and not sim.in_arena() and tour < 0.0 else 0.0)
 	world.trample(sim.heroes)
 	world.show_crystal(_end)
@@ -324,8 +348,8 @@ func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	d.scale = Vector3.ONE * WOLF
 	d.position.y += 0.16 * maxf(0.0, beat) * (1.0 - air) - b.squash * 0.5
 	var hang: Vector3 = spring(b.hang, Vector3(h.fv.x * 0.012, clampf(-h.fv.y * 0.012, -0.15, 0.15), -0.10), 60.0, 7.0, dt)
-	w.body.set_instance_shader_parameter("gait", Vector4(w.phase, lerpf(1.0, 0.75, air), clampf(-h.fv.x * 0.03, -0.4, 0.4), 0.05 - 0.2 * air))
-	w.body.set_instance_shader_parameter("hang", hang)
+	_pose_beast(w.body, "gait", Vector4(w.phase, lerpf(1.0, 0.75, air), clampf(-h.fv.x * 0.03, -0.4, 0.4), 0.05 - 0.2 * air))
+	_pose_beast(w.body, "hang", hang)
 	var root: Node3D = b.root
 	root.visible = d.visible
 	root.transform = Transform3D(d.basis.orthonormalized() * 1.25, d.position + d.basis * Vector3(0, 1.44 + 0.03 * sin(w.phase - 0.6) * (1.0 - air), -0.08))
@@ -340,7 +364,7 @@ func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 		b[q].visible = false
 	if h.f.y <= 0.02 and d.visible:
 		for i in 2:
-			if _rng.randf() < dt * 46.0:
+			if _rng.randf() < dt * 46.0 / (1.0 + sim.heroes.size() * 0.15):
 				dust(d.position + Vector3(_rng.randf_range(-0.6, 0.6), 0.1, 1.2), Vector3(-h.fv.x * 0.4 + _rng.randf_range(-2, 2), _rng.randf_range(1.5, 4.5), 7.0), 0.34, 0.6, Color(WHITE, 0.6), 7.0, 0.8, 1.8)
 
 func _draw_route(dt: float) -> void:
@@ -559,7 +583,7 @@ func _trot(w: Dictionary, at: Vector3, look: Vector2, dt: float, nod := 0.0) -> 
 	w.phase += dt * (2.0 + 11.0 * w.run)
 	w.root.position = at - Vector3(0, 0.05, 0)
 	w.root.rotation = Vector3(0, w.yaw, 0)
-	w.body.set_instance_shader_parameter("gait", Vector4(w.phase, w.run, 0.35 * sin(now * 0.7 + w.phase * 0.1) * (1.0 - w.run), nod))
+	_pose_beast(w.body, "gait", Vector4(w.phase, w.run, 0.35 * sin(now * 0.7 + w.phase * 0.1) * (1.0 - w.run), nod))
 
 func _draw_cub(dt: float) -> void:
 	var n: Node3D = _cub.root
@@ -602,6 +626,7 @@ func _make_boss() -> void:
 	_beast.extra_cull_margin = 4.0
 	_boss.add_child(_beast)
 	_pelts.append([_beast, AuroraModels.HIP, 0.13])
+	_shade(_beast, AuroraModels.shader("beast", {"hip": AuroraModels.HIP}))
 	var f := MeshInstance3D.new()
 	f.mesh = AuroraModels.fringe()
 	_boss.add_child(f)
@@ -611,7 +636,17 @@ func _make_boss() -> void:
 		var n := MeshInstance3D.new()
 		n.mesh = AuroraModels.armor(i)
 		(_head if i == 0 else _boss).add_child(n)
+		n.layers = 3
 		_armor.append(n)
+	var l := OmniLight3D.new()  # sólo para él: que el pelo y el hielo se lean contra la montaña
+	l.light_color = Color("ffd9b0")
+	l.light_energy = 3.2
+	l.omni_range = 26.0
+	l.omni_attenuation = 0.6
+	l.light_cull_mask = 2
+	l.light_volumetric_fog_energy = 0.0
+	l.position = Vector3(-7.0, 9.0, 13.0)
+	_boss.add_child(l)
 	_core.mesh = AuroraModels.core()
 	add_child(_core)
 
@@ -652,7 +687,7 @@ func _draw_boss(dt: float) -> void:
 	_boss.transform = Transform3D(tilt, c + Vector3(0, low, 0) + legs - tilt * legs)
 	var walk := absf(sim.boss_x - _gone) / maxf(dt, 0.001)
 	_gone = sim.boss_x
-	_beast.set_instance_shader_parameter("gait", Vector4(now * 2.4, clampf(walk * 0.10, 0.0, 0.16), _nod[0].x, _nod[0].y))
+	_pose_beast(_beast, "gait", Vector4(now * 2.4, clampf(walk * 0.10, 0.0, 0.16), _nod[0].x, _nod[0].y))
 	_head.rotation = Vector3(-_nod[0].y, _nod[0].x, 0)
 	for i in 3:
 		var n: MeshInstance3D = _armor[PIECES[i]]
@@ -728,10 +763,11 @@ const FLIGHTV := AdventureWorld.FLIGHT
 # ---------------------------------------------------------------- polvo de nieve
 
 func dust(p: Vector3, v: Vector3, size: float, life: float, c: Color, gravity := 0.0, drag := 1.0, grow := 1.0, long := 0.0) -> void:
+	var lit := Vector3(0.74, 0.90, 0.98) if sim.flying() else Vector3(0.50, 0.62, 0.80)  # no recibe luz: a tono con la nieve
 	var i := _dust_i
 	_dust_i = (_dust_i + 1) % DUSTS
 	_dust.set_instance_transform(i, Transform3D(v, Vector3(size, gravity, drag), Vector3.BACK, p))
-	_dust.set_instance_color(i, Color(c.r * 0.50, c.g * 0.62, c.b * 0.80, c.a))
+	_dust.set_instance_color(i, Color(c.r * lit.x, c.g * lit.y, c.b * lit.z, c.a))
 	_dust.set_instance_custom_data(i, Color(now, life, grow, long))
 
 func puff(p: Vector3, count: int, speed: float, size: float, life: float, c := Color(WHITE, 0.7), gravity := 6.0) -> void:
@@ -781,8 +817,8 @@ func _move_camera(dt: float) -> void:
 			least = 8.2
 			pitch = 10.0
 		AuroraSim.Step.TRACKS:  # hay que leer las huellas
-			least = 10.0
-			pitch = 27.0
+			least = 10.5
+			pitch = 33.0
 		AuroraSim.Step.BLOCKS:
 			dir = Vector3(1, 0, -0.10).normalized()
 			var i := sim.room_now()

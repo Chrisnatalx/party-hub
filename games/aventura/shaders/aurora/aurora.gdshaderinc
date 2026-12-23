@@ -14,6 +14,21 @@ vec3 aurora_tone(vec2 p, float t) {
 vec3 aurora_on(vec3 w, vec3 n, float life) {
 	return aurora_tone(w.xz, TIME) * (0.35 + 0.65 * clamp(n.y, 0.0, 1.0)) * aurora * mix(0.15, 1.0, life);
 }
+uniform vec4 folk[8]; // dónde está cada persona; w = 1 si hay que verla
+// Trama fina: abre un hueco entre la cámara y cada personaje, para que ninguno quede tapado.
+bool covers(vec3 w, vec3 eye, vec2 frag) {
+	float open = 0.0;
+	for (int i = 0; i < 8; i++) {
+		if (folk[i].w > 0.5) {
+			vec3 to = folk[i].xyz - eye;
+			float t = dot(w - eye, to) / dot(to, to);
+			if (t > 0.0 && t < 1.0) {
+				open = max(open, smoothstep(2.1, 1.1, distance(w, eye + to * t)) * smoothstep(1.0, 0.96, t));
+			}
+		}
+	}
+	return fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715)))) < open;
+}
 // La bajada ocurre lejos del resto: ahí ya está todo despierto.
 float wake_at(vec3 w) {
 	return w.x > 2500.0 ? 0.92 : life_at(w);

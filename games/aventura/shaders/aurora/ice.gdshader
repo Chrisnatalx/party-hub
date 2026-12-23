@@ -19,7 +19,7 @@ void vertex() {
 	on = mix(NORMAL, wn, worldly);
 }
 void fragment() {
-	if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y)) {
+	if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y) || covers(w, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 view = normalize(CAMERA_POSITION_WORLD - w);

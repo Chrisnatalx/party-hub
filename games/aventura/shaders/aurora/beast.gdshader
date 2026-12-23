@@ -9,7 +9,7 @@ void vertex() {
 void fragment() {
 	vec3 col = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2));
 	float bare = step(7.5, UV.x);
-	ALBEDO = col * mix(0.45, 1.0, bare);
+	ALBEDO = col * mix(0.60, 1.0, bare);
 	ROUGHNESS = mix(0.95, clamp(UV2.x, 0.05, 1.0), bare);
 	SPECULAR = mix(0.15, 0.6, bare);
 	EMISSION = col * COLOR.a * 2.4 * eyes;

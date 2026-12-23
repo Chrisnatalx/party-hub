@@ -131,6 +131,8 @@ static func solids() -> Array:
 	for i in 900:
 		var p := Vector2(r.randf_range(-14, 480), r.randf_range(-23.5, 23.5))
 		var woods := p.x > 92.0 and p.x < 170.0
+		if p.x < 92.0 and i % 6 > 0 and absf(p.y - path_z(p.x)) < 12.0:  # la aldea, despejada
+			continue
 		if (p.x > 168.0 and p.x < 334.0) or absf(p.y - path_z(p.x)) < (3.4 if woods else 6.0) or (p.x > 338.0 and p.x < 456.0 and absf(p.y - path_z(p.x)) < 9.0):
 			continue
 		var free := p.distance_to(FIRE) > 11.0 and p.distance_to(START) > 8.0 and p.distance_to(PACK) > 11.0
@@ -142,7 +144,7 @@ static func solids() -> Array:
 			for q in row:
 				free = free and p.distance_to(q) > 4.4
 		for q in s:
-			free = free and p.distance_to(q[0]) > (6.2 if woods else 7.0) + (3.0 if q[3] == "house" else 0.0)
+			free = free and p.distance_to(q[0]) > (8.2 if woods else 8.0) + (3.0 if q[3] == "house" else 0.0)
 		if free:
 			s.append([p, r.randf_range(1.5, 2.1), r.randf_range(1.0, 1.4), "rock"] if i % 6 == 0 else [p, 0.75, 14.0, "fir"])
 	_solids = s

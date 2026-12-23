@@ -25,8 +25,8 @@ float deep(vec2 p) {
 void fragment() {
 	vec3 view = normalize(CAMERA_POSITION_WORLD - w);
 	float dist = distance(CAMERA_POSITION_WORLD, w);
-	float big = texture(noise_tex, (w.xz + w.y * vec2(0.45, 0.8)) * 0.017).r;
-	float mid = texture(noise_tex, (w.zx + w.y * vec2(0.45, 0.8)) * 0.09 + 0.3).r;
+	float big = tri(noise_tex, w, wn, 0.017).r;
+	float mid = tri(noise_tex, w + 3.3, wn, 0.09).r;
 	vec4 sc = texture(s_c, w.xz * 0.21);
 	vec4 sn = texture(s_n, w.xz * 0.21);
 	vec4 sn2 = texture(s_n, w.zx * 0.67 + 0.31);
@@ -46,7 +46,7 @@ void fragment() {
 	vec3 n = normalize(wn + vec3(bump.x, 0.0, bump.y) * 0.42);
 	float life = wake_at(w);
 	vec3 a = mix(vec3(0.80, 0.86, 0.95), vec3(0.96, 0.97, 1.0), sc.a) * mix(0.90, 1.02, mid);
-	a = mix(a, a * vec3(0.62, 0.74, 0.92), clamp(d0 * 0.9 + COLOR.r * 0.35, 0.0, 1.0));
+	a = mix(a, a * mix(vec3(0.66, 0.77, 0.93), vec3(0.24, 0.38, 0.62), clamp(d0, 0.0, 1.0)), clamp(d0 * 1.2 + COLOR.r * 0.35, 0.0, 1.0));
 	float rough = mix(0.72, 0.55, COLOR.r);
 	// roca en lo empinado
 	float steep = smoothstep(cliff + 0.06, cliff - 0.08, wn.y + (mid - 0.5) * 0.34 + (big - 0.5) * 0.2);
@@ -94,7 +94,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.45;
 	vec3 sky = aurora_on(w, n, life);
 	// la nieve devuelve luz desde adentro: nunca queda negra
-	glow += a * (vec3(0.010, 0.020, 0.044) + sky * 0.20) * (1.0 - COLOR.g * 0.8);
+	glow += a * (vec3(0.010, 0.020, 0.044) + sky * 0.11) * (1.0 - COLOR.g * 0.8);
 	glow += shine * (vec3(0.75, 0.88, 1.0) + sky * 2.0) * mix(0.8, 2.6, life);
 	EMISSION = glow + wave_light(life) * a * vec3(0.35, 1.2, 2.6);
 }

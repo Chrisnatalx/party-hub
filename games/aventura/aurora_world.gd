@@ -30,7 +30,9 @@ var _owner := {}  # cuadro del mapa -> cuadro del mundo que tiene ahora
 var _prints := {}  # cuadro del mundo -> pisadas que no se borran
 var _fresh := true
 var _last := {}  # quién -> dónde pisó por última vez, y con qué pie
+var folk := PackedVector4Array()  # para que nada los tape
 var _calm := 0.0
+var _parts := [[], [], []]  # lo que se ve caminando, en el circo y en la bajada: nunca a la vez
 var _blown := 0.0
 
 func build() -> void:
@@ -48,8 +50,11 @@ func build() -> void:
 	_frozen_lake()
 	_walls()
 	_summit()
+	_part(0)
 	_circus()
+	_part(1)
 	_slope()
+	_part(2)
 	_snowfall()
 	_dots.resize(DOTS * DOTS)
 	_map_img = Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_R8, _dots)
@@ -57,6 +62,18 @@ func build() -> void:
 	_snow.set_shader_parameter("trail", _map)
 	_snow.set_shader_parameter("trail_span", SPAN)
 	update(0.0, Vector3.ZERO, 8.0)
+
+## Anota en la parte `i` lo que se armó desde la última vez.
+func _part(i: int) -> void:
+	for n in get_children():
+		if n is GeometryInstance3D and n.visible and not n.has_meta("part") and not n.has_meta("fire"):
+			n.set_meta("part", i)
+			_parts[i].append(n)
+
+func _show_part(which: int) -> void:
+	for i in 3:
+		for n: GeometryInstance3D in _parts[i]:
+			n.visible = i == which
 
 func _at(p: Vector2, lift := 0.0) -> Vector3:
 	return AuroraMap.ground(p, lift)
@@ -160,14 +177,17 @@ func _land() -> void:
 	var none := func(_a: float, _b: float, _c: float) -> Color: return Color.BLACK
 	var hill := func(px: float, pz: float) -> float:
 		var edge := maxf(smoothstep(-48.0, -58.0, pz), maxf(smoothstep(44.0, 54.0, pz), maxf(smoothstep(-70.0, -80.0, px), smoothstep(570.0, 582.0, px))))
-		return AuroraMap.height(px, pz) - 1.4 * (1.0 - edge) + smoothstep(-130.0, -430.0, pz) * 190.0 * ridge(px, pz)
+		return AuroraMap.height(minf(px, 690.0), pz) - 1.4 * (1.0 - edge) + maxf(smoothstep(-130.0, -430.0, pz), 0.8 * smoothstep(860.0, 1350.0, px)) * 190.0 * ridge(px, pz)
 	x = -340.0
 	while x < 860.0:  # laderas de atrás; adelante baja al valle
 		_grid(x, x + 200.0, -210.0, -46.0, 4.0, hill, none, _snow)
 		_grid(x, x + 200.0, 42.0, 142.0, 5.0, hill, none, _snow)
 		x += 200.0
-	_grid(-900.0, 1600.0, -1010.0, -206.0, 10.0, hill, none, _snow)
+	_grid(-900.0, 1700.0, -1010.0, -200.0, 10.0, hill, none, _snow)
 	_grid(-340.0, -68.0, -50.0, 46.0, 8.0, hill, none, _snow)
+	_grid(576.0, 1692.0, -50.0, 46.0, 12.0, hill, none, _snow)
+	_grid(852.0, 1692.0, -214.0, -46.0, 12.0, hill, none, _snow)
+	_grid(852.0, 1692.0, 40.0, 460.0, 14.0, hill, none, _snow)
 
 func _busy(p: Vector2, r: float) -> bool:
 	for q in AuroraMap.near(p.x):
@@ -239,7 +259,7 @@ func _stones() -> void:
 	var a := AuroraModels.solid("rocks_a", 0.95, Color(1.25, 1.35, 1.55))
 	var b := AuroraModels.solid("rocks_b", 0.85, Color(1.1, 1.2, 1.35))
 	b.set_shader_parameter("yields", 0.0)
-	for m in [AuroraModels.ice(0.05, 1.3, false), AuroraModels.ice(0.0, 1.5, false, Color(0.42, 0.16, 0.80))]:
+	for m in [AuroraModels.ice(0.05, 2.4, false), AuroraModels.ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80))]:
 		m.set_shader_parameter("yields", 0.0)  # un bloque nunca se vuelve trama
 	var i := 0
 	for q in AuroraMap.solids():
@@ -276,6 +296,9 @@ func _fire(at: Vector3, size: float, energy: float, reach_: float, coals := true
 	var l := _glow(at + Vector3(0, 2.0, 0), Color(1.0, 0.52, 0.20), energy, reach_)
 	l.light_volumetric_fog_energy = 1.4
 	l.set_meta("full", energy)
+	for n in [f, c]:
+		if n != null:
+			n.set_meta("fire", true)  # los prende y apaga la vista
 	return [f, c, l]
 
 func light_fire(q: Array, amount: float, now: float) -> void:
@@ -524,7 +547,7 @@ func _slope() -> void:
 			var dir := Vector3(cos(b), sin(b), 0)
 			AuroraModels.shard(m, Vector3(cos(b) * 19.0, sin(b) * 15.0 - 1.0, 0), dir + Vector3(0, 0, 0.3 * sin(k * 2.0)), 1.9, 3.2 + 1.6 * sin(k * 1.7), 6, k)
 			AuroraModels.shard(m, Vector3(cos(b) * 19.0, sin(b) * 15.0 - 1.0, 0), Vector3(-sin(b), cos(b), 0), 1.6, 3.4, 6, k)
-		_put(m.commit(AuroraModels.ice(0.1, 1.7)), Transform3D(Basis(), FLIGHT + Vector3(0, AuroraMap.wave(at), -at)), self, 420.0)
+		_put(m.commit(AuroraModels.ice(0.1, 2.3)), Transform3D(Basis(), FLIGHT + Vector3(0, AuroraMap.wave(at), -at)), self, 420.0)
 
 # ---------------------------------------------------------------- nieve que cae
 
@@ -670,6 +693,7 @@ func update(dt: float, cam: Vector3, focus: float) -> void:
 		m.set_shader_parameter("gale", gale)
 		m.set_shader_parameter("focus_depth", focus)
 		m.set_shader_parameter("aurora", aurora)
+		m.set_shader_parameter("folk", folk)
 		m.set_shader_parameter("moon", MOON.normalized())
 	_sky_mat.set_shader_parameter("power", aurora)
 	_sky_mat.set_shader_parameter("haze", _blown * 0.85)
@@ -708,6 +732,7 @@ func mood(name: String, k: float) -> void:
 	gale = 0.7 + 1.1 * _blown
 	if name != _place:
 		_place = name
+		_show_part(1 if name == "arena" else (2 if name in ["ride", "storm"] else 0))
 		var fast: bool = name in ["ride", "storm"]
 		env.sdfgi_enabled = _ultra and not fast
 		# al cambiar el viento de golpe los copos saltan de lugar: se cambia sólo entre lugares
