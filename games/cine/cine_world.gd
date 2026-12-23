@@ -122,7 +122,7 @@ func _sky() -> void:
 	add_child(we)
 	sun.light_color = Color(1.0, 0.80, 0.54)
 	sun.light_energy = 6.4
-	sun.light_angular_distance = 0.6
+	sun.light_angular_distance = 0.3
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.2
 	sun.shadow_bias = 0.04
@@ -460,7 +460,7 @@ func _camp() -> void:
 	bed.multimesh = coals
 	bed.material_override = wood
 	add_child(bed)
-	var fire := CineProps.flames(9, Vector2(1.45, 2.15), 0.42, 0.95)
+	var fire := CineProps.flames(9, Vector2(1.45, 2.15), 0.42, 0.62)
 	fire.position = _at(ValleyMap.FIRE, 0.10)
 	add_child(fire)
 	_fire = _glow(_at(ValleyMap.FIRE, 1.3), Color(1.0, 0.47, 0.16), 4.5, 15.0)
@@ -533,6 +533,7 @@ func set_quality(level: int) -> void:
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_bounce_feedback = 0.45
 	env.sdfgi_energy = 1.1
+	_fill.light_energy = 0.34
 	env.volumetric_fog_enabled = level >= 1
 	env.ssao_enabled = level >= 1
 	env.ssil_enabled = _ultra

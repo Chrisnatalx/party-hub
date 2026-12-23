@@ -62,10 +62,10 @@ float grain_of(vec4 frag) {
 	return fract(52.9829189 * fract(dot(frag.xy, vec2(0.06711056, 0.00583715))));
 }
 // Trama fina: true = no dibujar.
-bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect, vec3 cam, vec3 w) {
-	return grain_of(frag) < smoothstep(0.18, 0.82, max(way_open(screen, depth, aspect), folk_open(cam, w)));
-}
-// Sin el hueco persona por persona: así lo usan los capítulos de la aventura.
 bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect) {
-	return grain_of(frag) < way_open(screen, depth, aspect);
+	return grain_of(frag) < smoothstep(0.18, 0.82, way_open(screen, depth, aspect));
+}
+// Igual, y además deja ver a cada persona por separado (hace falta el uniform `folk`).
+bool in_their_way(vec4 frag, vec2 screen, float depth, float aspect, vec3 cam, vec3 w) {
+	return grain_of(frag) < smoothstep(0.18, 0.82, max(way_open(screen, depth, aspect), folk_open(cam, w)));
 }
