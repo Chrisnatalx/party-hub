@@ -238,8 +238,8 @@ static func pearl() -> Mesh:
 static func fruit(kind := 0) -> Mesh:
 	return _once("fruit%d" % kind, func():
 		var k := MeshKit.new()
-		var main: Color = [Color("ff2f3c"), Color("2a6fff"), Color("ffc814")][kind]
-		var deep: Color = [Color("a80f3a"), Color("2a22b0"), Color("f07a0a")][kind]
+		var main: Color = [Color("ff2f3c"), Color("2a6fff"), Color("ffd61e")][kind]
+		var deep: Color = [Color("a80f3a"), Color("2a22b0"), Color("f0a800")][kind]
 		var tip: Color = [Color("ffd98a"), Color("a8f0ff"), Color("fff6b0")][kind]
 		var fat: Vector3 = [Vector3(0.56, 0.60, 0.56), Vector3(0.43, 0.76, 0.43), Vector3(0.82, 0.38, 0.82)][kind]
 		var mid := Vector3(0, 0.5, 0)
