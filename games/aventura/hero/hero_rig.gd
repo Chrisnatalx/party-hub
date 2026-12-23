@@ -125,8 +125,8 @@ func ride(h: AdventureBase.Hero, seat: Dictionary, sway: Vector2, beat: float, d
 	_show(far)
 
 func _show(far: float) -> void:
-	for k in DATA:
-		row[k] = motion.pal[k]
+	row = motion.pal.duplicate()  # copia entera: de a un hueso tardaba más
+	row.resize(WIDE)
 	var f := motion.face
 	row[DATA] = Vector3(f.x, f.y, f.z)
 	row[DATA + 1] = Vector3(f.w, motion.mouth.x, motion.mouth.y)
@@ -143,9 +143,10 @@ func _show(far: float) -> void:
 		body.transform = motion.chest * Transform3D(Basis(), -_rest[HeroMotion.CHEST])
 	if headpiece.get_child_count() > 0:
 		headpiece.transform = motion.head * Transform3D(Basis(), -_rest[HeroMotion.HEAD])
-	# la varita apunta adelante y un poco abajo de la mano; al tirar magia, para donde va el tiro
+	# la varita apunta adelante, un poco abajo y afuera de la mano (con el brazo doblado no tapa la cara); al tirar magia, para donde va el tiro
 	var hand: Transform3D = motion.hand[1]
-	wand.transform = hand * Transform3D(Basis(Vector3.RIGHT, 2.05 - 0.75 * smoothstep(0.0, 0.5, motion.cast)), Vector3(0, -0.02, 0.02))
+	var throws := smoothstep(0.0, 0.5, motion.cast)
+	wand.transform = hand * Transform3D(Basis(Vector3.UP, 0.6 * (1.0 - throws)) * Basis(Vector3.RIGHT, 2.05 - 0.75 * throws), Vector3(0, -0.02, 0.02))
 	tip = _root.transform * (wand.transform * Vector3(0, 0.62, 0))
 
 ## Varita: rama torcida, tiento de cuero y un cristal en bruto que la madera abraza.
