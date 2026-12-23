@@ -57,7 +57,7 @@ void fragment() {
 	float damp = max(smoothstep(0.55, 0.30, big) * (0.4 + 0.6 * way) * 0.7, mud);
 	float life = life_at(w);
 	vec3 a = c.rgb * mix(0.62, 1.10, smoothstep(0.1, 0.8, c.a)) * mix(1.0, 0.50, damp) * mix(0.78, 1.16, big) * (1.0 - 0.65 * COLOR.b);
-	a = mix(a, a * 0.36 + vec3(0.006, 0.008, 0.007), water);
+	a = mix(a, a * 0.45 + vec3(0.020, 0.030, 0.034), water);
 	ALBEDO = mood_of(a, life);
 	vec3 nm = vec3(n.rg, 1.0);
 	vec2 rip = vec2(texture(noise_tex, w.xz * 0.55 + TIME * 0.035).r, texture(noise_tex, w.zx * 0.60 - TIME * 0.03).r) - 0.5;

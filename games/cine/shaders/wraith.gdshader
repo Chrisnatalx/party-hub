@@ -27,7 +27,7 @@ void fragment() {
 	float n = texture(noise_tex, vec2(UV.x * 1.5 + root.y * 0.10, root.y * 0.42 - t * 0.16)).r * 0.6 + texture(noise_tex, vec2(UV.x * 4.0, root.y * 1.1 - t * 0.33)).r * 0.4;
 	n = smoothstep(0.26, 0.74, n);
 	float eat = up * 1.02 + hem * hem * 0.38 - 0.10;
-	vec2 face = (root.xy - vec2(0.0, 1.53)) / vec2(0.36, 0.24); // la capucha queda abierta: se ven los ojos
+	vec2 face = (root.xy - vec2(0.0, 1.53)) / vec2(0.31, 0.17); // la capucha queda abierta: se ven los ojos
 	eat += smoothstep(1.25, 0.75, length(face)) * step(0.05, root.z) * smoothstep(0.0, 0.2, up) * 1.5;
 	ALPHA = clamp((n - eat) / max(fwidth(n), 0.03) * 0.6 + 0.5, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.4;

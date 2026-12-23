@@ -214,9 +214,9 @@ static func wraith() -> MultiMesh:
 static func eyes() -> Mesh:
 	return _once("eyes", func():
 		var k := MeshKit.new()
-		k.paint(Color("08060e"), 0.9).ball(Vector3(0, 1.50, 0.30), Vector3(0.33, 0.27, 0.22), 16, 10)  # el hueco de la capucha
+		k.paint(Color.BLACK, 1.0).ball(Vector3(0, 1.51, 0.22), Vector3(0.32, 0.25, 0.23), 16, 10)  # el hueco de la capucha
 		for sg in [-1.0, 1.0]:
-			k.xf = Transform3D(Basis(Vector3.BACK, sg * -0.38), Vector3(sg * 0.155, 1.53, 0.50))
+			k.xf = Transform3D(Basis(Vector3.BACK, sg * -0.38), Vector3(sg * 0.145, 1.53, 0.43))
 			k.paint(Color("ffc24a"), 0.2, 0.0, 1.0).ball(Vector3.ZERO, Vector3(0.105, 0.058, 0.04), 14, 8)
 			k.paint(Color("1a0c04"), 0.2).ball(Vector3(0, 0, 0.022), Vector3(0.017, 0.050, 0.026), 8, 6)
 		k.xf = Transform3D.IDENTITY
