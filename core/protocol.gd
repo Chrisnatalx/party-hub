@@ -35,6 +35,13 @@ static func parse(text: String) -> Dictionary:
 			if typeof(game) != TYPE_STRING or game.is_empty():
 				return {}
 			return {"t": "start", "game": game}
+		"pause":
+			return {"t": "pause"}
+		"menu":
+			var what = data.get("do", "")
+			if typeof(what) != TYPE_STRING or not what in ["resume", "restart", "leave"]:
+				return {}
+			return {"t": "menu", "do": what}
 		"ping":
 			return {"t": "ping"}
 	return {}

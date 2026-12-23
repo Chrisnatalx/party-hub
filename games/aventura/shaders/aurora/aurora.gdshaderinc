@@ -8,7 +8,7 @@ vec3 aurora_tone(vec2 p, float t) {
 	float a = textureLod(noise_tex, p * 0.0042 + vec2(t * 0.0060, -t * 0.0032), 0.0).r;
 	float b = textureLod(noise_tex, p * 0.0090 + vec2(-t * 0.0085, t * 0.0050) + 0.4, 0.0).r;
 	float band = smoothstep(0.40, 0.62, a) * (0.55 + 0.9 * smoothstep(0.35, 0.7, b));
-	return mix(vec3(0.10, 0.95, 0.55), vec3(0.52, 0.22, 1.0), smoothstep(0.42, 0.66, b)) * band;
+	return mix(vec3(0.14, 0.72, 0.62), vec3(0.42, 0.30, 1.0), smoothstep(0.42, 0.66, b)) * band;
 }
 // Luz que cae de arriba sobre una cara con normal `n` (del mundo).
 vec3 aurora_on(vec3 w, vec3 n, float life) {

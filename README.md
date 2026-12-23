@@ -37,7 +37,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 | G | En Carreras, Bosque y La magia dormida: cambiar la calidad gráfica (Alta, Media, Baja) |
 | F | En Carreras, Bosque y La magia dormida: mostrar u ocultar los FPS |
 | Enter | Empezar el último juego elegido, con 1/2/3/4/5 o desde el celular del anfitrión (al abrir, Arena) |
-| Esc | Cortar la partida y volver al lobby |
+| Esc | Pausa: seguir, empezar de nuevo, volver al inicio o salir del programa. En el inicio, salir. También se pausa con el botón **❚❚** del celular (cualquiera que esté jugando) |
 | Tab | Probar otra dirección IP (si el QR no conecta) |
 | F11 o Alt+Enter | Pantalla completa (entrar y salir) |
 
@@ -76,7 +76,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
   | **A** | Saltar; mantenido, planear | Subir | Pirueta |
   | **B** | Magia | Bucear | Fuego |
 
-  Guarda solo al terminar cada misión (en la PC, para todo el grupo): otro día se elige **Continuar**, aunque jueguen otras personas. Cortar con Esc no borra lo guardado. F muestra los FPS y G cambia la calidad (Ultra, Alta, Media, Baja); si la PC no llega baja sola, y recuerda la última.
+  Guarda solo al terminar cada misión (en la PC, para todo el grupo): otro día se elige **Continuar**, aunque jueguen otras personas. Volver al inicio desde la pausa no borra lo guardado. F muestra los FPS y G cambia la calidad (Ultra, Alta, Media, Baja); si la PC no llega baja sola, y recuerda la última.
 
 - **Bosque encantado**: supervivencia en equipo, de 1 a 8. Un círculo de luz cruza el bosque y hay que moverse con él: afuera se pierde vida. Vienen cada vez más bichos, la luz frena en 3 oleadas y al final espera el **Rey Tronco**. Una partida entera dura unos 6 minutos.
 

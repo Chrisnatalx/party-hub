@@ -4,56 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#14162b">
+  <meta name="theme-color" content="#0b0d1f">
   <title>Party Hub</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="sky" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="status" hidden></div>
 
   <section id="view-join" class="view" hidden>
-    <h1>Party Hub</h1>
-    <form id="join-form">
+    <h1 class="logo">Party Hub</h1>
+    <p class="soft">Tu celular es el joystick</p>
+    <form id="join-form" class="card">
       <input id="name" maxlength="12" placeholder="Tu nombre" autocomplete="off" required>
-      <button id="join-btn" type="submit">Entrar</button>
+      <button id="join-btn" class="main-btn" type="submit">Entrar</button>
     </form>
   </section>
 
   <section id="view-waiting" class="view" hidden>
-    <div class="me-badge"><span class="dot"></span><span id="me-name"></span></div>
-    <p id="waiting-text">Esperando a que el anfitrión elija un juego…</p>
+    <div class="me-badge"><span class="dot" id="me-dot"></span><span id="me-name"></span></div>
+    <p id="waiting-text" class="soft">Esperando a que el anfitrión elija un juego<span class="dots"><i>.</i><i>.</i><i>.</i></span></p>
     <div id="host-controls" hidden>
-      <p>Sos el anfitrión ★ Elegí un juego:</p>
+      <p class="soft"><b class="star">★</b> Elegís vos: tocá un juego</p>
       <div id="game-list"></div>
     </div>
     <ul id="player-list"></ul>
   </section>
 
   <section id="view-pad" class="view" hidden>
-    <div id="pad-left"><div id="stick-base" hidden><div id="stick-knob"></div></div><span class="hint">Mové acá</span></div>
-    <div id="pad-msg"></div>
-    <div id="pad-right">
-      <button id="btn-b" class="pad-btn" hidden>B</button>
-      <button id="btn-a" class="pad-btn">A</button>
+    <div id="pad-left">
+      <div id="stick-ghost"><b></b></div>
+      <div id="stick-base" hidden><div id="stick-knob"></div></div>
     </div>
+    <div id="pad-right">
+      <button id="btn-b" class="pad-btn" data-key="B" hidden><span>B</span></button>
+      <button id="btn-a" class="pad-btn" data-key="A"><span>A</span></button>
+    </div>
+    <div id="pad-top">
+      <div id="pad-who"><span class="dot"></span><b id="pad-name"></b><small id="pad-role"></small></div>
+      <button id="btn-pause" aria-label="Pausa"><i></i><i></i></button>
+    </div>
+    <div id="pad-msg"></div>
     <div id="team-bar" hidden></div>
+    <div id="pause" hidden>
+      <h2>Pausa</h2>
+      <div class="rows">
+        <button data-do="resume" class="main-btn">Seguir jugando</button>
+        <button data-do="restart" class="ghost-btn">Empezar de nuevo</button>
+        <button data-do="leave" class="ghost-btn">Volver al inicio</button>
+      </div>
+    </div>
   </section>
 
   <section id="view-result" class="view" hidden>
+    <div id="medal"></div>
     <h1 id="result-text"></h1>
   </section>
 
   <section id="view-full" class="view" hidden>
     <h1>Sala llena</h1>
-    <p>Ya hay 8 jugadores. Esperá a que alguien salga.</p>
+    <p class="soft">Ya hay 8 jugadores. Esperá a que alguien salga.</p>
   </section>
 
   <section id="view-wait-next" class="view" hidden>
     <h1>Partida en curso</h1>
-    <p>Entrás en la próxima.</p>
+    <p class="soft">Entrás en la próxima<span class="dots"><i>.</i><i>.</i><i>.</i></span></p>
   </section>
 
-  <div id="rotate">Girá el celular ↻</div>
+  <div id="rotate"><div class="phone"></div><span>Girá el celular</span></div>
   <script src="app.js"></script>
 </body>
 </html>

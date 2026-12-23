@@ -36,7 +36,10 @@ var _core := MeshInstance3D.new()
 var _rear := [0.0, 0.0]
 var _nod := [Vector2.ZERO, Vector2.ZERO]
 var _sag := 0.0
-var _gone := 0.0
+var _gape := 0.0
+var _fan: Array = []  # [borde, relleno]
+var _lean := 0.0
+var _steps: Array = [[0.0, -1.0, 0.0], [0.0, -1.0, 0.0], [0.0, -1.0, 0.0], [0.0, -1.0, 0.0]]
 var _dust: MultiMesh
 var _dust_mat: ShaderMaterial
 var _dust_i := 0
@@ -76,13 +79,16 @@ func setup(p_sim: AuroraSim, p_world: AdventureWorld) -> void:
 		for q in AuroraMap.cells(i, "o"):
 			var c := AuroraMap.cell(i, q)
 			var at := Vector3(c.x, AuroraMap.FLOOR, c.y)
-			_sockets.append([_node(AuroraModels.socket(false), at), _node(AuroraModels.socket(true), at), i, q, null])
+			var warm := world._glow(at + Vector3(0, 0.9, 0), Color(1.0, 0.70, 0.30), 1.5, 4.5)
+			_sockets.append([_node(AuroraModels.socket(false), at), _node(AuroraModels.socket(true), at), i, q, null, warm])
+			warm.light_specular = 0.2
 	for i in AuroraMap.BELLS:
 		var p := AuroraMap.bell(i)
 		var d := p - AuroraMap.LAKE
-		var n := _node(AuroraModels.bell(), AuroraMap.ground(p + d.normalized() * 0.6, 3.25))
-		n.rotation.y = atan2(d.x, d.y)
-		n.scale = Vector3.ONE * 1.12
+		var size := AuroraWorld.bell_size(i)
+		var n := _node(AuroraModels.bell(), AuroraMap.ground(p + d.normalized() * 0.6, 3.25 * size))
+		n.rotation.y = AuroraWorld.bell_turn(i)
+		n.scale = Vector3.ONE * 1.18 * size
 		var c := MeshInstance3D.new()
 		c.mesh = AuroraModels.clapper()
 		n.add_child(c)
@@ -92,6 +98,7 @@ func setup(p_sim: AuroraSim, p_world: AdventureWorld) -> void:
 		var l := OmniLight3D.new()
 		l.omni_range = 7.0
 		l.light_energy = 2.4
+		l.light_specular = 0.15
 		o.add_child(l)
 		_orbs.append([o, l])
 	var body := MeshInstance3D.new()
@@ -165,6 +172,8 @@ func _shade(n: MeshInstance3D, mat: Material) -> void:
 func _pose_beast(n: MeshInstance3D, key: String, v: Variant) -> void:
 	n.set_instance_shader_parameter(key, v)
 	n.get_meta("shade").set_instance_shader_parameter(key, v)
+	if n.has_meta("more"):  # lo que va encima: la montura
+		n.get_meta("more").set_instance_shader_parameter(key, v)
 
 ## Lobo listo para moverse: {root, body, phase, run, yaw}.
 func _wolf(coat: int, pup: bool) -> Dictionary:
@@ -182,7 +191,10 @@ func _mount(c: Color) -> Dictionary:
 	var w := _wolf(_bodies.size() % 4, false)
 	var s := MeshInstance3D.new()
 	s.mesh = AuroraModels.saddle(c)
+	s.material_override = AuroraModels.shader("beast", {"hip": 1.0})
+	s.layers = 3
 	w.root.add_child(s)
+	w.body.set_meta("more", s)
 	return w
 
 func _setup_camera() -> void:
@@ -270,6 +282,7 @@ func draw(dt: float) -> void:
 		var h: AdventureBase.Hero = sim.heroes[i] if i < sim.heroes.size() else null
 		folk.append(Vector4(h.p.x, h.p.y + 1.1, h.p.z, 1.0) if h != null and not sim.flying() and tour < 0.0 and (sim.step != AuroraSim.Step.SLED or sim.sled_mode == "push") else Vector4.ZERO)
 	_w().folk = folk
+	_w().ahead_x = sim.center.x
 	world.update(dt, camera.position, reach if not sim.flying() and not sim.in_arena() and tour < 0.0 else 0.0)
 	world.trample(sim.heroes)
 	world.show_crystal(_end)
@@ -349,7 +362,7 @@ func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	_pose_beast(w.body, "hang", hang)
 	var root: Node3D = b.root
 	root.visible = d.visible
-	root.transform = Transform3D(d.basis.orthonormalized() * 1.25, d.position + d.basis * Vector3(0, 1.44 + 0.03 * sin(w.phase - 0.6) * (1.0 - air), -0.08))
+	root.transform = Transform3D(d.basis.orthonormalized() * 1.25, d.position + d.basis * Vector3(0, 1.42 + 0.10 * sin(w.phase - 0.09) * lerpf(1.0, 0.75, air), -0.08))
 	_sit(h, "lobo", w.phase, dt)
 	if h.f.y <= 0.02 and d.visible:
 		for i in 2:
@@ -456,6 +469,8 @@ func _draw_blocks(dt: float) -> void:
 		var lit: bool = show_ and sim.blocks[q[2]].any(func(b): return b.set and b.at == q[3])
 		q[0].visible = show_ and not lit
 		q[1].visible = lit
+		q[5].visible = show_ and not lit
+		q[5].light_energy = 1.5 + 0.7 * sin(now * 2.6)
 		if lit and q[4] == null:
 			q[4] = world._glow(q[0].position + Vector3(0, 2.2, 0), Color(0.35, 1.0, 0.75), 6.0, 13.0)
 			q[4].light_volumetric_fog_energy = 3.0
@@ -612,29 +627,36 @@ func _draw_pack(dt: float) -> void:
 func _make_boss() -> void:
 	add_child(_boss)
 	_beast.mesh = AuroraModels.colossus()
-	_beast.extra_cull_margin = 4.0
+	_beast.extra_cull_margin = 6.0
 	_boss.add_child(_beast)
-	_pelts.append([_beast, AuroraModels.HIP, 0.13])
-	_shade(_beast, AuroraModels.shader("beast", {"hip": AuroraModels.HIP}))
-	var f := MeshInstance3D.new()
-	f.mesh = AuroraModels.fringe()
-	_boss.add_child(f)
-	_head.position = Vector3(0, 1.32, 0.86) * AuroraModels.HIP
+	_pelts.append([_beast, AuroraModels.HIP, 0.12])
+	_shade(_beast, AuroraModels.shader("beast", {"hip": AuroraModels.HIP, "giant": 1.0}))
+	for line in [true, false]:
+		var fan := _node(AuroraModels.fan(AuroraSim.CONE, line), Vector3.ZERO)
+		fan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fan.visible = false
+		_fan.append(fan)
+	_head.position = AuroraModels.NECK * AuroraModels.HIP
 	_boss.add_child(_head)
 	for i in 3:
-		var n := MeshInstance3D.new()
-		n.mesh = AuroraModels.armor(i)
-		(_head if i == 0 else _boss).add_child(n)
-		n.layers = 3
-		_armor.append(n)
+		var row := []
+		var many := AuroraModels.plates(i)
+		for j in many.size():
+			var n := MeshInstance3D.new()
+			n.mesh = AuroraModels.plate(i, j)
+			n.layers = 3
+			n.position = many[j][0] * AuroraModels.HIP - (_head.position if i == 0 else Vector3.ZERO)
+			(_head if i == 0 else _boss).add_child(n)
+			row.append({"node": n, "home": n.position, "on": 1.0, "fall": -1.0, "at": Transform3D.IDENTITY, "v": Vector3.ZERO, "spin": Vector3.UP})
+		_armor.append(row)
 	var l := OmniLight3D.new()  # sólo para él: que el pelo y el hielo se lean contra la montaña
 	l.light_color = Color("ffd9b0")
 	l.light_energy = 3.2
-	l.omni_range = 26.0
+	l.omni_range = 32.0
 	l.omni_attenuation = 0.6
 	l.light_cull_mask = 2
 	l.light_volumetric_fog_energy = 0.0
-	l.position = Vector3(-7.0, 9.0, 13.0)
+	l.position = Vector3(-9.0, 13.0, 14.0)
 	_boss.add_child(l)
 	_core.mesh = AuroraModels.core()
 	add_child(_core)
@@ -662,46 +684,50 @@ func _draw_boss(dt: float) -> void:
 				var a := _rng.randf() * TAU
 				dust(c + Vector3(cos(a) * 5.0, 0.2, sin(a) * 6.0), Vector3(cos(a) * 3.0, _rng.randf_range(4, 9), sin(a) * 3.0), 0.8, 1.2, Color(WHITE, 0.7), 8.0, 0.6, 1.6)
 	# antes de pisar se para en las patas de atrás
-	var stomp: bool = sim.boss_mode == "hunt" and sim.breath.is_empty() and (sim._attacks + 1) % 3 == 1 and sim._next_attack < 1.0
-	var roar: bool = sim.boss_mode == "wake" and sim.boss_t > 3.2
-	var rear: float = spring(_rear, 0.34 if stomp else (0.12 if roar else 0.0), 120.0 if not stomp else 34.0, 12.0, dt)
-	_sag = lerpf(_sag, 1.0 if open or won else 0.0, 1.0 - exp(-4.0 * dt))
-	var look := Vector2(0.18 * sin(now * 0.6), 0.05 * sin(now * 0.9))
+	var stomp: bool = sim.boss_mode == "hunt" and sim.breath.is_empty() and (sim._attacks + 1) % 3 == 1 and sim._next_attack < 1.1
+	var roar: bool = sim.boss_mode == "wake" and sim.boss_t > 3.0
+	var rear: float = spring(_rear, 1.0 if stomp else (0.25 if roar else 0.0), 22.0 if stomp else 150.0, 9.0 if stomp else 17.0, dt)
+	_sag = lerpf(_sag, 1.0 if open or won else 0.0, 1.0 - exp(-(5.0 if open else 2.2) * dt))
+	var look := Vector2(0.20 * sin(now * 0.6), 0.04 * sin(now * 0.9) - 0.06)
+	var gape := 0.12 + 0.06 * sin(now * 1.7)
 	if not sim.breath.is_empty():
-		look = Vector2(clampf(atan2(cos(sim.breath.a), sin(sim.breath.a)), -1.0, 1.0), -0.10 if sim.blowing() else 0.42)
-	elif open:
-		look = Vector2(0.10 * sin(now * 2.2), -0.42)
+		look = Vector2(clampf(atan2(cos(sim.breath.a), sin(sim.breath.a)), -1.0, 1.0), -0.22 if sim.blowing() else 0.34)
+		gape = 1.0 if sim.blowing() else 0.75
+	elif open:  # rendido: la cabeza echada atrás deja el pecho a la vista
+		look = Vector2(0.16 * sin(now * 1.6), 0.42 + 0.05 * sin(now * 2.7))
+		gape = 0.45
 	elif roar or won:
-		look = Vector2(0.0, 0.35 if roar else -0.15 + 0.1 * sin(now * 1.3))
+		look = Vector2(0.0, 0.30 if roar else -0.12 + 0.06 * sin(now * 1.3))
+		gape = 1.0 if roar else 0.0
 	spring(_nod, look, 46.0, 9.0, dt)
+	_gape = lerpf(_gape, gape, 1.0 - exp(-7.0 * dt))
 	var hip := AuroraModels.HIP
-	var legs := Vector3(0, 0, -0.70 * hip)
-	var tilt := Basis(Vector3.RIGHT, -rear + 0.16 * _sag)
-	var low := -1.25 * _sag - 10.0 * (1.0 - rise) + 0.05 * sin(now * 1.7)
+	var legs := Vector3(0, 0, -0.80 * hip)
+	var tilt := Basis(Vector3.RIGHT, -0.42 * rear) * Basis(Vector3.BACK, _lean)
+	var low := -0.30 * hip * _sag - 3.1 * hip * (1.0 - rise) + 0.03 * sin(now * 1.5)
 	_boss.transform = Transform3D(tilt, c + Vector3(0, low, 0) + legs - tilt * legs)
-	var walk := absf(sim.boss_x - _gone) / maxf(dt, 0.001)
-	_gone = sim.boss_x
-	_pose_beast(_beast, "gait", Vector4(now * 2.4, clampf(walk * 0.10, 0.0, 0.16), _nod[0].x, _nod[0].y))
+	_walk_boss(dt, c, rise >= 1.0 and rear < 0.2)
+	_pose_beast(_beast, "gait", Vector4(now * 1.5, 0.0, _nod[0].x, _nod[0].y))
+	_pose_beast(_beast, "hang", Vector3(clampf(rear, 0.0, 1.2), _sag, _gape))
 	_head.rotation = Vector3(-_nod[0].y, _nod[0].x, 0)
-	for i in 3:
-		var n: MeshInstance3D = _armor[PIECES[i]]
-		var left := 1.0 if i > sim.boss_phase else (0.0 if i < sim.boss_phase or open else 1.0)
-		if won:
-			left = 0.0
-		n.visible = left > 0.0
-		var heat := 0.0
-		if i == sim.boss_phase and not open:
-			heat = clampf(1.0 - sim.ice / sim.ice_max, 0.0, 1.0)
-			if _rng.randf() < dt * 30.0 * heat:  # chorrea
-				spark((_boss.transform * (Vector3(_rng.randf_range(-0.7, 0.7), 1.5, _rng.randf_range(-0.4, 1.2)) * hip)), Vector3(0, -1, 0), 0.10, 0.9, Color("a8e0ff"), 9.0, 0.2)
-		n.set_instance_shader_parameter("heat", heat)
+	_draw_plates(dt, open, won)
 	if _core.visible:
-		var p: Vector3 = _boss.transform * (_head.position + _head.basis * (Vector3(0, 0.30, 0.74) * hip))  # en la frente, entre los cuernos
-		_core.position = _core.position.lerp(p, 1.0 - exp(-12.0 * dt)) if _core.position.distance_to(p) < 8.0 else p
-		_core.scale = Vector3.ONE * (1.6 + 0.14 * sin(now * 8.0))
+		var p: Vector3 = _boss.transform * (AuroraModels.CHEST * hip)
+		_core.position = p
+		_core.rotation = Vector3(0, 0, sin(now * 0.7) * 0.3)
+		_core.scale = Vector3.ONE * (1.75 + 0.22 * pow(maxf(0.0, sin(now * 5.0)), 3.0)) * smoothstep(0.0, 0.5, sim.boss_t)
 		if _rng.randf() < dt * 26.0:
 			spark(p + _jit(1.0) + Vector3(0, 0, 0.8), Vector3(0, 1.4, 0), 0.2, 0.8, Color("ff9ae0"))
-	var mouth: Vector3 = _boss.transform * (_head.position + _head.basis * (Vector3(0, -0.42, 1.0) * hip))
+	var mouth: Vector3 = _boss.transform * (_head.position + _head.basis * (Vector3(0, -0.24, 0.98) * hip))
+	if sim.breath.is_empty() and rise >= 1.0 and fmod(now, 4.19) < 1.1 and _rng.randf() < dt * 26.0:  # aliento
+		var d := (_boss.transform.basis * _head.basis * Vector3(0, -0.25, 1.0)).normalized()
+		dust(mouth + _jit(0.3), d * _rng.randf_range(2.5, 4.5), 0.45, 1.9, Color(WHITE, 0.30), -0.25, 1.1, 3.2)
+	var warns: bool = not sim.breath.is_empty() and not sim.blowing()
+	for i in 2:  # el borde aparece entero y el relleno avanza: cuando llega, sopla
+		var full := clampf(sim.breath.t / AuroraSim.INHALE, 0.05, 1.0) if warns and i == 1 else 1.0
+		_fan[i].visible = warns
+		if warns:
+			_fan[i].transform = Transform3D(Basis(Vector3.UP, -float(sim.breath.a)).scaled_local(Vector3.ONE * 27.0 * full), AuroraMap.ground(sim.boss_at(), 0.14))
 	if not sim.breath.is_empty():
 		var a: float = sim.breath.a
 		if not sim.blowing():  # junta aire: la nieve va hacia la boca y se marca el abanico
@@ -717,7 +743,9 @@ func _draw_boss(dt: float) -> void:
 			for i in 9:
 				if _rng.randf() < dt * 60.0:
 					var d := Vector2.from_angle(a + _rng.randf_range(-0.9, 0.9) * AuroraSim.CONE)
-					dust(mouth + _jit(0.5), Vector3(d.x * 26.0, -4.6 + _rng.randf_range(-1.5, 1.5), d.y * 26.0), 0.8, 0.95, Color(0.80, 0.93, 1.0, 0.55), 0.0, 0.35, 2.6, 0.8)
+					dust(mouth + _jit(0.5), Vector3(d.x * 24.0, -9.0 + _rng.randf_range(-3.0, 3.0), d.y * 24.0), 0.8, 0.80, Color(0.80, 0.93, 1.0, 0.55), 0.0, 0.35, 2.6, 0.8)
+					if i < 5:  # y al ras del piso, que es donde congela
+						dust(AuroraMap.ground(sim.boss_at() + d * _rng.randf_range(7.0, 24.0), 0.5), Vector3(d.x * 14.0, 0.4, d.y * 14.0), 0.7, 0.5, Color(0.88, 0.96, 1.0, 0.60), 0.0, 0.2, 1.8, 0.8)
 			_shake = maxf(_shake, 0.25)
 	for q in sim.waves:  # la nieve se levanta en un aro
 		for i in 5:
@@ -728,6 +756,98 @@ func _draw_boss(dt: float) -> void:
 					dust(AuroraMap.ground(p, 0.15), Vector3(cos(a) * 3.0, _rng.randf_range(2.2, 3.6), sin(a) * 3.0), 0.45, 0.55, Color(WHITE, 0.75), 9.0, 0.8, 1.2)
 	if won and _rng.randf() < dt * 2.0:
 		dust(mouth, Vector3(0, 0.6, 2.0), 0.5, 2.0, Color(WHITE, 0.3), -0.1, 0.8, 2.4)
+
+## Cada pata queda clavada en la nieve hasta que el cuerpo se aleja; entonces da un paso y pisa.
+func _walk_boss(dt: float, c: Vector3, steps: bool) -> void:
+	var feet := Vector4.ZERO
+	var lift := Vector4.ZERO
+	var busy := _steps.any(func(q): return q[1] >= 0.0)
+	for i in 4:
+		var q: Array = _steps[i]  # [dónde apoya, avance del paso, de dónde salió]
+		if absf(q[0] - sim.boss_x) > 4.0 or not steps:
+			q[0] = sim.boss_x
+			q[1] = -1.0
+		var off: float = sim.boss_x - q[0]
+		if q[1] < 0.0 and not busy and absf(off) > 0.55:
+			busy = true
+			q[1] = 0.0
+			q[2] = q[0]
+		if q[1] >= 0.0:
+			q[1] += dt / 0.55
+			var t := minf(1.0, q[1])
+			q[0] = lerpf(q[2], sim.boss_x + signf(off) * 0.45, smoothstep(0.1, 0.9, t)) if t < 1.0 else q[0]
+			lift[i] = 0.85 * sin(PI * t)
+			if q[1] >= 1.0:
+				q[1] = -1.0
+				var at := c + Vector3(q[0] - sim.boss_x + (1.08 if i % 2 == 0 else -1.08) * AuroraModels.HIP * (1.0 if i < 2 else 0.55), 0.2, (0.8 if i < 2 else -0.75) * AuroraModels.HIP)
+				puff(at, 9, 3.4, 0.5, 0.8, Color(WHITE, 0.6))
+				shake(0.05)
+		feet[i] = q[0] - sim.boss_x
+	var hold := absf(lift.x) - absf(lift.y)
+	_lean = lerpf(_lean, clampf(hold * -0.05, -0.05, 0.05), 1.0 - exp(-4.0 * dt))
+	_pose_beast(_beast, "feet", feet)
+	_pose_beast(_beast, "lift", lift)
+
+## El hielo se va por placas: la que se derrite se suelta, cae, rebota y se hunde.
+func _draw_plates(dt: float, open: bool, won: bool) -> void:
+	var melted := clampf(1.0 - sim.ice / sim.ice_max, 0.0, 1.0)
+	for i in 3:
+		var row: Array = _armor[PIECES[i]]
+		for j in row.size():
+			var q: Dictionary = row[j]
+			var n: MeshInstance3D = q.node
+			var part := (j + 1.0) / (row.size() + 1.0)
+			var there := i > sim.boss_phase
+			var heat := 0.0
+			if i == sim.boss_phase and not open:
+				there = melted < part
+				heat = clampf((melted - part + 0.45) / 0.45, 0.0, 1.0) if there else 0.0
+			if won:
+				there = false
+			if not there and q.on > 0.5 and q.fall < 0.0:  # se suelta
+				q.fall = 0.0
+				q.at = n.global_transform
+				var away: Vector3 = (q.at.origin - _boss.transform * Vector3(0, 1.4 * AuroraModels.HIP, 0)).normalized()
+				q.v = Vector3(away.x * 3.5, 2.0 + _rng.randf() * 2.0, 2.5 + maxf(0.0, away.z) * 3.0)
+				q.spin = Vector3(_rng.randf_range(0.6, 2.2), _rng.randf_range(-1, 1), _rng.randf_range(-1.6, 1.6))
+				n.top_level = true
+				burst(q.at.origin, 22, 7.0, 0.22, 0.8, Color("a8e0ff"), 9.0)
+				puff(q.at.origin, 6, 3.0, 0.6, 0.9, Color(WHITE, 0.5), 2.0)
+			if q.fall >= 0.0:
+				q.fall += dt
+				var t: Transform3D = q.at
+				q.v.y -= 16.0 * dt
+				t.origin += q.v * dt
+				if q.spin.length() > 0.05:
+					t.basis = t.basis.rotated(q.spin.normalized(), q.spin.length() * dt)
+				var floor_ := AuroraMap.height(t.origin.x, t.origin.z) + 0.35
+				if t.origin.y < floor_ and q.v.y < 0.0:
+					if q.v.y < -4.0:
+						puff(Vector3(t.origin.x, floor_, t.origin.z), 12, 5.0, 0.5, 0.8, Color(WHITE, 0.7))
+						shake(0.10)
+					t.origin.y = floor_
+					q.v = Vector3(q.v.x * 0.45, -q.v.y * 0.22, q.v.z * 0.45)
+					q.spin *= 0.4
+				q.at = t
+				var gone := smoothstep(1.6, 3.0, q.fall)
+				t.origin.y -= gone * 1.6
+				n.global_transform = t.scaled_local(Vector3.ONE * (1.0 - 0.6 * gone))
+				heat = maxf(0.0, 0.6 - q.fall * 1.5)  # al caer se enfría
+				q.on = 0.0
+				if q.fall > 3.0:
+					q.fall = -1.0
+					n.top_level = false
+					n.visible = false
+			elif there:
+				q.on = minf(1.0, q.on + dt * 1.6)  # si se vuelve a helar, crece
+				n.visible = true
+				n.transform = Transform3D(Basis().scaled(Vector3.ONE * lerpf(0.05, 1.0, smoothstep(0.0, 1.0, q.on)) * (1.0 - 0.14 * heat)), q.home)
+				if heat > 0.1 and _rng.randf() < dt * 7.0 * heat:  # chorrea
+					spark(n.global_position + _jit(0.8), Vector3(0, -1, 0), 0.10, 0.9, Color("a8e0ff"), 9.0, 0.2)
+			else:
+				q.on = 0.0
+				n.visible = false
+			n.set_instance_shader_parameter("heat", heat)
 
 func _ambient(dt: float) -> void:
 	if tour >= 0.0:
@@ -822,11 +942,11 @@ func _move_camera(dt: float) -> void:
 				var k := smoothstep(22.0, 11.0, absf(c.x - mid.x))
 				c = c.lerp(Vector3(mid.x - 0.6, AuroraMap.FLOOR, mid.y), 0.75 * k)
 				least = lerpf(11.0, 14.5 + 0.9 * rows.size(), k)
-				pitch = lerpf(20.0, 40.0, k)
+				pitch = lerpf(18.0, 35.0, k)
 		AuroraSim.Step.BELLS:
 			var k := smoothstep(26.0, 14.0, absf(c.x - AuroraMap.LAKE.x))
 			c = c.lerp(AuroraMap.ground(AuroraMap.LAKE), 0.72 * k)
-			least = lerpf(9.0, 21.0, k)
+			least = lerpf(9.0, 23.5, k)
 			pitch = lerpf(16.0, 27.0, k)
 		AuroraSim.Step.SLED:
 			c = c.lerp(AuroraMap.ground(Vector2(sim.sled + 1.0, sim.sled_z), 0.4), 0.5)
@@ -838,11 +958,11 @@ func _move_camera(dt: float) -> void:
 		dir = Vector3(0, 0, -1)
 		c = Vector3(lerpf(AuroraMap.ARENA.x, c.x, 0.3), 2.2, AuroraMap.ARENA.y - 1.0)
 		least = 25.0
-		pitch = 19.0
+		pitch = 15.0
 		spread = 0.0
 		if sim.won():
 			least = lerpf(25.0, 23.0, smoothstep(0.0, 5.0, _end))
-			pitch = lerpf(19.0, 5.0, smoothstep(0.0, 6.0, _end))
+			pitch = lerpf(15.0, 5.0, smoothstep(0.0, 6.0, _end))
 	var want := clampf(maxf(least, NEAR + spread * 1.75), NEAR, 34.0)
 	if focus.distance_to(c) > 120.0 or now < 0.2:
 		focus = c

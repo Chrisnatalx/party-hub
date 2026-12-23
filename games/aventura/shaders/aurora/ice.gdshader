@@ -8,6 +8,7 @@ uniform float inner = 1.0; // cuánta luz lleva adentro
 uniform vec3 through = vec3(0.10, 0.45, 0.70); // color de la luz que lo cruza
 uniform float worldly = 1.0; // 1 = el dibujo queda fijo en el mundo; 0 = va con el objeto
 instance uniform float heat : instance_index(4) = 0.0; // se pone naranja y chorrea al derretirse
+instance uniform float gone : instance_index(5) = 0.0; // 0..1: se abre en trama cuando la cámara lo cruza
 varying vec3 w;
 varying vec3 o;
 varying vec3 wn;
@@ -19,7 +20,8 @@ void vertex() {
 	on = mix(NORMAL, wn, worldly);
 }
 void fragment() {
-	if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y) || covers(w, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
+	if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y) || covers(w, CAMERA_POSITION_WORLD, FRAGCOORD.xy)
+			|| fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < gone) {
 		discard;
 	}
 	vec3 view = normalize(CAMERA_POSITION_WORLD - w);
@@ -43,6 +45,7 @@ void fragment() {
 	vec3 tint = pow(COLOR.rgb, vec3(2.2));
 	vec3 a = tint * mix(0.16, 0.55, cloud) + vec3(0.35, 0.5, 0.6) * crack * 0.30;
 	a = mix(a, vec3(0.88, 0.93, 1.0), max(cap, 0.0));
+	a *= mix(vec3(1.0), vec3(1.0, 0.50, 0.22), heat); // celeste + naranja daba gris: primero se entibia
 	ALBEDO = mood_of(a, life);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = mix(mix(0.10, 0.42, clamp(r.x * 1.3 - 0.35 + crack * 0.2, 0.0, 1.0)), 0.7, cap) * mix(1.0, 0.3, heat);
@@ -51,8 +54,9 @@ void fragment() {
 	vec3 lit = through * (0.045 + 0.34 * cloud + 0.55 * crack * 0.5 + 0.55 * rim) * inner * mix(0.30, 1.0, life);
 	lit += sky * (0.22 + 0.5 * rim + 0.3 * cloud) + tint * COLOR.a * 2.4 * (0.6 + 0.5 * cloud);
 	lit *= 1.0 - cap * 0.8;
+	lit *= mix(vec3(1.0), vec3(1.0, 0.30, 0.10), heat);
 	lit += vec3(1.0, 0.34, 0.06) * heat * (0.25 + 1.6 * crack + 0.7 * rim);
 	lit += glint(w, view, distance(CAMERA_POSITION_WORLD, w), 0.08) * mix(0.8, 2.6, life);
 	EMISSION = lit + wave_light(life) * vec3(0.10, 0.45, 0.9);
-	BACKLIGHT = through * 0.5;
+	BACKLIGHT = through * 0.5 * (1.0 - heat);
 }
