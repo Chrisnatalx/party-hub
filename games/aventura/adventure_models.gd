@@ -207,58 +207,19 @@ static func fist() -> Mesh:
 		return k.commit(AdventureLook.rocky()))
 
 static func crystal(c: Color) -> Mesh:
-	return _once("crystal" + c.to_html(), func():
-		var k := MeshKit.new()
-		for q in [[Vector3.UP, 1.9, 0.42], [Vector3(0.7, 1, 0.2), 1.3, 0.28], [Vector3(-0.6, 1, 0.35), 1.2, 0.27], [Vector3(0.1, 1, -0.8), 1.1, 0.25]]:
-			k.paint(c, 0.06, 0.1, 0.55).lathe_at(Vector3(0, -0.2, 0), q[0], [Vector2(q[2] * 0.7, 0), Vector2(q[2], q[1] * 0.62), Vector2(0, q[1])], 6)
-		return k.commit(AdventureModels.mat(1.0)))
+	return CrystalKit.hero(c)
 
 # ---------------------------------------------------------------- objetos
 
 ## Frutas de los dragones: roja redonda, azul alargada y amarilla achatada (se distinguen también por la forma).
 static func fruit(kind := 0) -> Mesh:
-	return _once("fruit%d" % kind, func():
-		var k := MeshKit.new()
-		var fat: Vector3 = [Vector3.ONE, Vector3(0.78, 1.25, 0.78), Vector3(1.3, 0.72, 1.3)][kind]
-		k.xf = Transform3D(Basis.from_scale(fat), Vector3(0, 0.5 - 0.5 * fat.y, 0))
-		k.paint([Color("ff3a30"), Color("2f7bff"), Color("ffd21f")][kind], 0.25, 0.0, 0.25).ball(Vector3(0, 0.5, 0), Vector3(0.55, 0.6, 0.55), 18, 12)
-		k.paint([Color("ffb0a0"), Color("b8e4ff"), Color("fff6b0")][kind], 0.3, 0.0, 0.35)
-		for i in 14:
-			var a := i * 2.4
-			var t := -0.75 + i * 0.11
-			var r := sqrt(1.0 - t * t)
-			k.lathe_at(Vector3(cos(a) * r * 0.54, 0.5 + t * 0.58, sin(a) * r * 0.54), Vector3(cos(a) * r, t, sin(a) * r), [Vector2(0.09, 0), Vector2(0, 0.16)], 5)
-		k.paint(Color("4caf50"), 0.7)
-		for i in 5:
-			k.lathe_at(Vector3(0, 1.05, 0), Vector3(cos(i * 1.257), 1.1, sin(i * 1.257)), [Vector2(0.1, 0), Vector2(0.07, 0.25), Vector2(0, 0.5)], 6)
-		return k.commit(AdventureModels.mat(0.7)))
+	return Relics.fruit(kind)
 
 static func pearl() -> Mesh:
-	return _once("pearl", func():
-		var k := MeshKit.new()
-		k.paint(Color("e8a0c8"), 0.35, 0.1)
-		for sg in [-1.0, 1.0]:  # valva de abajo y de arriba
-			k.xf = Transform3D(Basis(Vector3.RIGHT, 0.0 if sg < 0 else -0.95), Vector3(0, 0, -0.5))
-			for i in 7:
-				var a := lerpf(-1.0, 1.0, i / 6.0)
-				k.tube([Vector3(0, 0, 0), Vector3(sin(a) * 0.6, sg * 0.14, 0.45 * cos(a)), Vector3(sin(a) * 1.0, 0.0, 0.95 * cos(a))], [0.1, 0.18, 0.09], 7)
-		k.xf = Transform3D.IDENTITY
-		k.paint(Color("fff6ff"), 0.08, 0.2, 0.75).ball(Vector3(0, 0.25, 0.05), Vector3.ONE * 0.34, 16, 11)
-		return k.commit(AdventureModels.mat(1.0)))
+	return Relics.pearl()
 
 static func lantern(lit: bool) -> Mesh:
-	return _once("lantern%s" % lit, func():
-		var k := MeshKit.new()
-		k.paint(Color("6a7088"), 0.9).lathe([Vector2(0.75, -0.2), Vector2(0.7, 0.25), Vector2(0.45, 0.35), Vector2(0.24, 0.6), Vector2(0.2, 1.7), Vector2(0.55, 1.85), Vector2(0.55, 2.0)], 8)
-		for i in 4:
-			var a := TAU * i / 4.0 + PI / 4
-			k.paint(Color("4a4f66"), 0.8).tube([Vector3(cos(a) * 0.45, 2.0, sin(a) * 0.45), Vector3(cos(a) * 0.45, 2.75, sin(a) * 0.45)], 0.06, 6)
-		k.paint(Color("545b78"), 0.9).lathe([Vector2(0.95, 2.72), Vector2(0.9, 2.85), Vector2(0.35, 3.2), Vector2(0.12, 3.5), Vector2(0, 3.55)], 8)
-		if lit:
-			k.paint(Color("ffb347"), 0.3, 0.0, 1.0).ball(Vector3(0, 2.35, 0), Vector3(0.3, 0.36, 0.3), 12, 9)
-		else:
-			k.paint(Color("3a3f55"), 0.6).ball(Vector3(0, 2.2, 0), Vector3(0.18, 0.12, 0.18), 9, 6)
-		return k.commit(AdventureModels.mat(0.3)))
+	return Relics.lantern(lit)
 
 ## Hoja que se abre sobre la cabeza para planear.
 static func glider(c: Color) -> Mesh:
@@ -278,24 +239,8 @@ static func wand(c: Color) -> Mesh:
 		return k.commit(AdventureModels.mat()))
 
 static func star() -> Mesh:
-	return _once("star", func():
-		var k := MeshKit.new()
-		k.paint(Color("ffd94a"), 0.15, 0.6, 0.55)
-		for sg in [1.0, -1.0]:
-			var o := k.vert(Vector3(0, 0, 0.16 * sg), Vector3(0, 0, sg))
-			for i in 10:
-				var a := TAU * i / 10.0 + PI * 0.5
-				var r := 0.55 if i % 2 == 0 else 0.25
-				k.vert(Vector3(cos(a) * r, sin(a) * r, 0), Vector3(cos(a) * 0.4, sin(a) * 0.4, sg))
-			for i in 10:
-				k.tri(o, o + 1 + i, o + 1 + (i + 1) % 10)
-		return k.commit(AdventureModels.mat(0.6)))
+	return Relics.star()
 
 static func hoop() -> Mesh:
-	return _once("hoop", func():
-		var k := MeshKit.new()
-		k.paint(Color("ffd94a"), 0.2, 0.7, 0.45).tube(RaceProps.arc(Vector3.ZERO, Vector3.RIGHT, Vector3.UP, 3.3, 0, TAU, 40), 0.2, 9)
-		k.paint(Color("fff6c8"), 0.2, 0.0, 1.0)
-		for i in 10:
-			k.ball(Vector3(cos(i * TAU / 10) * 3.3, sin(i * TAU / 10) * 3.3, 0), Vector3.ONE * 0.3, 8, 6)
-		return k.commit(AdventureModels.mat(0.5)))
+	return Relics.hoop()
+
