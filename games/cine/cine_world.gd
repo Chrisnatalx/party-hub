@@ -97,7 +97,7 @@ func _sky() -> void:
 	env.fog_light_color = Color(0.30, 0.50, 0.62)
 	env.fog_light_energy = 0.5
 	env.fog_sun_scatter = 0.10
-	env.fog_density = 0.0060
+	env.fog_density = 0.0048
 	env.fog_height = 3.5
 	env.fog_height_density = 0.012
 	env.fog_sky_affect = 0.75
@@ -132,7 +132,7 @@ func _sky() -> void:
 	sun.directional_shadow_split_2 = 0.25
 	sun.directional_shadow_split_3 = 0.52
 	sun.directional_shadow_blend_splits = true
-	sun.light_volumetric_fog_energy = 1.05
+	sun.light_volumetric_fog_energy = 0.9
 	add_child(sun)
 	sun.look_at_from_position(SUN, Vector3.ZERO)
 	_fill.light_color = Color(0.62, 0.76, 1.0)
@@ -293,7 +293,7 @@ func _lowly(n: GeometryInstance3D, at: Vector3) -> void:
 
 ## Cerca, la copa con todas sus ramitas; lejos y para la sombra, una con muchas menos.
 func _tree(parts: Array, t: Transform3D, near := 34.0, end := 0.0) -> void:
-	_solid_put(parts[0], _bark_mat, t, end)
+	_solid_put(parts[0], _bark_mat, t, end).lod_bias = 0.28
 	for i in 3:
 		var top := _solid_put(parts[1 if i == 0 else 2], _canopy, t, near if i != 1 else end)
 		top.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -348,19 +348,19 @@ func _stones() -> void:
 		if q[0].x > X1:
 			continue
 		if q.size() > 4 and q[4] == "rock":
-			_solid_put(CineKit.mesh("rocks_a", i % 6), a, Transform3D(_turn(i * 2.1, _rng.randf_range(1.25, 1.5)), _at(q[0], -0.25)))
+			_solid_put(CineKit.mesh("rocks_a", i % 6), a, Transform3D(_turn(i * 2.1, _rng.randf_range(1.25, 1.5)), _at(q[0], -0.25))).lod_bias = 0.7
 			for k in 3:
 				var s: Vector2 = q[0] + Vector2.from_angle(i + k * 2.2) * _rng.randf_range(1.7, 2.3)
 				var peb := _solid_put(CineKit.mesh("rocks_b", (i + k) % 7), b, Transform3D(_turn(k * 2.0 + i, _rng.randf_range(0.35, 0.7)), _at(s, -0.12)), 60.0)
 				_lowly(peb, peb.position)
 		elif q[3] == "rock":  # la que se escala para llegar al farol: tapa pareja a la altura de las reglas
-			_solid_put(CineKit.mesh("rocks_a", 4), a, Transform3D(Basis(Vector3.UP, 0.4).scaled(Vector3(2.9, q[2] / 1.12, 1.8)), _at(q[0], -0.12)))
+			_solid_put(CineKit.mesh("rocks_a", 4), a, Transform3D(Basis(Vector3.UP, 0.4).scaled(Vector3(2.9, q[2] / 1.12, 1.8)), _at(q[0], -0.12))).lod_bias = 0.7
 		i += 1
 	for wall_x in [79.5, 155.0]:  # paredes de roca que cierran el bosque
 		var z := -29.0
 		while z < 30.0:
 			var big := _rng.randf_range(2.3, 3.4)
-			_solid_put(CineKit.mesh("rocks_a", _rng.randi() % 6), a, Transform3D(_turn(_rng.randf() * TAU, big), _at(Vector2(wall_x + _rng.randf_range(-0.8, 0.8), z), -0.6)))
+			_solid_put(CineKit.mesh("rocks_a", _rng.randi() % 6), a, Transform3D(_turn(_rng.randf() * TAU, big), _at(Vector2(wall_x + _rng.randf_range(-0.8, 0.8), z), -0.6))).lod_bias = 0.7
 			z += big * 1.25
 	for j in 170:
 		var p := Vector2(_rng.randf_range(82, 153), _rng.randf_range(-27, 27))
@@ -522,7 +522,7 @@ func open_gate(_i: int, _now := false) -> void:
 func mood(_name: String, k: float) -> void:
 	var awake := smoothstep(86.0, 148.0, bloom)
 	sun.light_energy = lerpf(sun.light_energy, lerpf(4.6, 7.0, awake), k)
-	env.volumetric_fog_density = lerpf(env.volumetric_fog_density, lerpf(0.0052, 0.0030, awake), k)
+	env.volumetric_fog_density = lerpf(env.volumetric_fog_density, lerpf(0.0046, 0.0023, awake), k)
 
 func set_quality(level: int) -> void:
 	_ultra = level >= 3

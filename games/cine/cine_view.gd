@@ -92,7 +92,7 @@ func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	torch.visible = h.carry == "flame"
 	# Tan cerca, la antorcha quemaba la imagen: alumbra más el suelo que la cara de quien la lleva.
 	var f: OmniLight3D = b.flame
-	f.light_energy *= 0.55
+	f.light_energy *= 0.30
 	f.position = Vector3(0.95, 1.5, 1.35)
 	f.light_specular = 0.2
 	if torch.visible:
@@ -164,7 +164,7 @@ func _move_camera(dt: float) -> void:
 	at += Vector3(sin(now * 0.43) * 0.05, sin(now * 0.61) * 0.04, 0)  # respira, como en mano
 	camera.position = at + j
 	camera.look_at(focus + Vector3(0, lerpf(1.35, 0.8, wide), 0) + AHEAD * lerpf(2.2, 0.6, wide) + j)
-	_fill.light_energy = lerpf(1.1, 3.2, wide)  # de lejos hay que encontrarse enseguida
+	_fill.light_energy = lerpf(0.95, 2.0, wide)  # de lejos hay que encontrarse enseguida
 	world.set_focus(reach)
 
 ## Las chispas se suman a la imagen: de cerca, muchas juntas quedaban en un manchón blanco. El
@@ -184,7 +184,7 @@ func spark(p: Vector3, v: Vector3, size: float, life: float, c: Color, gravity :
 ## Los que avisan algo (kind 1: cuánto tiempo queda) siguen.
 func mark(p: Vector3, r: float, life: float, kind: float, c: Color) -> void:
 	if kind > 0.0:
-		super.mark(p, r, life, kind, c)
+		super.mark(p, r, life, kind, Color(c.r * 0.40, c.g * 0.28, c.b * 0.55, c.a * 0.6))  # sumado al sol, lleno se quemaba en blanco
 		return
 	for i in 22:
 		var a := TAU * i / 22.0
