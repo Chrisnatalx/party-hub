@@ -59,6 +59,14 @@ func _move_camera(dt: float) -> void:
 	camera.look_at(focus + Vector3(0, lerpf(1.35, 0.8, wide), 0) + AHEAD * lerpf(2.2, 0.6, wide) + j)
 	world.set_focus(reach)
 
+## Las chispas se suman a la imagen: de cerca, muchas juntas quedaban en un manchón blanco.
+## El fuego va más rojo y en lenguas finas, que recién en el centro llegan al amarillo.
+func spark(p: Vector3, v: Vector3, size: float, life: float, c: Color, gravity := 0.0, drag := 2.0, grow := 0.0, shape := 0.0) -> void:
+	var fire := shape > 0.5 and c.a > 0.9
+	var k := 0.20 if fire else 0.45
+	var tone := Color(c.r * k, c.g * k * (0.62 if fire else 1.0), c.b * k * (0.35 if fire else 1.0), c.a)
+	super.spark(p, v * (1.25 if fire else 1.0), size * (0.62 if fire else 0.7), life, tone, gravity, drag, grow, shape)
+
 ## Los anillos planos de festejo parecían un vidrio flotando: acá son chispas a ras del suelo.
 ## Los que avisan algo (kind 1: cuánto tiempo queda) siguen.
 func mark(p: Vector3, r: float, life: float, kind: float, c: Color) -> void:
