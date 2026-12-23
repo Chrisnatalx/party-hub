@@ -753,9 +753,9 @@ static func wolf(coat: int, pup := false) -> Mesh:
 			var e := top + Vector3(sg * 0.135 * big, 0.13 * big, -0.10)
 			flesh(k, 7, [e, e + Vector3(sg * 0.03, 0.14, -0.01) * big, e + Vector3(sg * 0.035, 0.27, 0.0) * big], [Vector2(0.085, 0.045) * big, Vector2(0.06, 0.03) * big, Vector2(0.008, 0.008)], 10, 3)
 			_bit(k, 8, 0.0, func():
-				k.paint(Color("1a1a20"), 0.2).ball(top + Vector3(sg * 0.135 * big, 0.015, 0.105 * big), Vector3(0.036, 0.040, 0.030) * big, 10, 7)
-				k.paint(Color("ffc060"), 0.12, 0.0, 0.10).ball(top + Vector3(sg * 0.142 * big, 0.018, 0.120 * big), Vector3(0.026, 0.029, 0.022) * big, 10, 7)
-				k.paint(Color("08080c"), 0.08).ball(top + Vector3(sg * 0.148 * big, 0.018, 0.138 * big), Vector3(0.013, 0.016, 0.010) * big, 8, 5))
+				k.paint(Color("1a1a20"), 0.2).ball(top + Vector3(sg * 0.140 * big, 0.015, 0.105 * big), Vector3(0.062, 0.064, 0.056) * big, 10, 7)
+				k.paint(Color("ffc060"), 0.12, 0.0, 0.10).ball(top + Vector3(sg * 0.158 * big, 0.018, 0.124 * big), Vector3(0.048, 0.051, 0.044) * big, 10, 7)
+				k.paint(Color("08080c"), 0.08).ball(top + Vector3(sg * 0.180 * big, 0.018, 0.146 * big), Vector3(0.028, 0.034, 0.026) * big, 8, 5))
 			k.color = belly.lerp(back, 0.35)
 			flesh(k, 1.0 if sg > 0 else 2.0, [Vector3(sg * 0.17, 1.02, 0.60), Vector3(sg * 0.19, 0.76, 0.58), Vector3(sg * 0.18, 0.50, 0.58), Vector3(sg * 0.175, 0.26, 0.62), Vector3(sg * 0.175, 0.07, 0.62), Vector3(sg * 0.175, 0.045, 0.72)],
 				[Vector2(0.12, 0.17), Vector2(0.10, 0.12), Vector2(0.075, 0.080), Vector2(0.055, 0.055), Vector2(0.055, 0.052), Vector2(0.065, 0.045)].map(func(q): return q * fat), 12, 4)

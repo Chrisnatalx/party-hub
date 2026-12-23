@@ -105,7 +105,7 @@ Qué cambia según cuántas personas juegan:
 
 - Nadie queda trabado: el brasero y el bloque violetas ceden al sexto intento de una sola persona, la sala de bloques se acomoda sola a los 110 s, las campanas aflojan si no salen, el trineo termina subiendo y siempre queda un fuego prendido contra el coloso.
 - A quien el coloso congela lo libera otra persona con B; a solas, el hielo se rompe solo.
-- Medido con bots: @BOTS@. Con personas, los 20 min son una **estimación**.
+- Medido con bots: tres partidas con cada cantidad (1, 2, 4 y 8), de 7 min 49 s (cuatro) a 10 min 32 s (uno); la bajada sola dura 3 min 27 s. Con personas, los 20 min son una **estimación**.
 
 ### Puzzles y coordinación en los capítulos 1 y 2
 **Pedido:** sumar puzzles, acertijos y desafíos de coordinación. Cuáles y cómo lo decidí yo, a confirmar jugando. Violeta significa siempre "de a dos".

@@ -847,8 +847,8 @@ func _move_camera(dt: float) -> void:
 		pitch = 19.0
 		spread = 0.0
 		if sim.won():
-			least = lerpf(25.0, 17.0, smoothstep(0.0, 5.0, _end))
-			pitch = lerpf(19.0, 7.0, smoothstep(0.0, 6.0, _end))
+			least = lerpf(25.0, 23.0, smoothstep(0.0, 5.0, _end))
+			pitch = lerpf(19.0, 5.0, smoothstep(0.0, 6.0, _end))
 	var want := clampf(maxf(least, NEAR + spread * 1.75), NEAR, 34.0)
 	if focus.distance_to(c) > 120.0 or now < 0.2:
 		focus = c
@@ -865,7 +865,7 @@ func _move_camera(dt: float) -> void:
 	at.y = maxf(at.y, AuroraMap.height(at.x, at.z) + 0.8)
 	at += Vector3(sin(now * 0.43) * 0.05, sin(now * 0.61) * 0.04, 0)
 	camera.position = at + j
-	camera.look_at(focus + Vector3(0, lerpf(1.45, 0.9, wide) + (2.2 if sim.in_arena() else 0.0), 0) + _dir * lerpf(2.2, 0.6, wide) + j)
+	camera.look_at(focus + Vector3(0, lerpf(1.45, 0.9, wide) + (2.2 if sim.in_arena() else 0.0) + 4.2 * smoothstep(1.5, 7.0, _end), 0) + _dir * lerpf(2.2, 0.6, wide) + j)
 	world.set_focus(reach + (24.0 if sim.in_arena() else 0.0))
 
 func _follow_ride(j: Vector3, slow: float) -> void:

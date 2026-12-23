@@ -52,7 +52,7 @@ void sky() {
 		float c = dot(d, m);
 		float disc = smoothstep(0.99900, 0.99925, c);
 		float mare = texture(noise_tex, (d.xy - m.xy) * 8.0).r;
-		col += disc * mix(vec3(1.0, 1.08, 1.2), vec3(3.0, 3.1, 3.2), mare);
+		col += disc * mix(vec3(0.45, 0.52, 0.64), vec3(1.25, 1.30, 1.36), smoothstep(0.35, 0.62, mare));
 		col += vec3(0.35, 0.48, 0.75) * (pow(max(c, 0.0), 700.0) * 0.55 + pow(max(c, 0.0), 60.0) * 0.12 + pow(max(c, 0.0), 9.0) * 0.03);
 		vec3 light = AT_CUBEMAP_PASS ? veil(d) : HALF_RES_COLOR.rgb;
 		if (!AT_CUBEMAP_PASS) {
