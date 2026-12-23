@@ -74,6 +74,7 @@ var _glide := 0.0
 var _push := 0.0
 var _hold := 0.0
 var _torch := 0.0
+var _lap := 0.0  # 1 = sentado: la falda se junta sobre los muslos
 var staff := 0.0  # cuánto lleva la varita parada (1) o siguiendo a la mano (0)
 var _joy := 0.0
 var _still := 0.0  # segundos quieto
@@ -194,6 +195,7 @@ func foot(h: AdventureBase.Hero, at: Vector3, v: Vector3, ground: Callable, dt: 
 		_ouch = 1.0
 	_ouch = maxf(0.0, _ouch - dt * 2.4)
 	_hurt += (smoothstep(0.0, 0.5, _ouch) - _hurt) * (1.0 - exp(-32.0 * dt))
+	_lap *= exp(-10.0 * dt)
 	_whip += (cast - _whip) * (1.0 - exp(-(38.0 if cast > _whip else 60.0) * dt))
 	_shiver += (shy - _shiver) * (1.0 - exp(-9.0 * dt))
 	_ball += ((1.0 if h.bubble > 0.0 else 0.0) - _ball) * (1.0 - exp(-14.0 * dt))
@@ -458,7 +460,7 @@ func _soft(own: Vector3, lead: Vector3, spin: float, speed: float, gait: float, 
 			var k := (TAIL0 + i) * 4
 			p += Basis(pal[k], pal[k + 1], pal[k + 2]) * (_rest[TAIL1 + i] - _rest[TAIL0 + i])
 	# falda y punta de la bufanda: péndulos
-	_put(SKIRT, b0 * Basis.from_euler(Vector3(clampf(-hang.z * 1.1, -0.25, 0.45), 0, clampf(hang.x * 1.3, -0.4, 0.4))) * Basis.from_scale(Vector3.ONE + Vector3(1, 0, 1) * clampf(hang.y * 0.9, -0.10, 0.22)), joint[HIPS] + b0 * (_rest[SKIRT] - _rest[HIPS]))
+	_put(SKIRT, b0 * Basis.from_euler(Vector3(clampf(-hang.z * 1.1, -0.25, 0.45) - 0.35 * _lap, 0, clampf(hang.x * 1.3, -0.4, 0.4))) * Basis.from_scale(Vector3(1.0, 1.0 - 0.55 * _lap, 1.0) + Vector3(1, 0, 1) * clampf(hang.y * 0.9, -0.10, 0.22)), joint[HIPS] + b0 * (_rest[SKIRT] - _rest[HIPS]))
 	_put(SCARF, chest.basis * Basis.from_euler(Vector3(clampf(-hang.z * 0.5 - maxf(0.0, hang.y) * 5.0, -1.9, 0.10) - 0.12 - 0.12 * step, 0, clampf(hang.x * 2.6, -0.9, 0.9) + 0.08 * sin(t * 2.6))), chest * (_rest[SCARF] - _rest[CHEST]))
 	# capa: el aire la levanta y cada tramo cuelga del de arriba
 	var up := chest.basis
@@ -773,6 +775,7 @@ func ride(h: AdventureBase.Hero, seat: Dictionary, sway: Vector2, beat: float, d
 	var e0 := Vector3(lean.x * 0.5 + 0.8 * up * jolt, seat.get("twist", 0.0) * 0.4, -lean.y * 0.4)
 	var e2 := Vector3(late.x * 1.2 - 1.6 * up * sin(beat - 1.5) - 0.3 * hurt, seat.get("twist", 0.0) * -0.5 - late.y * 0.3, -late.y * 0.9)
 	staff *= exp(-10.0 * dt)
+	_lap = lerpf(_lap, 1.0 if seat.hip < 0.4 else 0.0, 1.0 - exp(-10.0 * dt)) if not _new else float(seat.hip < 0.4)
 	_whip += (cast - _whip) * (1.0 - exp(-(38.0 if cast > _whip else 60.0) * dt))
 	e2.y += 0.35 * _whip * _whip
 	var look: Vector2 = _spring(_look, Vector2(clampf(-sway.x * 0.045, -0.6, 0.6) + 0.12 * sin(t * 0.8), -late.x * 0.35 + clampf(sway.y * 0.02, -0.25, 0.25)) + (seat.get("gaze", Vector2.ZERO) as Vector2), 90.0, 15.0, dt)

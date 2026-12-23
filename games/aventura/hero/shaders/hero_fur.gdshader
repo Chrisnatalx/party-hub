@@ -6,7 +6,7 @@ render_mode diffuse_lambert, specular_disabled, alpha_to_coverage, shadows_disab
 #include "hero.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D strand_tex : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform float length_ = 0.105;
+uniform float length_ = 0.092;
 instance uniform float layers : instance_index(2) = 12.0;
 varying vec3 root;
 varying vec3 rest;
@@ -49,14 +49,14 @@ void fragment() {
 	col *= mix(0.82, 1.16, patchy) * mix(mix(0.82, 1.20, s.g), 1.0, far);
 	vec3 deep = col * col * 0.9 + col * 0.20; // entre los pelos el color se junta, no se agrisa
 	vec3 tip = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.12, 1.0, 0.84), 0.08) * 1.20;
-	col = mix(deep, tip, smoothstep(0.0, 0.85, up));
+	col = mix(deep, tip, max(smoothstep(0.0, 0.85, up), smoothstep(0.5, 0.15, long_) * 0.7));
 	ALBEDO = mix(col, vec3(0.70, 0.86, 1.0), info(2).x * smoothstep(0.35, 1.0, up) * 0.75);
 	ALPHA = clamp((tall - up * 0.93) / max(fwidth(tall), 0.045) + 0.5, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.35;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = q.xy * 256.0;
 	ROUGHNESS = 1.0;
-	AO = mix(0.45, 1.0, up);
+	AO = mix(mix(0.9, 0.45, smoothstep(0.15, 0.55, long_)), 1.0, up);
 	AO_LIGHT_AFFECT = 0.5;
 }
 

@@ -82,7 +82,7 @@ void fragment() {
 	float leather = step(0.44, kind) * step(kind, 0.485);
 	float grain = texture(noise_tex, uv * 1.7).r;
 	col *= mix(1.0, mix(0.60, 1.30, grain) * mix(1.0, 0.6, smoothstep(0.10, 0.02, opos.y)), leather);
-	col *= mix(1.0, mix(0.50, 0.92, bare), hair);
+	col *= mix(1.0, mix(mix(0.90, 0.50, smoothstep(0.15, 0.55, UV.x)), 0.92, bare), hair); // donde el pelo es corto se ve la piel: no puede ser oscura
 	float rough = mix(clamp(kind, 0.04, 1.0) + leather * (grain - 0.5) * 0.3, 0.95, clamp(cloth + hair, 0.0, 1.0));
 	vec3 glint = vec3(0.0);
 	if (kind > 0.13 && kind < 0.15) {
