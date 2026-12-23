@@ -193,7 +193,7 @@ func _update_help() -> void:
 	for i in GAMES.size():
 		keys.append("%d = %s" % [i + 1, GAMES[i].name])
 	var enter := "Enter = empezar (%s)" % _selected_name if _selected_name != "" else "Enter = empezar"
-	_help.text = "★ elige desde el celular  ·  %s  ·  %s" % ["  ".join(keys), enter]
+	_help.text = "★ elige desde el celular  ·  Esc = salir  ·  %s  ·  %s" % ["  ".join(keys), enter]
 
 func show_error(text: String) -> void:
 	_error.text = text
