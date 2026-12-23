@@ -620,7 +620,7 @@ func _draw_moths(dt: float) -> void:
 			continue
 		var home := GroveMap.ground(GroveMap.MOTHS[i], 0.05)
 		var up := maxf(0.0, t - 0.7)
-		q[0].position = home + Vector3(up * 1.5 + sin(up * 1.7) * 2.0, up * up * 0.9 + up * 1.5 + 0.8 * sin(up * 9.0) * smoothstep(0.0, 1.0, up), -up * 2.6)
+		q[0].position = home + Vector3(up * 1.5 + sin(up * 1.7) * 2.0, up * up * 1.5 + up * 1.8 + 0.8 * sin(up * 9.0) * smoothstep(0.0, 1.0, up), -up * 2.6)
 		q[0].rotation = Vector3(0.35 * smoothstep(0.0, 1.5, up), 0.2 * sin(up * 1.3), 0.15 * sin(up * 2.0))
 		var amp := 0.95 * smoothstep(0.0, 0.8, t)
 		var glow := (0.12 + 0.10 * sin(now * 2.0)) if on and i == sim.moth else (0.25 * exp(-t) if solved else 0.0)
