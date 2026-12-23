@@ -25,6 +25,7 @@ class Crew:
 	func _init() -> void:
 		skin.shader = load(DIR + "shaders/hero_skin.gdshader")
 		fur.shader = load(DIR + "shaders/hero_fur.gdshader")
+		fur.render_priority = -1  # antes que el polvo, el humo y el agua: si no, el pelo queda por delante de todo
 		for m in [skin, fur]:
 			m.set_shader_parameter("noise_tex", RaceLook.noise())
 		skin.set_shader_parameter("wool_c", CineKit.tex("wool_c"))
