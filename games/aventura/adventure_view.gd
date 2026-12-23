@@ -43,6 +43,7 @@ var _rng := RandomNumberGenerator.new()
 var _flash := 0.0
 var _end := 0.0
 var _done_t := 0.0
+var _plush: Array = []  # cuerpos de los personajes: el pelo depende de la calidad
 
 func setup(p_sim: AdventureSim, p_world: AdventureWorld) -> void:
 	sim = p_sim
@@ -110,11 +111,13 @@ func setup(p_sim: AdventureSim, p_world: AdventureWorld) -> void:
 	add_child(camera)
 	camera.make_current()
 	refresh()
+	still(self)
 
 func _node(m: Mesh, at: Vector3) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = m
 	n.position = at
+	n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(n)
 	return n
 
@@ -128,7 +131,7 @@ static func _stone() -> Mesh:
 	return AdventureModels._once("stone", func():
 		var k := MeshKit.new()
 		AdventureModels._rock(k, Vector3.ZERO, Vector3(1.1, 0.9, 1.0), 0.05)
-		return k.commit(AdventureModels.mat()))
+		return k.commit(AdventureLook.rocky()))
 
 static func _pad(i: int) -> Mesh:
 	return AdventureModels._once("pad%d" % i, func():
@@ -164,6 +167,7 @@ func _add_body(h: AdventureSim.Hero) -> void:
 	add_child(root)
 	var body := MeshInstance3D.new()
 	body.mesh = BosqueModels.hero(h.kind, h.color)
+	_plush.append(body)
 	root.add_child(body)
 	var arm := MeshInstance3D.new()
 	arm.mesh = AdventureModels.wand(h.color)
@@ -351,6 +355,7 @@ func _move_camera(dt: float) -> void:
 		var at := Vector3(x, 26.0 - 12.0 * t, lerpf(40.0, 22.0, t))
 		camera.position = at
 		camera.look_at(Vector3(x - 26.0 * (1.0 - t) - 1.0, 4.0 - 1.0 * t, -10.0 + 8.0 * t))
+		world.set_focus(45.0)
 		focus = sim.center
 		return
 	if sim.flying():
@@ -364,6 +369,7 @@ func _move_camera(dt: float) -> void:
 		focus = _sky(mid * 0.8, sim.dist)
 		camera.position = _sky(mid * 0.8 + Vector2(0, 3.6), sim.dist - reach) + j
 		camera.look_at(_sky(mid * 0.85 + Vector2(0, -0.8), sim.dist + 22.0) + j)
+		world.set_focus(420.0)
 		return
 	# Encuadra la caja que ocupa el grupo, no el promedio: así nadie queda afuera.
 	var low := Vector3.INF
@@ -392,6 +398,7 @@ func _move_camera(dt: float) -> void:
 	focus = focus.lerp(c, slow)
 	camera.position = focus + Vector3(0, 0.56, 1.0).normalized() * reach + Vector3(0, 1.0, 0) + j
 	camera.look_at(focus + Vector3(0, 1.0 + reach * lift, 0) + j)
+	world.set_focus(reach)
 
 func _draw_hero(h: AdventureSim.Hero, dt: float, ahead: float) -> void:
 	var b: Dictionary = _bodies[h]
@@ -750,3 +757,14 @@ func _nearest(p: Vector3) -> Dictionary:
 		if h.p.distance_squared_to(p) < best.p.distance_squared_to(p):
 			best = h
 	return _bodies[best]
+
+func set_quality(level: int) -> void:
+	for b: MeshInstance3D in _plush:
+		b.material_override = AdventureLook.plush(level >= 3)
+
+## Lo que se mueve no participa de la luz que rebota: dejaría manchas al pasar.
+static func still(n: Node) -> void:
+	if n is GeometryInstance3D:
+		n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	for c in n.get_children():
+		still(c)

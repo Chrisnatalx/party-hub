@@ -74,7 +74,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
   | **A** | Saltar; mantenido, planear | Subir | Pirueta |
   | **B** | Magia | Bucear | Fuego |
 
-  Guarda solo al terminar cada misión (en la PC, para todo el grupo): otro día se elige **Continuar**, aunque jueguen otras personas. Cortar con Esc no borra lo guardado. Las teclas G y F también funcionan acá.
+  Guarda solo al terminar cada misión (en la PC, para todo el grupo): otro día se elige **Continuar**, aunque jueguen otras personas. Cortar con Esc no borra lo guardado. F muestra los FPS y G cambia la calidad (Ultra, Alta, Media, Baja); si la PC no llega baja sola, y recuerda la última.
 
 - **Bosque encantado**: supervivencia en equipo, de 1 a 8. Un círculo de luz cruza el bosque y hay que moverse con él: afuera se pierde vida. Vienen cada vez más bichos, la luz frena en 3 oleadas y al final espera el **Rey Tronco**. Una partida entera dura unos 6 minutos.
 

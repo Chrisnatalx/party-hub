@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "vida.gdshaderinc"
-uniform sampler2D nrm_tex : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+#include "detalle.gdshaderinc"
 varying vec3 wpos;
 varying vec3 wnor;
 
@@ -15,7 +15,7 @@ void fragment() {
 	vec2 p = wpos.xz;
 	float big = texture(noise_tex, p * 0.012).r;
 	float mid = texture(noise_tex, p * 0.07).r;
-	float fine = texture(noise_tex, p * 0.5).r;
+	float fine = grit(p * 0.55);
 	vec3 grass = mix(vec3(0.060, 0.190, 0.040), vec3(0.200, 0.380, 0.070), smoothstep(0.3, 0.7, mid * 0.65 + fine * 0.35));
 	grass = mix(grass, vec3(0.050, 0.240, 0.140), smoothstep(0.42, 0.68, big));
 	float wood = smoothstep(82.0, 96.0, p.x) * smoothstep(206.0, 190.0, p.x) * smoothstep(12.0, 2.0, p.y);
@@ -31,11 +31,26 @@ void fragment() {
 	float sunk = smoothstep(-0.2, -4.5, wpos.y);
 	col = mix(col, vec3(0.055, 0.21, 0.19) * (0.6 + 0.8 * mid), sunk * 0.8);
 	float life = life_at(wpos);
+	// detalle de cerca: matas, piedritas en el sendero, estratos en la roca
+	vec3 n = normalize(wnor);
+	vec3 w = tri_weights(n);
+	float blades = grit(p);
+	float close = grit(p * 1.6 + wpos.y);
+	float path = smoothstep(0.35, 0.62, COLOR.r + (mid - 0.5) * 0.7) * (1.0 - steep);
+	float peb = smoothstep(0.56, 0.62, grit(p * 1.3 + 3.0)) * path;
+	col = mix(col, vec3(0.42, 0.39, 0.38) * (0.6 + 0.8 * close), peb * 0.8);
+	float layer_ = smoothstep(0.35, 0.65, texture(noise_tex, vec2(p.x * 0.015 + p.y * 0.015, wpos.y * 0.13)).r);
+	col *= mix(1.0, mix(0.72, 1.15, layer_), steep * smoothstep(140.0, 40.0, -VERTEX.z));
+	col *= mix(0.45, 1.5, smoothstep(0.25, 0.75, blades * 0.7 + big * 0.3));
 	ALBEDO = mix(asleep(col), col, life);
-	ROUGHNESS = 0.93;
-	SPECULAR = 0.3;
-	NORMAL_MAP = texture(nrm_tex, p * 0.22).rgb;
-	NORMAL_MAP_DEPTH = 0.7 + steep;
+	float wet = smoothstep(0.75, 0.15, wpos.y) * smoothstep(-0.3, 0.1, wpos.y);
+	ALBEDO *= 1.0 - wet * 0.45;
+	ROUGHNESS = mix(0.95, 0.35, wet);
+	SPECULAR = mix(0.25, 0.5, wet);
+	vec3 nn = tri_normal(wpos * 0.21, n, 0.30 + steep * 1.1);
+	vec3 turned = vec3(wpos.x * 0.8 - wpos.z * 0.6, wpos.y, wpos.x * 0.6 + wpos.z * 0.8);
+	nn = tri_normal(turned * 0.47, nn, (0.25 + steep * 0.6 + path * 0.35) * smoothstep(60.0, 12.0, -VERTEX.z));
+	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	// Reflejos de luz que bailan en el fondo
 	float ca = texture(noise_tex, p * 0.09 + TIME * 0.012).r - texture(noise_tex, p * 0.10 - TIME * 0.010 + 0.4).r;
 	float caustic = pow(1.0 - min(1.0, abs(ca) * 7.0), 4.0) * smoothstep(-0.1, -1.2, wpos.y);

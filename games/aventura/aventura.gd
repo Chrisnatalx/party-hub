@@ -24,7 +24,8 @@ var menu: AdventureMenu
 var world: AdventureWorld
 var view: AdventureView
 var hud := AdventureHud.new()
-var quality := 2
+var look_path := "user://aventura_imagen.cfg"
+var quality := 3  # 3 ultra, 2 alta, 1 media, 0 baja
 var auto_quality := true
 var _from := {}  # lo guardado que se va a continuar
 var _ui := CanvasLayer.new()
@@ -93,6 +94,7 @@ func begin(choice: Dictionary) -> void:
 	_fps.add_theme_constant_override("outline_size", 8)
 	_fps.add_theme_color_override("font_outline_color", Color.BLACK)
 	_ui.add_child(_fps)
+	_recall()
 	set_quality(quality)
 	if _from.is_empty():
 		view.tour = 0.0
@@ -221,7 +223,7 @@ func _process(dt: float) -> void:
 ## Si la PC no llega, baja un escalón de calidad (sólo baja; con G se cambia a mano).
 func _measure(dt: float) -> void:
 	_settle += dt
-	_fps.text = "%d FPS · calidad %s" % [Engine.get_frames_per_second(), ["Baja", "Media", "Alta"][quality]]
+	_fps.text = "%d FPS · calidad %s" % [Engine.get_frames_per_second(), ["Baja", "Media", "Alta", "Ultra"][quality]]
 	if not auto_quality or _settle < 4.0 or quality == 0:
 		return
 	_slow = _slow + dt if Engine.get_frames_per_second() < MIN_FPS else 0.0
@@ -229,14 +231,27 @@ func _measure(dt: float) -> void:
 		_slow = 0.0
 		_settle = 0.0
 		set_quality(quality - 1)
+		_remember()
+
+## La calidad que esta PC aguantó: la próxima vez se arranca desde ahí, sin tirones.
+func _remember() -> void:
+	var f := ConfigFile.new()
+	f.set_value("imagen", "calidad", quality)
+	f.save(look_path)
+
+func _recall() -> void:
+	var f := ConfigFile.new()
+	if f.load(look_path) == OK:
+		quality = clampi(int(f.get_value("imagen", "calidad", quality)), 0, 3)
 
 func set_quality(level: int) -> void:
 	quality = level
 	world.set_quality(level)
+	view.set_quality(level)
 	if is_inside_tree():
 		var vp := get_viewport()
-		vp.scaling_3d_scale = [0.7, 0.85, 1.0][level]
-		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
+		vp.scaling_3d_scale = [0.7, 0.85, 1.0, 1.0][level]
+		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][level]
 
 func _exit_tree() -> void:
 	var vp := get_viewport()  # el lobby y los otros juegos usan los valores de siempre
@@ -248,6 +263,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_G:
 		auto_quality = false
-		set_quality((quality + 2) % 3)
+		set_quality((quality + 3) % 4)
+		_remember()
 	elif event.keycode == KEY_F:
 		_fps.visible = not _fps.visible

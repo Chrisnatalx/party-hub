@@ -39,4 +39,10 @@
 
 ## Duración y rendimiento
 - Con pilotos automáticos, que saben dónde está todo, el capítulo tarda 9 min 33 s de a uno y 7 min 10 s de a ocho. Los 20 minutos con gente son una estimación: hay que medirlos jugando.
-- Hasta 1,7 millones de triángulos por cuadro en el bosque. Tres calidades (tecla G); baja sola si no llega a 48 FPS. Los FPS en una PC con placa de video no se midieron.
+- Hasta 1,7 millones de triángulos por cuadro en el bosque. Cuatro calidades (tecla G); arranca en Ultra, baja sola si no llega a 48 FPS y recuerda la última. Los FPS en una PC con placa de video no se midieron.
+
+## Mejora gráfica (23/12)
+- `adventure_look.gd`: hojas recortadas, pelo por capas, escamas, piedra tallada y ruido 3D. Todo por código, sin archivos de terceros.
+- En todas las calidades: copas con hojas, relieve y musgo, agua que deforma el fondo, cristales con facetas, guardián nuevo.
+- Sólo en Ultra: luz que rebota (SDFGI y SSIL), reflejos de objetos en el agua, nubes con volumen, pelo y fondo desenfocado.
+- En el vuelo y con el guardián se apaga la luz que rebota: no hay suelo cerca y ahorra trabajo.

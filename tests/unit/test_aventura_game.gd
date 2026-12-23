@@ -182,3 +182,29 @@ func test_la_camara_muestra_a_todo_el_grupo() -> void:
 			assert_eq(h.bubble, 0.0)
 			assert_true(g.view.camera.is_position_in_frustum(h.p + Vector3(0, 0.6, 0)), "%s con %s" % [h.p, spread])
 	get_tree().root.size = before
+
+func test_la_calidad_ultra_se_prende_se_apaga_y_se_recuerda() -> void:
+	var g = _game(2)
+	g.look_path = "user://prueba_imagen.cfg"
+	g.set_quality(3)
+	g.view.draw(0.1)
+	assert_true(g.world.env.sdfgi_enabled)
+	assert_true(g.view._plush[0].material_override.next_pass != null)
+	g.set_quality(2)
+	g.view.draw(0.1)
+	assert_true(not g.world.env.sdfgi_enabled)
+	assert_true(g.view._plush[0].material_override.next_pass == null)
+	g._remember()
+	g.quality = 0
+	g._recall()
+	assert_eq(g.quality, 2)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://prueba_imagen.cfg"))
+
+func test_en_el_vuelo_ultra_usa_nubes_con_volumen() -> void:
+	var g = _game(2)
+	g.set_quality(3)
+	g.world.mood("sky", 1.0)
+	assert_true(g.world._volume.visible and not g.world._clouds.visible and not g.world.env.sdfgi_enabled)
+	g.set_quality(1)
+	g.world.mood("sky", 1.0)
+	assert_true(g.world._clouds.visible and not g.world._volume.visible)

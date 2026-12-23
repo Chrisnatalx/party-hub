@@ -12,15 +12,9 @@ static func _once(key: String, make: Callable) -> Mesh:
 static func mat(coat := 0.0) -> ShaderMaterial:
 	return BosqueModels.mat(coat)
 
-static func shader(file: String) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load(DIR + file + ".gdshader")
-	m.set_shader_parameter("noise_tex", RaceLook.noise())
-	return m
-
 ## Material de todo lo que recupera el color cuando vuelve la magia.
 static func living() -> ShaderMaterial:
-	return RaceLook._once("aventura_living", func(): return shader("living"))
+	return RaceLook._once("aventura_living", func(): return AdventureLook.shader("living"))
 
 # ---------------------------------------------------------------- dragón
 
@@ -31,7 +25,7 @@ static func dragon_body(c: Color) -> Mesh:
 	return _once("dragon" + c.to_html(), func():
 		var k := MeshKit.new()
 		k.paint(c, 0.45)
-		k.tube([Vector3(0, 0.35, -4.6), Vector3(0, 0.15, -3.6), Vector3(0, 0.0, -2.4), Vector3(0, 0.05, -1.2), Vector3(0, 0.1, 0), Vector3(0, 0.25, 1.1), Vector3(0, 0.75, 2.0), Vector3(0, 1.3, 2.7)], [0.05, 0.2, 0.42, 0.78, 0.98, 0.82, 0.5, 0.42], 16)
+		k.tube([Vector3(0, 0.35, -4.6), Vector3(0, 0.15, -3.6), Vector3(0, 0.0, -2.4), Vector3(0, 0.05, -1.2), Vector3(0, 0.1, 0), Vector3(0, 0.25, 1.1), Vector3(0, 0.75, 2.0), Vector3(0, 1.3, 2.7)], [0.05, 0.2, 0.42, 0.78, 0.98, 0.82, 0.5, 0.42], 26)
 		k.paint(_belly(c), 0.6).tube([Vector3(0, -0.2, -2.6), Vector3(0, -0.3, -1.2), Vector3(0, -0.32, 0), Vector3(0, -0.12, 1.1), Vector3(0, 0.45, 2.05), Vector3(0, 1.05, 2.72)], [0.2, 0.56, 0.7, 0.6, 0.36, 0.3], 12)
 		# cabeza
 		var h := Vector3(0, 1.62, 3.15)
@@ -55,7 +49,7 @@ static func dragon_body(c: Color) -> Mesh:
 			k.lathe_at(Vector3(0, q[0], q[1]), Vector3(0, 1, -0.55), [Vector2(q[2] * 0.42, -0.1), Vector2(q[2] * 0.3, q[2] * 0.6), Vector2(0, q[2] * 1.5)], 6)
 		k.loft([[-5.5, 0.02, 0.33, 0.39, 2.0], [-5.0, 0.55, 0.32, 0.42, 2.0], [-4.5, 0.12, 0.28, 0.44, 2.0]], 12)
 		k.paint(Color("6b3f26"), 0.6).loft([[-0.62, 0.42, 0.8, 1.12, 2.4], [0.0, 0.55, 0.9, 1.16, 2.6], [0.55, 0.42, 0.88, 1.2, 2.4]], 14)  # montura
-		return k.commit(AdventureModels.mat(0.35)))
+		return k.commit(AdventureLook.scaly()))
 
 ## Ala derecha (+X): se gira desde el hombro. La izquierda es la misma, espejada.
 static func dragon_wing(c: Color) -> Mesh:
@@ -87,12 +81,12 @@ static func dragon_wing(c: Color) -> Mesh:
 static func turtle() -> Mesh:
 	return _once("turtle", func():
 		var k := MeshKit.new()
-		k.paint(Color("5c7d4c"), 0.8).lathe([Vector2(5.6, -0.6), Vector2(5.9, 0.2), Vector2(5.5, 0.95), Vector2(4.6, 1.3), Vector2(0, 1.48)], 40)
+		k.paint(Color("6f7a5c"), 0.95).lathe([Vector2(5.6, -0.6), Vector2(5.9, 0.2), Vector2(5.5, 0.95), Vector2(4.6, 1.3), Vector2(0, 1.48)], 40)
 		k.paint(Color("d9c48a"), 0.7).lathe([Vector2(0, -1.5), Vector2(3.8, -1.3), Vector2(5.6, -0.55)], 32)
 		for ring in [[5.2, 14, 0.75], [3.6, 9, 1.25]]:  # placas
 			for i in ring[1]:
 				var a: float = TAU * (i + 0.5) / ring[1]
-				k.paint(Color("7aa35a").lerp(Color("a7c46a"), fmod(i * 0.37, 1.0)), 0.75).ball(Vector3(cos(a) * ring[0], ring[2], sin(a) * ring[0]), Vector3(1.0, 0.3, 1.0), 10, 6)
+				k.paint(Color("7aa35a").lerp(Color("a7c46a"), fmod(i * 0.37, 1.0)), 0.95).ball(Vector3(cos(a) * ring[0], ring[2], sin(a) * ring[0]), Vector3(1.05, 0.36, 1.05), 16, 8)
 		for i in 9:  # flores y arbustos en el borde
 			var a := TAU * i / 9.0 + 0.3
 			var p := Vector3(cos(a) * 4.75, 1.3, sin(a) * 4.75)
@@ -110,7 +104,7 @@ static func turtle() -> Mesh:
 			for x in [3.2, -3.4]:
 				k.paint(skin.darkened(0.08), 0.5).loft([[sg * 4.4, 0.8, -0.75, -0.25, 2.0], [sg * 6.2, 1.2, -0.75, -0.4, 2.0], [sg * 7.8, 0.25, -0.75, -0.6, 2.0]], 12) if x > 0 else k.tube([Vector3(x, -0.4, sg * 4.0), Vector3(x - 1.2, -0.5, sg * 5.6)], [0.8, 0.3], 9)
 		k.tube([Vector3(-5.4, -0.2, 0), Vector3(-7.0, -0.1, 0)], [0.6, 0.05], 9)
-		return k.commit(AdventureModels.mat(0.2)))
+		return k.commit(AdventureLook.rocky()))
 
 static func jelly(tone: int) -> Mesh:
 	return _once("jelly%d" % tone, func():
@@ -161,26 +155,36 @@ static func butterfly_wing(c: Color) -> Mesh:
 # ---------------------------------------------------------------- el guardián
 
 static func _rock(k: MeshKit, c: Vector3, r: Vector3, tone := 0.0) -> void:
-	k.paint(STONE.lightened(tone), 0.9).loft([[c.z - r.z, r.x * 0.62, c.y - r.y * 0.7, c.y + r.y * 0.7, 3.0], [c.z - r.z * 0.4, r.x, c.y - r.y, c.y + r.y, 3.6], [c.z + r.z * 0.5, r.x * 0.96, c.y - r.y * 0.95, c.y + r.y * 0.95, 3.4], [c.z + r.z, r.x * 0.6, c.y - r.y * 0.62, c.y + r.y * 0.62, 3.0]], 16)
+	AdventureLook.rock(k, c, r, STONE.lightened(tone), 0.17, 34, 24)
 
 static func guardian() -> Mesh:
 	return _once("guardian", func():
 		var k := MeshKit.new()
-		_rock(k, Vector3(0, 3.0, 0), Vector3(5.6, 4.6, 3.0))
-		_rock(k, Vector3(0, 7.4, 0.1), Vector3(6.6, 2.0, 2.7), 0.06)
-		_rock(k, Vector3(0, 10.6, 0.9), Vector3(2.9, 2.5, 2.3), 0.1)
+		var leaves := MeshKit.new()
+		var r := RandomNumberGenerator.new()
+		r.seed = 3
+		_rock(k, Vector3(0, 3.0, -0.2), Vector3(5.4, 4.8, 3.2))
+		_rock(k, Vector3(0, 7.2, 0.1), Vector3(5.0, 2.4, 2.9), 0.05)
+		_rock(k, Vector3(0, 10.7, 0.8), Vector3(3.0, 2.7, 2.6), 0.10)
+		for sg in [-1.0, 1.0]:  # hombreras, rodillas, orejas de piedra y lajas del pecho
+			_rock(k, Vector3(sg * 5.6, 7.7, 0.1), Vector3(2.4, 2.1, 2.5), 0.08)
+			_rock(k, Vector3(sg * 3.6, 0.9, 1.6), Vector3(2.1, 1.7, 1.9), 0.02)
+			_rock(k, Vector3(sg * 3.1, 11.4, 0.3), Vector3(0.7, 1.5, 0.9), 0.02)
+			_rock(k, Vector3(sg * 2.3, 6.6, 2.4), Vector3(2.0, 1.3, 0.9), 0.14)
+			_rock(k, Vector3(sg * 2.0, 3.9, 2.7), Vector3(1.7, 1.0, 0.6), 0.10)
 		k.paint(Color("4d9a5b"), 1.0)  # musgo y arbolitos en los hombros
 		for q in [[-4.8, 9.3, 0.2, 1.9], [4.7, 9.35, 0, 2.0], [0.2, 13.0, 0.4, 2.3], [-1.9, 12.7, 0.9, 1.1]]:
 			k.ball(Vector3(q[0], q[1], q[2]), Vector3(q[3], 0.5, q[3] * 0.8), 14, 8)
 		for q in [[-5.4, 9.5], [5.5, 9.5], [4.2, 9.6]]:
 			k.paint(Color("6b4a38"), 0.9).tube([Vector3(q[0], q[1], 0), Vector3(q[0] + 0.1, q[1] + 1.3, 0)], [0.16, 0.09], 6)
-			k.paint(Color("ff9ac6"), 0.9).ball(Vector3(q[0] + 0.1, q[1] + 1.8, 0), Vector3(0.9, 0.75, 0.9), 12, 8)
-		k.paint(STONE.darkened(0.3), 0.9).box(Vector3(0, 11.7, 3.1), Vector3(4.4, 0.7, 0.8))  # ceja
+			for z in 4:
+				AdventureLook.tuft(leaves, Vector3(q[0] + 0.1 + cos(z * 1.6) * 0.45, q[1] + 1.8 + 0.2 * (z % 2), sin(z * 1.6) * 0.45), Vector3.ONE * 0.75, Color("ff9ac6"), r, 9)
+		k.paint(STONE.darkened(0.3), 0.9).box(Vector3(0, 11.75, 3.25), Vector3(4.2, 0.65, 0.9))  # ceja
 		for sg in [-1.0, 1.0]:
-			k.paint(Color("8dfff0"), 0.2, 0.0, 1.0).ball(Vector3(sg * 1.1, 11.0, 3.12), Vector3(0.55, 0.36, 0.2), 12, 8)
-			k.paint(Color("8dfff0"), 0.2, 0.0, 0.7).tube([Vector3(sg * 0.5, 6.2, 2.75), Vector3(sg * 1.8, 5.2, 2.98), Vector3(sg * 1.3, 3.6, 3.0), Vector3(sg * 2.6, 2.4, 2.95)], 0.1, 5)
-		k.paint(STONE.darkened(0.45), 0.9).box(Vector3(0, 9.35, 3.05), Vector3(2.2, 0.35, 0.4))
-		return k.commit(AdventureModels.mat()))
+			k.paint(Color("8dfff0"), 0.2, 0.0, 1.0).ball(Vector3(sg * 1.1, 11.0, 3.30), Vector3(0.62, 0.40, 0.25), 12, 8)
+			k.paint(Color("8dfff0"), 0.2, 0.0, 0.7).tube([Vector3(sg * 0.5, 6.2, 3.25), Vector3(sg * 1.8, 5.3, 3.35), Vector3(sg * 1.3, 3.6, 3.35), Vector3(sg * 2.6, 2.4, 3.3)], 0.12, 5)
+		k.paint(STONE.darkened(0.45), 0.9).box(Vector3(0, 9.5, 3.2), Vector3(2.2, 0.35, 0.5))
+		return leaves.commit(AdventureLook.leaf(), k.commit(AdventureLook.rocky())))
 
 static func fist() -> Mesh:
 	return _once("fist", func():
@@ -189,7 +193,7 @@ static func fist() -> Mesh:
 		for i in 4:
 			k.paint(STONE.lightened(0.12), 0.9).ball(Vector3(-1.65 + i * 1.1, -0.35, 2.0), Vector3(0.62, 0.9, 0.7), 10, 7)
 		k.paint(Color("4d9a5b"), 1.0).ball(Vector3(0, 1.6, -0.6), Vector3(1.8, 0.3, 1.2), 12, 7)
-		return k.commit(AdventureModels.mat()))
+		return k.commit(AdventureLook.rocky()))
 
 static func crystal(c: Color) -> Mesh:
 	return _once("crystal" + c.to_html(), func():
