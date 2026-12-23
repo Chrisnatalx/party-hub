@@ -65,5 +65,5 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	float wrap = clamp((d + 0.40) / 1.40, 0.0, 1.0);
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2) * clamp(0.55 - 0.65 * dot(LIGHT, VIEW), 0.0, 1.0);
-	DIFFUSE_LIGHT += (wrap * wrap + edge * up * 1.7 * vec3(1.0, 0.86, 0.64)) * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += (wrap * wrap + edge * up * 1.1 * vec3(1.0, 0.86, 0.64)) * ATTENUATION * LIGHT_COLOR / PI;
 }
