@@ -269,7 +269,7 @@ func hint() -> Array:
 				if q[2] and not q[1] and time - q[4] < TWICE:
 					return ["¡Falta otra persona en ese nudo!", violet]
 			if boss_mode == "hunt":
-				return ["Salten en su tela:   cada rebote sube más" if not webs.is_empty() else "Esquiven las patas:   ya va a tejer", Color("ffe27a")]
+				return ["Salten en su tela:   cada rebote sube más" if not webs.is_empty() else "Esquiven las gotas:   ya va a tejer", Color("ffe27a")]
 	return []
 
 func tick(dt: float) -> void:
@@ -343,7 +343,7 @@ func _move(h: Hero, dt: float) -> void:
 	h.v.x = flat.x
 	h.v.z = flat.y
 	_slide(h, dt)
-	h.glide = h.input.a and not h.ground and h.v.y < 0.0
+	h.glide = h.input.a and not h.ground and h.v.y < 0.0 and time - _pressed.get(h, -9.0) > 0.14  # un toque para rebotar no es planear
 	h.v.y -= GRAVITY * dt
 	if h.glide:
 		h.v.y = maxf(h.v.y, -2.8)
@@ -769,7 +769,7 @@ func _leaves(dt: float) -> void:
 		if got.has(i):
 			continue
 		for h in heroes:
-			if h.bubble <= 0.0 and (h.p + Vector3(0, 1.0, 0)).distance_to(GroveMap.bell(i)) < 2.3:
+			if h.bubble <= 0.0 and (h.p + Vector3(0, 1.0, 0)).distance_to(GroveMap.bell(i)) < (2.3 if i < 6 else 3.4):
 				got[i] = true
 				h.helped += 1
 				events.append(["got", GroveMap.bell(i), "bell", got.size()])
