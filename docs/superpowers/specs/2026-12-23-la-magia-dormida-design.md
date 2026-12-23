@@ -78,6 +78,35 @@ Qué cambia según cuántas personas juegan:
 - De a uno, al escorpión le alcanza un rebote en todas las etapas; con más gente, dos desde la segunda.
 - Medido con bots: 6 min 37 s (ocho) a 8 min 14 s (uno). Con personas, los 20 min son una **estimación**.
 
+### Capítulo 4: Montaña de la Aurora
+**Elegido por quien pidió el juego:** nieve de noche, trineo, cuevas de hielo, montar lobos y un guardián gigante de hielo. El resto lo decidí yo, a confirmar jugando.
+
+| # | Misión | Qué suma |
+|---|---|---|
+| 1 | Los braseros de la aldea: 7 | Llevar fuego y soplar la brasa antes de que se apague; el frío quita calor y acurrucarse abriga |
+| 2 | Huellas en la nieve: 3 tramos | Distinguir las huellas del lobezno de las de otros animales y escarbar en la madriguera correcta |
+| 3 | Las cuevas de hielo: 3 salas | Bloques que resbalan hasta chocar: pensar el recorrido |
+| 4 | Las campanas del lago: 3 vueltas | Tocar justo cuando llega la luz, cada persona en su campana |
+| 5 | El trineo | Empujar entre todos, derretir la nieve que tapa el paso y bajar |
+| 6 | Llamar a la manada | Esperarse (12 s como máximo) y aullar juntos (10 s como máximo) |
+| 7 | ¡A lomo de lobo!: 5,6 km | Saltos, rampas, aros, bolas de nieve y púas de hielo |
+| 8 | El coloso de escarcha: 3 corazones | Derretirle la armadura con fuego de los braseros, esquivar el soplo y las ondas |
+
+Qué cambia según cuántas personas juegan:
+
+| Personas | Braseros de a dos | Madrigueras por tramo | Bloques de a dos (salas 1, 2, 3) | Luces a la vez en el lago |
+|---|---|---|---|---|
+| 1 | 0 | 3 | 0, 0, 0 | 1 |
+| 2 | 2 | 3 | 1, 1, 1 | 2 |
+| 3 | 2 | 4 | 1, 1, 1 | 2 |
+| 4 | 2 | 4 | 1, 1, 1 | 3 |
+| 5 y 6 | 4 | 5 | 1, 2, 2 | 3 |
+| 7 y 8 | 4 | 5 | 1, 2, 2 | 4 |
+
+- Nadie queda trabado: el brasero y el bloque violetas ceden al sexto intento de una sola persona, la sala de bloques se acomoda sola a los 110 s, las campanas aflojan si no salen, el trineo termina subiendo y siempre queda un fuego prendido contra el coloso.
+- A quien el coloso congela lo libera otra persona con B; a solas, el hielo se rompe solo.
+- Medido con bots: tres partidas con cada cantidad (1, 2, 4 y 8), de 7 min 56 s (cuatro) a 10 min 12 s (uno); la bajada sola dura 3 min 27 s. Con personas, los 20 min son una **estimación**.
+
 ### Puzzles y coordinación en los capítulos 1 y 2
 **Pedido:** sumar puzzles, acertijos y desafíos de coordinación. Cuáles y cómo lo decidí yo, a confirmar jugando. Violeta significa siempre "de a dos".
 
@@ -104,6 +133,7 @@ Acertijos, con cualquier cantidad de gente y sorteados en cada partida:
 - `adventure_base.gd`, `adventure_stage.gd`: lo común a todos los capítulos (reglas; dibujo y cámara). `adventure_chapters.gd`: la lista de capítulos con sus textos.
 - `reef_map.gd`, `reef_sim.gd`, `reef_world.gd`, `reef_models.gd`, `reef_view.gd`: capítulo 2.
 - `dunes_map.gd`, `dunes_sim.gd`, `dunes_world.gd`, `dunes_models.gd`, `dunes_view.gd`, `shaders/sand.gdshader`, `shaders/dust.gdshader`: capítulo 3.
+- `aurora_chapter.gd`, `aurora_map.gd`, `aurora_sim.gd`, `aurora_world.gd`, `aurora_models.gd`, `aurora_view.gd`, `shaders/aurora/`: capítulo 4.
 - `adventure_save.gd`, `adventure_menu.gd`: guardado y pantalla para continuar o elegir capítulo.
 - `aventura.gd`: etapas y contrato con el lobby.
 - `shaders/vida.gdshaderinc`: la ola de color, compartida por suelo, pasto, plantas y agua.
