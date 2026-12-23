@@ -74,6 +74,7 @@ var _glide := 0.0
 var _push := 0.0
 var _hold := 0.0
 var _torch := 0.0
+var staff := 0.0  # cuánto lleva la varita parada (1) o siguiendo a la mano (0)
 var _joy := 0.0
 var _still := 0.0  # segundos quieto
 var _calm := 0.0
@@ -316,6 +317,11 @@ func foot(h: AdventureBase.Hero, at: Vector3, v: Vector3, ground: Callable, dt: 
 		ab = lerpf(ab, 0.85, skid * 0.8)
 		el = lerpf(el, 0.35, skid * 0.8)
 		if i == 1:
+			# lleva la varita parada al costado: el codo doblado y menos vaivén, sobre todo caminando
+			var firm := (0.85 - 0.45 * runs * _go) * (1.0 - _air * 0.6) * (1.0 - skid * 0.5)
+			th = lerpf(th, 0.18, firm)
+			ab = lerpf(ab, 0.42, firm)
+			el = lerpf(el, 1.30, firm)
 			th = lerpf(th, 0.55, _torch)
 			el = lerpf(el, 1.35, _torch)
 			var w := smoothstep(0.0, 0.35, _whip)
@@ -332,27 +338,29 @@ func foot(h: AdventureBase.Hero, at: Vector3, v: Vector3, ground: Callable, dt: 
 		_arm[i] = hold_
 		# lugares fijos: la hoja, la fruta, lo que empuja, el agua
 		var w2 := maxf(maxf(_glide, _hold), maxf(_push, maxf(_wet, maxf(_joy, maxf(g2, g3 if i == 0 else 0.0)))))
+		if i == 1:
+			staff = (1.0 - smoothstep(0.0, 0.5, _whip)) * (1.0 - w2)
 		_gripw[i] += (w2 - _gripw[i]) * (1.0 - exp(-20.0 * dt))
 		if w2 > 0.01:
 			var to := Vector3.ZERO
 			var sum := 0.0001
 			if _glide > 0.01:
-				to += Vector3(side * 0.37, 0.52 + 0.02 * sin(now * 3.0 + _luck), 0.06) * _glide
+				to += Vector3(side * 0.54, 0.36 + 0.02 * sin(now * 3.0 + _luck), 0.06) * _glide
 				sum += _glide
 			if _hold > 0.01:
-				to += Vector3(side * 0.40, 0.50, 0.12) * _hold
+				to += Vector3(side * 0.53, 0.36, 0.12) * _hold
 				sum += _hold
 			if _push > 0.01:
 				to += Vector3(side * 0.17, 0.10, 0.44 + 0.02 * sin(beat * 2.0 + i)) * _push
 				sum += _push
 			if _joy > 0.01:
-				to += Vector3(side * (0.40 + 0.05 * sin(now * 11.2)), 0.36 + 0.14 * hop, 0.10) * _joy
+				to += Vector3(side * (0.53 + 0.04 * sin(now * 11.2)), 0.30 + 0.12 * hop, 0.10) * _joy
 				sum += _joy
 			if g2 > 0.01:
-				to += Vector3(side * 0.42, 0.47, -0.02) * g2
+				to += Vector3(side * 0.53, 0.36, -0.02) * g2
 				sum += g2
 			if g3 > 0.01 and i == 0:
-				to += Vector3(-0.36, 0.53 + 0.03 * sin(now * 17.0), 0.02) * g3
+				to += Vector3(-0.55, 0.33 + 0.04 * sin(now * 17.0), 0.10) * g3
 				sum += g3
 			if _wet > 0.01:
 				var a := stroke + PI * i * (1.0 - _deep)
@@ -764,6 +772,7 @@ func ride(h: AdventureBase.Hero, seat: Dictionary, sway: Vector2, beat: float, d
 	var pelvis := Vector3(-lean.y * 0.05, float(seat.hip) + up * jolt + drop, float(seat.get("back", 0.0)))
 	var e0 := Vector3(lean.x * 0.5 + 0.8 * up * jolt, seat.get("twist", 0.0) * 0.4, -lean.y * 0.4)
 	var e2 := Vector3(late.x * 1.2 - 1.6 * up * sin(beat - 1.5) - 0.3 * hurt, seat.get("twist", 0.0) * -0.5 - late.y * 0.3, -late.y * 0.9)
+	staff *= exp(-10.0 * dt)
 	_whip += (cast - _whip) * (1.0 - exp(-(38.0 if cast > _whip else 60.0) * dt))
 	e2.y += 0.35 * _whip * _whip
 	var look: Vector2 = _spring(_look, Vector2(clampf(-sway.x * 0.045, -0.6, 0.6) + 0.12 * sin(t * 0.8), -late.x * 0.35 + clampf(sway.y * 0.02, -0.25, 0.25)) + (seat.get("gaze", Vector2.ZERO) as Vector2), 90.0, 15.0, dt)

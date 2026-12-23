@@ -34,6 +34,7 @@ void vertex() {
 	} else if (kind > 0.175 && kind < 0.185) { // cejas: enojo hacia adentro, susto o alegría para arriba
 		float grim = max(0.0, -mood.x);
 		float glad = max(0.0, mood.x);
+		v -= n * 0.035 * (1.0 - smoothstep(0.35, 0.75, abs(mood.x))); // en reposo no se ven: asoman con el humor
 		v.y += UV.x * 0.030 * (grim * 1.3 - glad * 0.25) + 0.020 * glad - 0.018 * grim + 0.018 * gaze.y - 0.012 * gaze.z;
 	} else if (kind > 0.77 && kind < 0.79) { // capa: ondas que bajan
 		float w = UV.y * UV.y;
@@ -49,6 +50,9 @@ void vertex() {
 	pose_of(CUSTOM0, CUSTOM1, m, o);
 	VERTEX = m * v + o;
 	NORMAL = normalize(m * n);
+	if (kind > 0.795 && kind < 0.805 && UV.x > 0.02) {
+		VERTEX = drape(VERTEX, NORMAL * (dot(NORMAL.xz, VERTEX.xz) < 0.0 ? -1.0 : 1.0), UV.x);
+	}
 	vec3 a = abs(rest);
 	TANGENT = normalize(m * cross(a.y > 0.8 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), rest) + vec3(0.0001));
 	BINORMAL = normalize(cross(NORMAL, TANGENT));
@@ -73,8 +77,6 @@ void fragment() {
 	float worn = texture(noise_tex, opos.xy * 0.8 + opos.zz * 0.6).r;
 	float weave = dot(texture(wool_c, uv).rgb, vec3(0.33));
 	vec3 wool = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))), 0.08) * clamp(1.0 + (weave - 0.5) * 2.2, 0.4, 1.5) * mix(0.82, 1.12, worn);
-	float rim = cape * max(smoothstep(0.935, 0.945, UV.y), smoothstep(0.040, 0.032, min(UV.x, 1.0 - UV.x)));
-	wool = mix(wool, vec3(0.58, 0.36, 0.12) * mix(0.6, 1.3, weave), rim);
 	wool = mix(wool, wool * vec3(0.55, 0.46, 0.38), smoothstep(0.30, 0.05, opos.y + (worn - 0.5) * 0.2) * 0.6);
 	col = mix(col, wool, cloth);
 	float leather = step(0.44, kind) * step(kind, 0.485);

@@ -220,7 +220,7 @@ func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	b.fruit.visible = h.carry == "fruit"
 	if b.fruit.visible:
 		b.fruit.mesh = AdventureModels.fruit(h.carry_kind)
-		b.fruit.transform = m.head * Transform3D(Basis(), Vector3(0, 0.80, 0.02))
+		b.fruit.transform = m.head * Transform3D(Basis(), Vector3(0, 0.90, 0.02))
 	b.flame.visible = h.carry == "flame"
 	b.bubble.visible = h.bubble > 0.0
 	b.bubble.scale = Vector3.ONE * (1.0 + 0.04 * sin(now * 5.0))

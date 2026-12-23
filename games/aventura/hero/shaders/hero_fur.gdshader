@@ -6,7 +6,7 @@ render_mode diffuse_lambert, specular_disabled, alpha_to_coverage, shadows_disab
 #include "hero.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D strand_tex : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform float length_ = 0.088;
+uniform float length_ = 0.105;
 instance uniform float layers : instance_index(2) = 12.0;
 varying vec3 root;
 varying vec3 rest;
@@ -33,8 +33,8 @@ void vertex() {
 void fragment() {
 	// el muestreo se tuerce un poco con el ruido: rompe las hileras de la lámina
 	vec3 warp = texture(noise_tex, root.xy * 1.3 + root.zz * 0.9).rgb - 0.5;
-	vec3 q = (root + warp * 0.045) * 2.7;
-	vec3 b = pow(abs(rest), vec3(5.0));
+	vec3 q = (root + warp * 0.015) * 2.7;
+	vec3 b = pow(abs(rest), vec3(9.0));
 	b /= b.x + b.y + b.z;
 	float px = max(length(dFdx(root)), length(dFdy(root))) * 2.7 * 256.0;
 	float lod = clamp(log2(max(px, 1.0)) - 0.35, 0.0, 6.0);

@@ -8,7 +8,7 @@ extends RefCounted
 
 const DIR := "res://games/aventura/hero/"
 const FUR := [Color("f0701c"), Color("6f86b4"), Color("a9602c"), Color("d9b48a"), Color("7a4d32"), Color("d9cdef"), Color("74b84a"), Color("c98a52")]
-const LAYERS := [0, 6, 11, 15]  # capas de pelo de cerca, según la calidad
+const LAYERS := [0, 6, 12, 18]  # capas de pelo de cerca, según la calidad
 const WIDE := 128  # huesos (29 x 4) y datos de la cara
 const DATA := 116
 const CHEST := Vector3(0, 0.91, 0)  # REST
@@ -143,11 +143,12 @@ func _show(far: float) -> void:
 		body.transform = motion.chest * Transform3D(Basis(), -_rest[HeroMotion.CHEST])
 	if headpiece.get_child_count() > 0:
 		headpiece.transform = motion.head * Transform3D(Basis(), -_rest[HeroMotion.HEAD])
-	# la varita apunta adelante, un poco abajo y afuera de la mano (con el brazo doblado no tapa la cara); al tirar magia, para donde va el tiro
+	# la varita va parada al costado; al nadar, tirar magia o colgarse acompaña a la mano
 	var hand: Transform3D = motion.hand[1]
-	var throws := smoothstep(0.0, 0.5, motion.cast)
-	wand.transform = hand * Transform3D(Basis(Vector3.UP, 0.6 * (1.0 - throws)) * Basis(Vector3.RIGHT, 2.05 - 0.75 * throws), Vector3(0, -0.02, 0.02))
-	tip = _root.transform * (wand.transform * Vector3(0, 0.62, 0))
+	var free := hand.basis.orthonormalized() * Basis(Vector3.RIGHT, 2.05 - 0.75 * smoothstep(0.0, 0.5, motion.cast))
+	var tall := motion.chest.basis.orthonormalized() * Basis.from_euler(Vector3(0.20, 0.0, -0.12))
+	wand.transform = Transform3D(free.slerp(tall, motion.staff), hand * Vector3(0, -0.02, 0.02))
+	tip = _root.transform * (wand.transform * Vector3(0, 0.80, 0))
 
 ## Varita: rama torcida, tiento de cuero y un cristal en bruto que la madera abraza.
 static func _wand(c: Color) -> Mesh:
@@ -155,24 +156,26 @@ static func _wand(c: Color) -> Mesh:
 		var k := MeshKit.new()
 		var path := []
 		var fat := []
-		for i in 11:
-			var t := i / 10.0
-			path.append(Vector3(sin(t * 7.0) * 0.016 * (1.2 - t), lerpf(-0.17, 0.46, t), cos(t * 5.5) * 0.014))
-			fat.append(lerpf(0.026, 0.019, t) * (1.0 + 0.16 * sin(t * 31.0)))
-		k.paint(Color("5e4028"), 0.72).smooth_tube(path, fat, 7, 2)
+		for i in 15:
+			var t := i / 14.0
+			path.append(Vector3(sin(t * 7.0) * 0.020 * (1.2 - t), lerpf(-0.36, 0.64, t), cos(t * 5.5) * 0.018))
+			fat.append(lerpf(0.030, 0.024, t) * (1.0 + 0.16 * sin(t * 31.0)))
+		k.paint(Color("5e4028"), 0.72).smooth_tube(path, fat, 9, 3)
 		var hold := []
-		for i in 26:
-			var t := i / 25.0
-			hold.append(Vector3(cos(t * 30.0) * 0.028, lerpf(-0.07, 0.07, t), sin(t * 30.0) * 0.028))
-		k.paint(Color("2f1b10"), 0.47).tube(hold, 0.008, 4)
+		for i in 34:
+			var t := i / 33.0
+			hold.append(Vector3(cos(t * 40.0) * 0.033, lerpf(-0.12, 0.10, t), sin(t * 40.0) * 0.033))
+		k.paint(Color("2f1b10"), 0.47).tube(hold, 0.009, 5)
 		for i in 4:  # raíces que agarran el cristal
 			var a := TAU * i / 4.0
 			var d := Vector3(cos(a), 0, sin(a))
 			var e := Vector3(cos(a + 0.9), 0, sin(a + 0.9))
-			k.paint(Color("5e4028"), 0.72).smooth_tube([Vector3(0, 0.43, 0), d * 0.046 + Vector3(0, 0.48, 0), e * 0.058 + Vector3(0, 0.55, 0), e * 0.024 + Vector3(0, 0.63 + 0.014 * i, 0)], [0.015, 0.013, 0.009, 0.002], 5, 3)
+			k.paint(Color("5e4028"), 0.72).smooth_tube([Vector3(0, 0.60, 0), d * 0.060 + Vector3(0, 0.665, 0), e * 0.075 + Vector3(0, 0.755, 0), e * 0.030 + Vector3(0, 0.86 + 0.02 * i, 0)], [0.020, 0.017, 0.012, 0.002], 6, 4)
 		k.paint(c.lightened(0.45), 0.10, 0.0, 0.62)
-		k.lathe_at(Vector3(0, 0.48, 0), Vector3(0.1, 1, 0.05), [Vector2(0.010, 0), Vector2(0.036, 0.036), Vector2(0.033, 0.10), Vector2(0.0, 0.16)], 6)
+		k.lathe_at(Vector3(0, 0.665, 0), Vector3(0.1, 1, 0.05), [Vector2(0.012, 0), Vector2(0.044, 0.045), Vector2(0.040, 0.13), Vector2(0.0, 0.20)], 6)
+		k.lathe_at(Vector3(0.012, 0.675, 0.012), Vector3(0.6, 1, 0.4), [Vector2(0.008, 0), Vector2(0.022, 0.03), Vector2(0.018, 0.075), Vector2(0.0, 0.11)], 5)
 		return k.commit(null))
+
 
 ## Sogas de la hoja a las dos manos, en el espacio del pecho.
 static func ropes() -> Mesh:
@@ -180,6 +183,6 @@ static func ropes() -> Mesh:
 		var k := MeshKit.new()
 		k.paint(Color("8a6a42"), 0.72)
 		for s in [-1.0, 1.0]:
-			k.tube([Vector3(s * 0.37, 1.44, 0.06), Vector3(s * 0.50, 2.2, 0.08), Vector3(s * 0.72, 3.10, 0.10)], 0.016, 5)
-			k.tube([Vector3(s * 0.27, 1.49, 0.06), Vector3(s * 0.47, 1.49, 0.06)], 0.026, 6)
+			k.tube([Vector3(s * 0.54, 1.28, 0.06), Vector3(s * 0.60, 2.2, 0.08), Vector3(s * 0.72, 3.10, 0.10)], 0.016, 5)
+			k.tube([Vector3(s * 0.45, 1.32, 0.06), Vector3(s * 0.64, 1.32, 0.06)], 0.026, 6)
 		return k.commit(AdventureModels.mat()))

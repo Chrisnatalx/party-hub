@@ -5,7 +5,7 @@ Uso: python3 model.py CARPETA   (después: tools/hero/pack.gd los pasa a mallas 
 Por vértice: posición, normal, color (sRGB) y alfa = brillo propio, UV, UV2 = (clase, metal),
 cuatro huesos y sus pesos. Clase: .90 piel con pelo · .95 cola · .80 tela que toma el color de la
 persona · .82 tela propia · .14 ojo · .16 boca · .18 ceja · otra cosa = aspereza.
-En la piel, UV.x = largo del pelo. El personaje mira hacia +Z y está parado en y = 0."""
+En la piel, UV.x = largo del pelo; en la falda, a qué distancia de la pierna se mantiene. El personaje mira hacia +Z y está parado en y = 0."""
 import sys, json
 import numpy as np
 from skimage import measure
@@ -135,7 +135,7 @@ def tube(path, rad, sides, lobes=None, close=(True, True)):
     return v, n, wind(v, n, t), L
 
 # ---------------------------------------------------------------- cabezas
-H = V(0, 1.60, .04); H2 = V(0, 1.605, .05); K = .865
+H = V(0, 1.60, .04); H2 = V(0, 1.625, .045); K = .955
 def o(x, y, z): return tuple(H + V(x, y, z))
 FUR = ['f0701c', '6f86b4', 'a9602c', 'd9b48a', '7a4d32', 'd9cdef', '74b84a', 'c98a52']
 IRIS = ['c8781e', 'f0a818', '7a4a20', '5a3c22', '5a3820', '9a5fb0', 'e0a81c', '6a4224']
@@ -145,17 +145,16 @@ def head(kind):
     s.add(ball(o(0, .02, 0), (.49 * wide, .45, .46)), k=.10)
     s.both('add', lambda g: ball(o(g * .25, -.13, .12), (.27 * wide, .25, .27)), k=.14)   # cachetes
     s.both('add', lambda g: ball(o(g * .17, .20, .25), (.17, .12, .15)), k=.14)            # cejas
-    eye, ey, er = .205, .035, V(.108, .128, .072); nose = None; horn = beak = False; mouth = (-.205, .105); ear = None
+    eye, ey, er = .205, .035, V(.102, .120, .072); nose = None; horn = beak = False; mouth = (-.205, .105); ear = None
     if kind == 0:  # zorro
         s.both('add', lambda g: chain([o(g * .27, .30, -.02), o(g * .40, .62, -.04), o(g * .46, .86, -.07)], [.19, .115, .025]), k=.10); ear = (.33, .34, -.03)
         s.both('cut', lambda g: ball(o(g * .385, .56, .13), (.085, .22, .10)), k=.06); s.both('dye', lambda g: ball(o(g * .385, .54, .06), (.09, .21, .10)), pale * .92, .05, .5)
         s.both('dye', lambda g: ball(o(g * .50, .90, -.08), (.20, .20, .20)), rgb('2a1712'), .10)
-        s.add(chain([o(0, -.09, .34), o(0, -.115, .58)], [.165, .085]), k=.12, long_=.45); s.both('dye', lambda g: ball(o(g * .22, -.20, .34), (.25, .17, .34)), pale, .07); s.dye(ball(o(0, -.20, .50), (.16, .10, .24)), pale, .05)
+        s.add(chain([o(0, -.09, .34), o(0, -.115, .60)], [.165, .075]), k=.12, long_=.45); s.both('dye', lambda g: ball(o(g * .22, -.20, .34), (.25, .17, .34)), pale, .07); s.dye(ball(o(0, -.20, .50), (.16, .10, .24)), pale, .05)
         nose = (o(0, -.065, .665), (.062, .050, .045)); mouth = (-.185, .085)
     elif kind == 1:  # búho
         s.both('add', lambda g: chain([o(g * .24, .34, .05), o(g * .42, .60, .0)], [.13, .02]), k=.10); ear = (.30, .38, .03)
         s.both('dye', lambda g: ball(o(g * .19, .03, .42), (.225, .235, .22)), rgb('f7efdf'), .05, .5); eye, ey, er = .19, .04, V(.128, .140, .075); beak = True; mouth = None
-        s.both('add', lambda g: curve([o(g * .10, .17, .44), o(g * .24, .25, .38), o(g * .40, .33, .22)], [.035, .045, .02]), fur * .62, k=.05, long_=.8)
     elif kind == 2:  # ardilla
         s.both('add', lambda g: flat(o(g * .29, .50, -.03), (.12, .22, .065), -g * .22), k=.08); ear = (.29, .36, -.03); s.both('dye', lambda g: ball(o(g * .29, .48, .04), (.07, .14, .06)), pale, .04, .5)
         s.both('add', lambda g: chain([o(g * .33, .68, -.04), o(g * .37, .86, -.05)], [.03, .008]), fur * .42, k=.04); s.both('dye', lambda g: ball(o(g * .15, -.17, .36), (.20, .16, .22)), pale, .07)
@@ -208,7 +207,7 @@ def head(kind):
         n = grad(s.at, P - V(0, 0, .018)); hard.append(pack(P, n, wind(P, n, grid(4, 15)), rgb('2a100e'), np.stack([X, Y], 1), .16, 'head'))
     for g in (-1, 1) if kind != 1 else ():  # cejas
         x = np.linspace(-1, 1, 9); yy = ey + er[1] * 1.45; px = g * (eye - .01) + x * .075; z = np.array([s.front(a, H[1] + yy) for a in px]) + .022
-        v, n, t, k = tube(np.stack([px, H[1] + yy + .018 * (1 - x * x), z], 1), .017 * np.sqrt(np.clip(1.08 - x * x, .02, 1)), 6); hard.append(pack(v, n, t, fur * .30, np.stack([(k * 2 - 1) * g, np.zeros(len(v))], 1), .18, 'head'))
+        v, n, t, k = tube(np.stack([px, H[1] + yy + .018 * (1 - x * x), z], 1), .013 * np.sqrt(np.clip(1.08 - x * x, .02, 1)), 6); hard.append(pack(v, n, t, fur * .38, np.stack([(k * 2 - 1) * g, np.zeros(len(v))], 1), .18, 'head'))
     for q in [hair] + hard: q['v'] = H2 + (q['v'] - H) * K
     e = V(*ear) if ear else V(.3, .3, 0)
     return hair, hard, [tuple(H2 + e * V(g, 1, 1) * K) for g in (-1, 1)]
@@ -235,32 +234,28 @@ def tail(kind):
 GOLD = rgb('c89a48'); WHITE = np.ones(3)
 def trunk_w(v):
     """Pesos del torso y de la falda: la falda acompaña a la pierna de su lado."""
-    y, x = v[:, 1], v[:, 0]; ch = sm(.83, .99, y); sp = sm(.70, .82, y) - ch; low = 1 - ch - sp; s = sm(.72, .52, y); side = sm(-.13, .13, x); f = s * (.62 * sm(.02, .13, np.abs(x)) * .8 + .12)
+    y, x = v[:, 1], v[:, 0]; ch = sm(.83, .99, y); sp = sm(.70, .82, y) - ch; low = 1 - ch - sp; s = sm(.73, .55, y); side = sm(-.13, .13, x); f = s * (.26 * sm(.02, .13, np.abs(x)) + .04)
     return [('chest', ch), ('spine', sp), ('hips', low * (1 - s)), ('skirt', low * s - low * f), ('leg0', low * f * (1 - side)), ('leg1', low * f * side)]
 def coat_r(y, a):
-    low = np.clip((.72 - y) / .24, 0, 1); up = np.clip((y - .74) / .36, 0, 1)
-    return .232 + .165 * low ** 1.15 - .055 * up ** 1.6 + .030 * np.exp(-((y - .92) / .09) ** 2) + low * (.026 * np.cos(a * 9 + 1.1 * np.sin(a * 2))) - .014 * np.exp(-((y - .735) / .035) ** 2)
+    low = np.clip((.735 - y) / .30, 0, 1); up = np.clip((y - .74) / .36, 0, 1)
+    return .270 + .190 * low ** 1.15 - .075 * up ** 1.5 + .022 * np.exp(-((y - .90) / .10) ** 2) + low * (.028 * np.cos(a * 11 + 1.2 * np.sin(a * 2)) + .010 * np.cos(a * 23)) - .016 * np.exp(-((y - .735) / .04) ** 2)
 def body():
-    ps = []; a = np.linspace(0, 2 * np.pi, 49); hem = lambda x: .495 + .012 * np.cos(x * 9)
+    ps = []; a = np.linspace(0, 2 * np.pi, 67); hem = lambda x: .440 + .014 * np.cos(x * 11)
     rows = []  # túnica: por fuera de arriba abajo y vuelve por dentro
-    for y in np.linspace(1.12, .50, 17): yy = np.maximum(y, 0) + (hem(a) - .50) * np.clip((.72 - y) / .22, 0, 1); r = coat_r(yy, a); rows.append(np.stack([np.sin(a) * r, yy, np.cos(a) * r * .94], 1))
+    for y in np.linspace(1.12, .44, 17): yy = np.maximum(y, 0) + (hem(a) - .44) * np.clip((.72 - y) / .28, 0, 1); r = coat_r(yy, a); rows.append(np.stack([np.sin(a) * r, yy, np.cos(a) * r * .94], 1))
     for d, k in ((-.012, .97), (.10, .90)): yy = hem(a) + d; r = coat_r(np.maximum(hem(a), yy), a) * k; rows.append(np.stack([np.sin(a) * r, yy, np.cos(a) * r * .94], 1))
-    v, n, t = sheet(np.array(rows)); out = np.einsum('ij,ij->i', n[:, [0, 2]], v[:, [0, 2]]); inside = np.repeat(np.arange(19) > 17, 49); flip = (out < 0) != inside; n[flip] *= -1
-    ps.append(pack(v, n, wind(v, n, t), WHITE * np.where(inside, .45, 1)[:, None], 0, .80, trunk_w(v)))
-    r = coat_r(hem(a), a) + .008; p = np.stack([np.sin(a) * r, hem(a) + .012, np.cos(a) * r * .94], 1); v, n, t, k = tube(p, np.full(49, .013), 5, close=(False, False)); ps.append(pack(v, n, t, GOLD, 0, .82, trunk_w(v)))  # ribete
-    b = lambda p: np.maximum(np.abs(np.hypot(p[:, 0], p[:, 2] / .94) - .232) - .016, np.abs(p[:, 1] - .735) - .034) - .010
-    v, n, t = mesh(b, (-.34, .66, -.34), (.34, .81, .34), .034); ps.append(pack(v, n, t, rgb('4a2c1a'), 0, .46, [('hips', .5), ('spine', .5)]))
-    q = lambda p: np.maximum(np.abs(np.maximum(np.abs(p[:, 0]), np.abs(p[:, 1] - .735)) - .046) - .012, np.abs(p[:, 2] - .245) - .012) - .005
-    v, n, t = mesh(q, (-.09, .65, .2), (.09, .82, .29), .015); ps.append(pack(v, n, t, rgb('d8b060'), 0, .28, [('hips', .5), ('spine', .5)], 1.0))
-    s = Skin(rgb('6b4226')).add(flat((-.265, .655, .05), (.055, .085, .10)), k=.02).add(flat((-.285, .69, .05), (.045, .055, .108)), rgb('4e2d19'), k=.01)  # bolsito
-    v, n, t = mesh(s.at, (-.38, .52, -.10), (-.17, .79, .20), .024); _, c, _ = s.at(v, True); ps.append(pack(v, n, t, c, 0, .47, [('hips', .6), ('leg0', .4)]))
+    v, n, t = sheet(np.array(rows)); out = np.einsum('ij,ij->i', n[:, [0, 2]], v[:, [0, 2]]); inside = np.repeat(np.arange(19) > 17, 67); flip = (out < 0) != inside; n[flip] *= -1
+    ps.append(pack(v, n, wind(v, n, t), WHITE * np.where(inside, .45, 1)[:, None], np.stack([np.where(inside, .118, .134) * sm(.735, .69, v[:, 1]), np.zeros(len(v))], 1), .80, trunk_w(v)))
+    b = lambda p: np.maximum(np.abs(np.hypot(p[:, 0], p[:, 2] / .94) - .272) - .016, np.abs(p[:, 1] - .735) - .038) - .010
+    v, n, t = mesh(b, (-.38, .66, -.38), (.38, .81, .38), .036); ps.append(pack(v, n, t, rgb('4a2c1a'), 0, .46, [('hips', .5), ('spine', .5)]))
+    q = lambda p: np.maximum(np.abs(np.maximum(np.abs(p[:, 0]), np.abs(p[:, 1] - .735)) - .046) - .012, np.abs(p[:, 2] - .288) - .012) - .005
+    v, n, t = mesh(q, (-.09, .65, .24), (.09, .82, .34), .015); ps.append(pack(v, n, t, rgb('d8b060'), 0, .28, [('hips', .5), ('spine', .5)], 1.0))
     for i, g in enumerate((-1, 1)):
         sh, d = V(*REST[f'arm{i}']), ARM * V(g, 1, 1); el, wr = sh + d * .20, sh + d * .39
-        L = V(-.10, -.055, 0, .05, .10, .15, .20, .25, .30, .335); p = sh + d * L[:, None]; r = V(.062, .098, .108, .103, .096, .090, .087, .092, .102, .110)
+        L = V(-.10, -.055, 0, .05, .10, .15, .20, .25, .30, .335); p = sh + d * L[:, None]; r = V(.066, .106, .118, .114, .108, .106, .110, .120, .134, .146)
         v, n, t, k = tube(p, r, 14, lambda i, x: .05 * np.sin(x * 3 + i * 17) * i, close=(True, False)); l = (v - sh) @ d; fo = sm(.15, .25, l); at = 1 - sm(-.06, .05, l)
         W = [(f'arm{i}', (1 - fo) * (1 - at)), (f'fore{i}', fo), ('chest', at)]; ps.append(pack(v, n, t, WHITE * .97, 0, .80, W))
-        x = np.linspace(0, 2 * np.pi, 15); u = np.cross(d, V(0, 0, 1)); ring = sh + d * .335 + (np.cos(x)[:, None] * u + np.sin(x)[:, None] * V(0, 0, 1)) * .110; v, n, t, k = tube(ring, np.full(15, .017), 6, close=(False, False)); ps.append(pack(v, n, t, GOLD, 0, .82, f'fore{i}'))
-        v, n, t, k = tube(np.array([sh + d * .31, sh + d * .336]), V(.104, .06), 14, close=(False, False)); ps.append(pack(v, n, t, WHITE * .3, 0, .80, f'fore{i}'))
+        v, n, t, k = tube(np.array([sh + d * .31, sh + d * .336]), V(.138, .07), 14, close=(False, False)); ps.append(pack(v, n, t, WHITE * .3, 0, .80, f'fore{i}'))
         # pierna: pantalón que se arruga en la rodilla y entra en la bota
         th, kn, an = V(*REST[f'leg{i}']), V(*REST[f'shin{i}']), V(*REST[f'foot{i}']); Y = np.array([.70, .66, .60, .54, .48, .43, .395, .365, .335, .30, .26, .22]); p = np.stack([np.interp(-Y, [-th[1], -kn[1], -an[1]], [th[0], kn[0], an[0]]), Y, np.interp(-Y, [-th[1], -kn[1], -an[1]], [0, .012, .0])], 1)
         r = V(.095, .112, .114, .108, .101, .097, .096, .097, .094, .092, .090, .080); v, n, t, k = tube(p, r, 14, lambda i, x: .035 * np.sin(i * 34 + x) * i, close=(True, False)); s_ = 1 - sm(.31, .42, v[:, 1]); ps.append(pack(v, n, t, rgb('75665a'), 0, .82, [(f'leg{i}', 1 - s_), (f'shin{i}', s_)]))
@@ -270,13 +265,13 @@ def body():
         x = np.linspace(0, 2 * np.pi, 21); ring = np.stack([an[0] + np.cos(x) * .098, .245 + .006 * np.sin(x * 3), np.sin(x) * .098 - .005], 1); v, n, t, k = tube(ring, .034 * (1 + .14 * np.sin(x * 5)), 8, close=(False, False)); ps.append(pack(v, n, t, rgb('efe0c4') * .92, 0, .82, f'shin{i}'))
         for y, z, tl in ((.120, .03, .3),): x = np.linspace(-.1, np.pi + .1, 11); p = np.stack([an[0] + np.cos(x) * .104, y + .012 * np.sin(x), z + np.sin(x) * .088], 1); v, n, t, k = tube(p, np.full(11, .011), 6); ps.append(pack(v, n, t, rgb('2e1a10'), 0, .46, f'foot{i}'))
     # bufanda: dos vueltas que se cruzan, y una punta que cuelga adelante
-    for R, y, w, ph in ((.222, 1.090, .058, 0.0), (.205, 1.150, .052, 1.9)):
+    for R, y, w, ph in ((.262, 1.085, .066, 0.0), (.238, 1.155, .058, 1.9)):
         x = np.linspace(0, 2 * np.pi, 33); ring = np.stack([np.sin(x) * R, y + .016 * np.sin(x * 2 + ph) - .024 * np.cos(x), np.cos(x) * (R + .01) + .012], 1); v, n, t, k = tube(ring, w * (1 + .07 * np.sin(x * 7 + ph)), 10, lambda i, z: .06 * np.sin(z * 5 + i * 40), close=(False, False)); ps.append(pack(v, n, t, WHITE * .80, 0, .80, [('chest', .45), ('neck', .55)]))
     s = Skin(WHITE).add(ball((.115, 1.075, .270), (.060, .055, .050)), k=.02); v, n, t = mesh(s.at, (.02, .98, .18), (.21, 1.16, .36), .028); ps.append(pack(v, n, t, WHITE * .78, 0, .80, [('chest', .6), ('neck', .4)]))
     for q, (dx, long_, w) in enumerate(((.035, .30, .062), (-.040, .22, .052))):
         P = []; y = np.linspace(0, 1, 9)
         for k in y: c = V(.115 + dx * k * 1.3, 1.065 - long_ * k, .285 + .030 * np.sin(k * 2.6) + .02 * q); u = w * (.55 + .45 * min(1, k * 3)); x = np.linspace(0, 2 * np.pi, 11); P.append(c + np.stack([np.cos(x) * u, np.zeros(11), np.sin(x) * .016 + .008 * np.cos(np.cos(x) * 5)], 1))
-        v, n, t = sheet(np.array(P)); cc = np.repeat(np.array(P).mean(1), 11, 0); n[np.einsum('ij,ij->i', n, v - cc) < 0] *= -1; k = np.repeat(y, 11); ps.append(pack(v, n, wind(v, n, t), np.where((k > .84)[:, None], GOLD * .9, WHITE * .80), 0, np.where(k > .84, .82, .80), [('scarf', sm(0, .3, k)), ('chest', 1 - sm(0, .3, k))]))
+        v, n, t = sheet(np.array(P)); cc = np.repeat(np.array(P).mean(1), 11, 0); n[np.einsum('ij,ij->i', n, v - cc) < 0] *= -1; k = np.repeat(y, 11); ps.append(pack(v, n, wind(v, n, t), np.where((k > .84)[:, None], WHITE * .80, WHITE * .80), 0, .80, [('scarf', sm(0, .3, k)), ('chest', 1 - sm(0, .3, k))]))
     # capa: una hoja con derecho y revés; UV = lugar en la tela, para el ribete y las ondas
     y = np.linspace(0, 1, 15); u = np.linspace(-1, 1, 21); P = np.zeros((15, 21, 3))
     for j, k in enumerate(y):
@@ -290,8 +285,8 @@ def body():
 def paw(i):
     """Mano con antebrazo. Blanca: el color se lo pone quien la usa. La 1 agarra la varita."""
     g = (-1, 1)[i]; sh, d = V(*REST[f'arm{i}']), ARM * V(g, 1, 1); wr = sh + d * .39; ha = wr + d * .055; f = V(0, 0, 1); u = np.cross(d, f) * g
-    s = Skin(WHITE).add(chain([sh + d * .27, wr], [.060, .064]), k=.03, long_=.6).add(ball(ha, (.082, .082, .078)), k=.05, long_=.45)
-    for k in (-1, 0, 1): e = ha + d * .055 + f * k * .042; s.add(curve([e, e + d * .045 - u * .012, e + d * (.060 if not i else .045) - u * (.050 if not i else .075)], [.034, .032, .028], 3), k=.020, long_=.30)
+    s = Skin(WHITE).add(chain([sh + d * .27, wr], [.074, .080]), k=.03, long_=.9).add(ball(ha, (.100, .098, .096)), k=.05, long_=.7)
+    for k in (-1, 0, 1): e = ha + d * .055 + f * k * .042; s.add(curve([e, e + d * .045 - u * .012, e + d * (.060 if not i else .045) - u * (.050 if not i else .075)], [.038, .036, .032], 3), k=.022, long_=.30)
     s.add(chain([ha + f * .055 + d * .0, ha + f * .085 + d * .045 - u * .03], [.034, .027]), k=.02, long_=.30)
     lo = np.minimum(sh, ha + d * .2) - .16; v, n, t = mesh(s.at, lo, np.maximum(sh, ha + d * .2) + .16, .030); keep = (((v - sh) @ d)[t] > .28).any(1); use = np.unique(t[keep]); new = np.full(len(v), -1); new[use] = np.arange(len(use)); v, n, t = v[use], n[use], new[t[keep]]
     _, c, L = s.at(v, True); L = L * sm(.30, .37, (v - sh) @ d); k = sm(.355, .425, (v - sh) @ d); return pack(v, n, t, WHITE, np.stack([np.clip(L, .1, 2), np.zeros(len(v))], 1), .90, [(f'fore{i}', 1 - k), (f'hand{i}', k)])
