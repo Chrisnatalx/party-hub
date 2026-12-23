@@ -272,3 +272,49 @@ func test_a_144_cuadros_no_se_ve_a_los_saltitos() -> void:
 		was = x
 	assert_true(high - low < 0.002, "cada cuadro avanza lo mismo: de %.4f a %.4f m" % [low, high])
 	stage.free()
+
+## El ruedo es una tela sin cortes en todos los niveles de detalle: no hay bordes sueltos.
+func test_el_ruedo_no_se_corta_en_ningun_nivel_de_detalle() -> void:
+	for kind in 8:
+		var mesh: ArrayMesh = load("res://games/aventura/hero/mesh/hero_%d.res" % kind)
+		var a := mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var levels := [a[Mesh.ARRAY_INDEX]]
+		for l in RenderingServer.mesh_get_surface(mesh.get_rid(), 0).get("lods", []):
+			var raw: PackedByteArray = l.index_data
+			var idx := PackedInt32Array()
+			for i in raw.size() / 2:
+				idx.append(raw.decode_u16(i * 2))
+			levels.append(idx)
+		assert_true(levels.size() >= 4, "especie %d: niveles de detalle" % kind)
+		for n in levels.size():
+			var edges := {}
+			var idx: PackedInt32Array = levels[n]
+			for i in range(0, idx.size(), 3):
+				if absf(uv2[idx[i]].x - 0.80) > 0.004 or uv[idx[i]].y < 0.1:
+					continue  # sólo la túnica
+				for k in 3:
+					var p := idx[i + k]
+					var q := idx[i + (k + 1) % 3]
+					var e := Vector2i(mini(p, q), maxi(p, q))
+					edges[e] = edges.get(e, 0) + 1
+			var loose := 0
+			for e in edges:
+				if edges[e] == 1 and v[e.x].y < 0.5 and v[e.y].y < 0.5 and (absf(v[e.x].x) > 0.002 or absf(v[e.y].x) > 0.002):
+					loose += 1
+			assert_true(edges.size() > 200 and loose == 0, "especie %d, nivel %d: %d bordes sueltos en el ruedo" % [kind, n, loose])
+
+## Lo que se lleva en alto va siempre con las dos manos arriba, en cualquier capítulo.
+func test_todo_lo_que_se_lleva_en_alto_levanta_las_manos() -> void:
+	for what in ["", "fruit", "piece", "memory", "mote"]:
+		var y := _yard()
+		var h: AdventureBase.Hero = y.heroes[0]
+		var m := _hero()
+		h.carry = what
+		for i in 60:
+			y.tick(DT)
+			m.foot(h, h.p, h.v, y.floor_y, DT, i * DT)
+		var low := minf(m.hand[0].origin.y, m.hand[1].origin.y)
+		assert_true((low > 1.15) == (what != ""), "'%s': mano más baja a %.2f" % [what, low])

@@ -58,6 +58,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	AO = mix(mix(0.9, 0.45, smoothstep(0.15, 0.55, long_)), 1.0, up);
 	AO_LIGHT_AFFECT = 0.5;
+	EMISSION = ALBEDO * fill * AO;
 }
 
 // Felpa: la luz da la vuelta por los costados y las puntas prenden a contraluz.
@@ -65,5 +66,9 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	float wrap = clamp((d + 0.40) / 1.40, 0.0, 1.0);
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2) * clamp(0.55 - 0.65 * dot(LIGHT, VIEW), 0.0, 1.0);
-	DIFFUSE_LIGHT += (wrap * wrap + edge * up * 1.1 * vec3(1.0, 0.86, 0.64)) * ATTENUATION * LIGHT_COLOR / PI;
+	vec3 l = ATTENUATION * LIGHT_COLOR / PI;
+	float peak = max(l.r, max(l.g, l.b)); // un farol pegado o un sol muy fuerte no queman el color del pelo
+	float knee = LIGHT_IS_DIRECTIONAL ? 1.3 : 0.6;
+	if (peak > knee) { l *= (knee + (peak - knee) / (1.0 + (peak - knee) * 0.9)) / peak; }
+	DIFFUSE_LIGHT += (wrap * wrap + edge * up * 1.1 * vec3(1.0, 0.86, 0.64)) * l;
 }

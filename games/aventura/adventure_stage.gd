@@ -76,8 +76,8 @@ func _add_body(h: AdventureBase.Hero) -> void:
 	rig.dress(root, _crew, h)
 	var leaf := MeshInstance3D.new()
 	leaf.mesh = AdventureModels.glider(h.color)
-	leaf.scale = Vector3.ONE * 1.3
-	leaf.position.y = 2.72
+	leaf.scale = Vector3(1.3, 0.9, 1.3)
+	leaf.position.y = 2.95  # el palo queda por encima de la cabeza
 	var kite := Node3D.new()  # la hoja y las sogas van juntas, colgadas del pecho
 	kite.add_child(leaf)
 	var ropes := MeshInstance3D.new()

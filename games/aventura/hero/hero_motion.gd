@@ -47,6 +47,7 @@ var joy := 0.0  # segundos de festejo que quedan
 var cast := 0.0  # 1 al tirar magia; baja solo
 var shy := 0.0  # 0..1: tirita o está atrapado
 var haul := false  # empuja algo
+const OVERHEAD := ["fruit", "piece", "memory", "mote"]  # lo que se lleva en alto con las dos manos
 
 var _rest := PackedVector3Array()
 var _luck := 0.0  # para que no se muevan todos igual
@@ -183,7 +184,7 @@ func foot(h: AdventureBase.Hero, at: Vector3, v: Vector3, ground: Callable, dt: 
 	_glide += ((1.0 if h.glide else 0.0) - _glide) * (1.0 - exp(-13.0 * dt))
 	var blocked := h.ground and push_ > 0.5 and speed < 1.6 and shy <= 0.0 and h.carry != "load"
 	_push += ((1.0 if haul or (blocked and _still > 0.12) else 0.0) - _push) * (1.0 - exp(-9.0 * dt))
-	_hold += ((1.0 if h.carry == "fruit" else 0.0) - _hold) * (1.0 - exp(-11.0 * dt))
+	_hold += ((1.0 if h.carry in OVERHEAD else 0.0) - _hold) * (1.0 - exp(-11.0 * dt))
 	_torch += ((1.0 if h.carry == "flame" else 0.0) - _torch) * (1.0 - exp(-11.0 * dt))
 	_still = _still + dt if speed < 0.6 else 0.0
 	_calm += ((1.0 if _still > 0.25 and h.ground and push_ < 0.2 and joy <= 0.0 else 0.0) - _calm) * (1.0 - exp(-(4.0 if _still > 0.25 else 14.0) * dt))

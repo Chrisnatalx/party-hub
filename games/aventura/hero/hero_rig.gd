@@ -21,6 +21,7 @@ class Crew:
 	var skin := ShaderMaterial.new()
 	var fur := ShaderMaterial.new()
 	var _tex: ImageTexture
+	var _fill := Color.BLACK
 
 	func _init() -> void:
 		skin.shader = load(DIR + "shaders/hero_skin.gdshader")
@@ -51,6 +52,17 @@ class Crew:
 	func set_level(l: int) -> void:
 		level = l
 		skin.set_shader_parameter("bare", 1.0 if LAYERS[l] == 0 else 0.0)
+		_lit()
+
+	## Relleno sólo para los personajes. En Ultra la luz rebotada casi no llega a lo que se mueve: va entero.
+	func fill_with(c: Color) -> void:
+		_fill = c
+		_lit()
+
+	func _lit() -> void:
+		var c := _fill * (1.0 if level >= 3 else 0.5)
+		for m in [skin, fur]:
+			m.set_shader_parameter("fill", Vector3(c.r, c.g, c.b))
 
 	func layers(far: float) -> int:
 		var n: float = LAYERS[level]
@@ -184,6 +196,6 @@ static func ropes() -> Mesh:
 		var k := MeshKit.new()
 		k.paint(Color("8a6a42"), 0.72)
 		for s in [-1.0, 1.0]:
-			k.tube([Vector3(s * 0.54, 1.28, 0.06), Vector3(s * 0.60, 2.2, 0.08), Vector3(s * 0.72, 3.10, 0.10)], 0.016, 5)
+			k.tube([Vector3(s * 0.54, 1.28, 0.06), Vector3(s * 0.60, 2.2, 0.08), Vector3(s * 0.72, 3.26, 0.10)], 0.016, 5)
 			k.tube([Vector3(s * 0.45, 1.32, 0.06), Vector3(s * 0.64, 1.32, 0.06)], 0.026, 6)
 		return k.commit(AdventureModels.mat()))
