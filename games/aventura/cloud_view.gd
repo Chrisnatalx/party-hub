@@ -58,12 +58,6 @@ func setup(p_sim: CloudSim, p_world: AdventureWorld) -> void:
 	_fire = Color("fff0b0")
 	for h in sim.heroes:
 		_add_body(h)
-		var cape := MeshInstance3D.new()
-		cape.mesh = CloudModels.drape(0.5, 1.15, h.color.darkened(0.1), 0.35, 1.25)
-		cape.position = Vector3(0, 1.32, -0.42)
-		cape.rotation.x = 0.25
-		cape.set_instance_shader_parameter("cloth", Vector4(1.0, 0.0, h.id * 2.0, 0.0))
-		_bodies[h].body.add_child(cape)
 	_setup_route(CloudModels.hoop(), CloudModels.wraith(), func(i: int) -> Mesh: return CloudModels.giant(i % 3))
 	for i in CloudMap.BANNERS.size():
 		var at := CloudMap.ground(CloudMap.BANNERS[i])
@@ -196,15 +190,6 @@ func _make_boss() -> void:
 		e.position = Vector3(sg * 0.48, 0.22, 0.62)
 		_mask.add_child(e)
 		_eyes.append(e)
-
-func set_quality(level: int) -> void:
-	for b: MeshInstance3D in _plush:
-		b.material_override = CineKit.fur(level)
-		b.layers = 3
-	for h in _bodies:
-		for f: MeshInstance3D in _bodies[h].feet + [_bodies[h].arm]:
-			f.material_override = CineKit.skin()
-			f.layers = 3
 
 # ---------------------------------------------------------------- estado de la misión
 

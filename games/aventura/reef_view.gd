@@ -33,11 +33,10 @@ func setup(p_sim: ReefSim, p_world: AdventureWorld) -> void:
 	_sim = p_sim
 	world = p_world
 	focus = sim.center
-	_lean_idle = 0.3
 	_fire = Color("9fe8ff")
 	for h in sim.heroes:
 		_add_body(h)
-		_helmets[h] = _helmet(_bodies[h].body)
+		_helmets[h] = _helmet(_bodies[h].headpiece)
 	_setup_route(ReefModels.hoop(), ReefModels.puffer(), func(i: int) -> Mesh: return ReefModels.stack(2.0, 8.0, i % 2))
 	var column := 0
 	for n in get_children():  # las columnas del cañón llegan del piso al techo
@@ -137,11 +136,11 @@ func _mount(c: Color) -> Dictionary:
 func _helmet(body: Node3D) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	var m := SphereMesh.new()
-	m.radius = 0.92
-	m.height = 1.84
+	m.radius = 0.80
+	m.height = 1.60
 	n.mesh = m
 	n.material_override = _bubble_mat()
-	n.position = Vector3(0, 1.30, 0.05)
+	n.position = Vector3(0, 1.66, 0.04)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(n)
 	return n
