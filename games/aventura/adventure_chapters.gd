@@ -6,11 +6,17 @@ extends RefCounted
 ## total de cristales que hay que recuperar en toda la aventura
 const CRYSTALS := 6
 
+## Capítulos en archivo propio: cada uno tiene `static func info() -> Dictionary`, como los de abajo.
+const OWN := ["res://games/aventura/aurora_chapter.gd", "res://games/aventura/grove_chapter.gd", "res://games/aventura/cloud_chapter.gd"]
+
 static var _list: Array = []
 
 static func all() -> Array:
 	if _list.is_empty():
 		_list = [_valley(), _reef(), _dunes()]
+		for path in OWN:
+			if ResourceLoader.exists(path):
+				_list.append(load(path).info())
 	return _list
 
 static func _valley() -> Dictionary:

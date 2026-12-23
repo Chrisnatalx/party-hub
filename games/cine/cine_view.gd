@@ -11,6 +11,9 @@ const FAR := 26.0
 static func to_world(stick: Vector2) -> Vector2:
 	return Vector2(-AHEAD.z, AHEAD.x) * stick.x - Vector2(AHEAD.x, AHEAD.z) * stick.y
 
+func steer(stick: Vector2) -> Vector2:
+	return to_world(stick)
+
 static func distance_for(half: Vector3) -> float:
 	return clampf(NEAR + maxf(0.0, Vector2(half.x, half.z).length() - 0.8) * 1.75, NEAR, FAR)
 

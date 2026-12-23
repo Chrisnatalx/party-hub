@@ -161,6 +161,10 @@ func _multi(m: Mesh, count: int, mat: Material, custom: bool) -> MultiMesh:
 	add_child(mi)
 	return mm
 
+## De joystick (x = derecha, y = abajo) a dirección en el suelo. Quien mire en diagonal lo gira.
+func steer(stick: Vector2) -> Vector2:
+	return stick
+
 ## Resorte: `s` = [valor, velocidad]. Sigue a `to` con inercia y un poco de rebote.
 static func spring(s: Array, to: Variant, stiff: float, damp: float, dt: float) -> Variant:
 	var left := minf(dt, 0.12)

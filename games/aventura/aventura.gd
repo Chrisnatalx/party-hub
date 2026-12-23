@@ -12,6 +12,8 @@ const PHOTO := "res://ui/art/aventura.jpg"
 
 var phase := Phase.PICK
 var clock := 0.0
+const LINES := [720.0, 900.0, 1080.0, 1080.0]  # alto que se dibuja de verdad, según la calidad
+
 var chapter := 0  # desde 0
 var info: Dictionary
 var sim: AdventureBase
@@ -172,6 +174,10 @@ func on_input(id: int, input: Dictionary) -> void:
 				_next_chapter()
 		_:
 			if _heroes.has(id) and not _heroes[id].auto:
+				var way: Vector2 = view.steer(Vector2(input.x, input.y))
+				input = input.duplicate()
+				input.x = way.x
+				input.y = way.y
 				_heroes[id].input = input
 
 func on_player_disconnected(id: int) -> void:
@@ -288,12 +294,19 @@ func set_quality(level: int) -> void:
 	view.set_quality(level)
 	if is_inside_tree():
 		var vp := get_viewport()
-		vp.scaling_3d_scale = [0.7, 0.85, 1.0, 1.0][level]
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		vp.fsr_sharpness = 0.35
+		vp.scaling_3d_scale = scale_for(level, vp.get_window().size.y)
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][level]
+
+## En una tele 4K se dibuja a 1080 líneas y se agranda con FSR: cuatro veces menos trabajo.
+static func scale_for(level: int, lines: float) -> float:
+	return clampf(LINES[level] / maxf(lines, 1.0), 0.4, 1.0)
 
 func _exit_tree() -> void:
 	var vp := get_viewport()  # el lobby y los otros juegos usan los valores de siempre
 	vp.scaling_3d_scale = 1.0
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	vp.msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)
 
 func _unhandled_input(event: InputEvent) -> void:
