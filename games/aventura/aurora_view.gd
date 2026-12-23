@@ -106,6 +106,7 @@ func setup(p_sim: AuroraSim, p_world: AdventureWorld) -> void:
 		var l := OmniLight3D.new()
 		l.omni_range = 7.0
 		l.light_energy = 2.4
+		l.light_specular = 0.15
 		o.add_child(l)
 		_orbs.append([o, l])
 	var body := MeshInstance3D.new()
@@ -758,7 +759,9 @@ func _draw_boss(dt: float) -> void:
 			for i in 9:
 				if _rng.randf() < dt * 60.0:
 					var d := Vector2.from_angle(a + _rng.randf_range(-0.9, 0.9) * AuroraSim.CONE)
-					dust(mouth + _jit(0.5), Vector3(d.x * 26.0, -4.6 + _rng.randf_range(-1.5, 1.5), d.y * 26.0), 0.8, 0.95, Color(0.80, 0.93, 1.0, 0.55), 0.0, 0.35, 2.6, 0.8)
+					dust(mouth + _jit(0.5), Vector3(d.x * 24.0, -9.0 + _rng.randf_range(-3.0, 3.0), d.y * 24.0), 0.8, 0.80, Color(0.80, 0.93, 1.0, 0.55), 0.0, 0.35, 2.6, 0.8)
+					if i < 5:  # y al ras del piso, que es donde congela
+						dust(AuroraMap.ground(sim.boss_at() + d * _rng.randf_range(7.0, 24.0), 0.5), Vector3(d.x * 14.0, 0.4, d.y * 14.0), 0.7, 0.5, Color(0.88, 0.96, 1.0, 0.60), 0.0, 0.2, 1.8, 0.8)
 			_shake = maxf(_shake, 0.25)
 	for q in sim.waves:  # la nieve se levanta en un aro
 		for i in 5:
@@ -959,7 +962,7 @@ func _move_camera(dt: float) -> void:
 		AuroraSim.Step.BELLS:
 			var k := smoothstep(26.0, 14.0, absf(c.x - AuroraMap.LAKE.x))
 			c = c.lerp(AuroraMap.ground(AuroraMap.LAKE), 0.72 * k)
-			least = lerpf(9.0, 21.0, k)
+			least = lerpf(9.0, 23.5, k)
 			pitch = lerpf(16.0, 27.0, k)
 		AuroraSim.Step.SLED:
 			c = c.lerp(AuroraMap.ground(Vector2(sim.sled + 1.0, sim.sled_z), 0.4), 0.5)

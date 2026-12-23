@@ -132,7 +132,7 @@ func _night() -> void:
 	sun.light_color = Color(0.66, 0.79, 1.0)
 	sun.light_energy = 2.0
 	sun.light_angular_distance = 0.7
-	sun.light_specular = 0.06  # sobre el hielo, el reflejo de la luna quemaba una mancha blanca
+	sun.light_specular = 0.03  # sobre el hielo, el reflejo de la luna quemaba una mancha blanca
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.3
 	sun.shadow_bias = 0.04
@@ -147,7 +147,7 @@ func _night() -> void:
 	sun.look_at_from_position(MOON, Vector3.ZERO)
 	_fill.light_color = Color(0.46, 0.72, 1.0)  # lo que cae de la aurora, desde atrás de la cámara
 	_fill.light_energy = 0.0
-	_fill.light_specular = 0.25
+	_fill.light_specular = 0.0
 	_fill.light_volumetric_fog_energy = 0.0
 	_fill.shadow_enabled = false
 	add_child(_fill)
@@ -385,6 +385,7 @@ func _cavern() -> void:
 		var s := SpotLight3D.new()
 		s.light_color = Color(0.72, 0.88, 1.0)
 		s.light_energy = 14.0
+		s.light_specular = 0.0  # reflejado en el piso de hielo era un punto blanco quemado
 		s.spot_range = 22.0
 		s.spot_angle = 24.0
 		s.spot_attenuation = 0.6

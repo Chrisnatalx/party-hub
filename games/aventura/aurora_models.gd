@@ -978,7 +978,7 @@ static func fan(half: float, line: bool) -> Mesh:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.disable_fog = true
-		m.albedo_color = Color(0.45, 0.90, 1.0, 0.85) if line else Color(0.20, 0.55, 0.95, 0.30)
+		m.albedo_color = Color(0.45, 0.90, 1.0, 0.85) if line else Color(0.22, 0.60, 1.0, 0.55)
 		return k.commit(m))
 
 ## Placa de hielo tallada: contorno irregular, borde en bisel y una cresta que atrapa la luz.
