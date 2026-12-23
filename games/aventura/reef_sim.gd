@@ -208,6 +208,9 @@ func _next() -> void:
 
 # ---------------------------------------------------------------- nadar
 
+func floor_y(x: float, z: float, y: float) -> float:
+	return _floor(Vector3(x, y, z)) + 0.05
+
 func _move(h: Hero, dt: float) -> void:
 	h.safe = maxf(0.0, h.safe - dt)
 	h.cool = maxf(0.0, h.cool - dt)
@@ -230,7 +233,7 @@ func _move(h: Hero, dt: float) -> void:
 	h.b_was = h.input.b
 	if stick != Vector2.ZERO:
 		h.face = stick.normalized()
-	var flat := Vector2(h.v.x, h.v.z).lerp(stick * SWIM, 1.0 - exp(-4.5 * dt))
+	var flat := Vector2(h.v.x, h.v.z).lerp(stick * SWIM, 1.0 - exp(-6.5 * dt))
 	h.v = Vector3(flat.x, lerpf(h.v.y, RISE if h.input.a else SINK, 1.0 - exp(-(6.0 if h.input.a else 3.0) * dt)), flat.y)
 	_slide(h, dt)
 	var low := _floor(h.p) + 0.05

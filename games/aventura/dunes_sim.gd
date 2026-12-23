@@ -217,6 +217,9 @@ func tick(dt: float) -> void:
 
 # ---------------------------------------------------------------- caminar y deslizarse
 
+func floor_y(x: float, z: float, y: float) -> float:
+	return DunesMap.floor_at(x, z, y)
+
 func _move(h: Hero, dt: float) -> void:
 	h.safe = maxf(0.0, h.safe - dt)
 	h.cool = maxf(0.0, h.cool - dt)
@@ -244,15 +247,14 @@ func _move(h: Hero, dt: float) -> void:
 		want += stick * clampf(-ahead * 0.5, -0.25, 1.0) * DOWNHILL
 	if step == Step.STORM and wind == "gust" and not sheltered(h.p):
 		want.x -= 12.0
-	var flat := Vector2(h.v.x, h.v.z).lerp(want, 1.0 - exp(-(9.0 if h.ground else 6.0) * dt))
-	h.v.x = flat.x
-	h.v.z = flat.y
+	_drive(h, want, 12.0 if h.ground else 7.5, dt)
 	_slide(h, dt)
 	h.glide = h.input.a and not h.ground and h.v.y < 0.0
 	h.v.y -= GRAVITY * dt
+	_short_hop(h, GRAVITY, dt)
 	if h.glide:
 		h.v.y = maxf(h.v.y, -2.6)
-	if h.ground and jump:
+	if _leaps(h, jump, dt):
 		h.v.y = JUMP
 		h.ground = false
 		events.append(["jump", h.p])

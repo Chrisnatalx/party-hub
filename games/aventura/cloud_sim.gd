@@ -289,6 +289,9 @@ func floor_at(x: float, z: float, y: float) -> float:
 				best = maxf(best, t)
 	return best
 
+func floor_y(x: float, z: float, y: float) -> float:
+	return floor_at(x, z, y)
+
 func _move(h: Hero, dt: float) -> void:
 	h.safe = maxf(0.0, h.safe - dt)
 	h.cool = maxf(0.0, h.cool - dt)
@@ -313,15 +316,13 @@ func _move(h: Hero, dt: float) -> void:
 	if stick != Vector2.ZERO:
 		h.face = stick.normalized()
 	var want := stick * SPEED * pace(h)
-	var flat := Vector2(h.v.x, h.v.z).lerp(want, 1.0 - exp(-(9.0 if h.ground else 4.5) * dt))
-	h.v.x = flat.x
-	h.v.z = flat.y
+	_drive(h, want, 12.0 if h.ground else 6.5, dt)
 	_slide(h, dt)
 	h.glide = h.input.a and not h.ground and h.v.y < 0.0
 	h.v.y -= LIGHTNESS * dt
 	if h.glide:
 		h.v.y = maxf(h.v.y, -GLIDE)
-	if h.ground and jump:
+	if _leaps(h, jump, dt):
 		h.v.y = LEAP
 		h.ground = false
 		events.append(["jump", h.p])
