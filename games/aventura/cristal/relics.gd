@@ -457,10 +457,10 @@ static func mound() -> Mesh:
 				var w: float = q[0] * (1.0 + 0.10 * sin(a * 3.0 + 1.0) + 0.05 * sin(a * 7.0))
 				ring.append(Vector3(cos(a) * w, q[1] + 0.03 * sin(a * 5.0 + q[0] * 9.0), sin(a) * w))
 			rs.append(ring)
-		k.paint(Color("e0a468"), 0.96).rings(rs)
+		k.paint(Color("ffe2b4"), 0.96).rings(rs)
 		for i in 8:  # terrones
 			var a := i * 2.4
-			AdventureLook.rock(k, Vector3(cos(a) * (0.9 + 0.09 * i), 0.10, sin(a) * (0.9 + 0.09 * i)), Vector3.ONE * (0.10 + 0.03 * (i % 3)), Color("c98a54"), 0.3, 7, 5, 0.95)
+			AdventureLook.rock(k, Vector3(cos(a) * (0.9 + 0.09 * i), 0.10, sin(a) * (0.9 + 0.09 * i)), Vector3.ONE * (0.10 + 0.03 * (i % 3)), Color("e8b888"), 0.3, 7, 5, 0.95)
 		k.paint(Color("f0b848"), 0.25, 0.9, 0.30)
 		k.xf = Transform3D(Basis(Vector3(0.4, 0, 1).normalized(), 0.5) * Basis(Vector3.UP, 0.6), Vector3(0.05, 0.40, 0.05))
 		k.box(Vector3(0, 0.10, 0), Vector3(0.62, 0.42, 0.10))
