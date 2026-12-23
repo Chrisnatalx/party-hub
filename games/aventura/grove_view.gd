@@ -932,7 +932,7 @@ func _move_camera(dt: float) -> void:
 	var half: Vector3 = box[1]
 	var spread := Vector2(half.x, half.z).length()
 	var least: float = [9.5, 14.5, 15.0, 20.0, 19.0, 15.0, 15.0, 25.0, 25.0][sim.step]
-	var want := clampf(maxf(least, 9.5 + maxf(0.0, spread - 0.8) * 1.75) + half.y * 1.5, least, 46.0)
+	var want := clampf(maxf(least, 9.5 + maxf(0.0, spread - 0.8) * 2.0) + half.y * 1.5, least, 54.0)
 	var pitch := deg_to_rad(lerpf(13.0, 34.0, smoothstep(9.5, 24.0, want)))
 	var up := 1.5
 	var lead := 2.4

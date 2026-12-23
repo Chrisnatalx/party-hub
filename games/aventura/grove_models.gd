@@ -34,6 +34,14 @@ static func _once(key: String, make: Callable) -> Variant:
 
 # ---------------------------------------------------------------- hojas
 
+## La misma malla con versiones livianas: la placa elige según el tamaño en pantalla, también en las sombras.
+static func lods(m: Mesh) -> Mesh:
+	var im := ImporterMesh.new()
+	for i in m.get_surface_count():
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(i), [], {}, m.surface_get_material(i))
+	im.generate_lods(60.0, 25.0, [])
+	return im.get_mesh()
+
 ## Cinta de hoja a lo largo de una curva. `form`(t) = medio ancho. UV2 = (hamaca, fase).
 static func strip(k: MeshKit, path: Curve3D, form: Callable, cup: float, sway0: float, sway1: float, cuts := 12, cols := 6, face := Vector3.UP) -> void:
 	var long := path.get_baked_length()
@@ -87,7 +95,7 @@ static func grass(v: int) -> Mesh:
 			k.paint(Color(r.randf_range(0.36, 0.50), r.randf_range(0.60, 0.72), r.randf_range(0.16, 0.24)))
 			k.metal = r.randf() * 9.0
 			strip(k, curve([root, root + Vector3(0, tall * 0.4, 0) + d * out * 0.10, root + Vector3(0, tall * 0.82, 0) + d * out * 0.42, root + Vector3(0, tall * (0.95 - 0.02 * out), 0) + d * out]), ribbon(r.randf_range(0.75, 1.35)), 0.55, 0.0, 1.9, 15, 4, d)
-		return k.commit(blade_mat()))
+		return lods(k.commit(blade_mat())))
 
 ## Lo mismo para el fondo, con menos caras.
 static func grass_far() -> Mesh:
@@ -103,7 +111,7 @@ static func grass_far() -> Mesh:
 			k.paint(Color(0.40, 0.64, 0.20).darkened(0.15 * r.randf()))
 			k.metal = i
 			strip(k, curve([root, root + Vector3(0, tall * 0.6, 0) + d * 2.0, root + Vector3(0, tall, 0) + d * r.randf_range(6, 16)]), ribbon(1.2), 0.5, 0.0, 1.9, 8, 2, d)
-		return k.commit(blade_mat()))
+		return lods(k.commit(blade_mat())))
 
 static func _stalk(k: MeshKit, points: Array, fat: float, c: Color, sway: float, sides := 9) -> void:
 	k.paint(c, 0.55, -0.35)
@@ -139,7 +147,7 @@ static func clover(v: int) -> Mesh:
 				k.metal = q + i
 				var form := func(t: float) -> float: return long * 0.52 * pow(sin(PI * minf(0.999, 0.12 + 0.80 * pow(t, 0.85))), 0.65) * (1.0 - 0.5 * smoothstep(0.9, 1.0, t))
 				strip(k, curve([top, top + d * long * 0.5 + Vector3(0, 0.7, 0), top + d * long + Vector3(0, r.randf_range(-0.5, 0.4), 0)]), form, -0.18, 1.0, 1.35, 10, 6)
-		return s.commit(thing(), k.commit(leaf_mat())))
+		return lods(s.commit(thing(), k.commit(leaf_mat()))))
 
 ## Planta de tallo grueso con hojas anchas: los "árboles" del camino. Tallo de radio 0.6.
 static func stem(v: int) -> Mesh:
@@ -167,7 +175,7 @@ static func stem(v: int) -> Mesh:
 			k.paint(Color(0.32, 0.58, 0.18).lightened(0.14 * r.randf()))
 			k.metal = i
 			strip(k, curve([from, from + d * long * 0.5 + Vector3(0, long * 0.14, 0), from + d * long + Vector3(0, -long * r.randf_range(0.10, 0.34), 0)]), oval(long * 0.30), 0.22, t * t, t * t + 1.0, 11, 5)
-		return s.commit(thing(), k.commit(leaf_mat())))
+		return lods(s.commit(thing(), k.commit(leaf_mat()))))
 
 static func fallen(v: int) -> Mesh:
 	return _once("fallen%d" % v, func():
@@ -179,7 +187,7 @@ static func fallen(v: int) -> Mesh:
 		strip(k, curve([Vector3(-long * 0.5, 0.1, 0), Vector3(-long * 0.2, 1.7 + v * 0.5, 0.6), Vector3(long * 0.2, 1.2, -0.4), Vector3(long * 0.5, 2.6 - v, 0.3)]), oval(long * 0.27), 0.55 if v != 1 else -0.35, 0.0, 0.3, 22, 10)
 		k.paint(Color(0.45, 0.28, 0.16))
 		strip(k, curve([Vector3(-long * 0.5, 0.1, 0), Vector3(-long * 0.62, 0.3, 0.4), Vector3(-long * 0.74, 1.0, 0.5)]), func(_t: float) -> float: return 0.16, 0.9, 0.0, 0.0, 5, 3)
-		return k.commit(dry_mat()))
+		return lods(k.commit(dry_mat())))
 
 # ---------------------------------------------------------------- hongos y flores
 
@@ -356,7 +364,7 @@ static func cargo(kind: String) -> Mesh:
 			_:
 				var m: Mesh = acorn()
 				return m
-		return k.commit(toy()))
+		return lods(k.commit(toy())))
 
 # ---------------------------------------------------------------- bichos
 
@@ -393,7 +401,7 @@ static func ant() -> Mesh:
 				var z := 0.42 - 0.24 * i
 				k.paint(c.darkened(0.3), 0.35, 0.2)
 				_leg(k, Vector3(sg * 0.22, 0.82, z), Vector3(sg * 0.78, 1.05, z + 0.35 * (1 - i)), Vector3(sg * 1.05, 0.0, z + 0.75 * (1 - i)), 0.06, 0.5 * ((i + (0 if sg > 0 else 1)) % 2))
-		return k.commit(bug_mat()))
+		return lods(k.commit(bug_mat())))
 
 ## Cascarudo tornasol. `dots` = vaquita de San Antonio.
 static func beetle(lady := false) -> Mesh:
@@ -439,7 +447,7 @@ static func beetle(lady := false) -> Mesh:
 		if not lady:
 			k.paint(Color("3aa890"), 0.12, 1.0).lathe_at(Vector3(0, 1.0, 1.65), Vector3(0, 0.8, 0.6), [Vector2(0.17, 0), Vector2(0.10, 0.4), Vector2(0, 0.85)], 9)
 		_eyes(k, Vector3(0.28, 0.92, 1.76), 0.19)
-		return k.commit(bug_mat()))
+		return lods(k.commit(bug_mat())))
 
 ## Libélula de montar: [cuerpo, ala delantera, ala trasera]. Mira hacia +Z.
 static func dragonfly(c: Color) -> Array:
