@@ -1,33 +1,30 @@
-## La magia dormida: aventura en equipo para 1 a 8, por capítulos. Capítulo 1, El Valle Dormido:
-## caminar, planear, nadar, volar en dragón y vencer al guardián para recuperar un cristal.
-## Etapas: continuar (si hay algo guardado) -> personaje -> presentación -> jugar -> tabla -> fin.
+## La magia dormida: aventura en equipo para 1 a 8, por capítulos (ver AdventureChapters). En
+## cada uno hay misiones, un viaje montado y un guardián para recuperar un cristal.
+## Etapas: continuar o elegir capítulo -> personaje -> presentación -> jugar -> tabla -> fin.
 extends PartyGame
 
 enum Phase { MENU, PICK, TOUR, PLAY, DONE, OVER }
 
 const TOUR_TIME := 17.0
-const DONE_TIME := 20.0
+const DONE_TIME := 30.0  # con la tabla en pantalla; A sigue viaje si hay otro capítulo
 const MIN_FPS := 48.0
 const PHOTO := "res://ui/art/aventura.jpg"
-const STORY := [
-	"Hace mucho, seis cristales llenaban el mundo de magia.",
-	"Una noche se apagaron, y todo quedó dormido y gris.",
-	"Pero alguien todavía recuerda los colores…",
-]
 
 var phase := Phase.PICK
 var clock := 0.0
-var sim := AdventureSim.new()
+var chapter := 0  # desde 0
+var info: Dictionary
+var sim: AdventureBase
 var saved := AdventureSave.new()
 var pick := BosquePick.new()
 var menu: AdventureMenu
 var world: AdventureWorld
-var view: AdventureView
+var view: AdventureStage
 var hud := AdventureHud.new()
 var look_path := "user://aventura_imagen.cfg"
 var quality := 3  # 3 ultra, 2 alta, 1 media, 0 baja
 var auto_quality := true
-var _from := {}  # lo guardado que se va a continuar
+var _from := {"chapter": 0, "step": 0, "stars": []}  # dónde se arranca
 var _ui := CanvasLayer.new()
 var _fps := Label.new()
 var _heroes := {}
@@ -42,12 +39,8 @@ func controller_layout() -> String:
 func start(p_players: Array) -> void:
 	super.start(p_players)
 	add_child(_ui)
-	_from = saved.read()
-	if _from.is_empty():
-		_open_pick()
-		return
 	menu = AdventureMenu.new()
-	menu.setup(AdventureHud.TITLES[_from.step], _from.stars.size(), load(PHOTO))
+	menu.setup(saved.read(), load(PHOTO))
 	_ui.add_child(menu)
 	_enter(Phase.MENU)
 
@@ -56,8 +49,8 @@ func _open_pick() -> void:
 		menu.queue_free()
 		menu = null
 	pick.question = "¿Quién sos en esta aventura?"
-	pick.ready_text = "¡A devolver la magia!"
-	pick.photo = PHOTO
+	pick.ready_text = AdventureChapters.all()[_from.chapter].start
+	pick.photo = AdventureChapters.all()[_from.chapter].photo
 	pick.show_weapons = false
 	pick.setup(players)
 	for id in _gone:
@@ -71,34 +64,60 @@ func _enter(p: Phase) -> void:
 
 ## choice: id -> índice de personaje.
 func begin(choice: Dictionary) -> void:
+	if menu != null:
+		menu.queue_free()
+		menu = null
 	pick.queue_free()
-	for p in players:
-		_heroes[p.id] = sim.add_hero(p.id, p.name, choice[p.id], Color(p.color), _gone.has(p.id))
-	sim.rng.randomize()
-	for i in _from.get("stars", []):
-		sim.star_got[i] = true
-	sim.begin(_from.get("step", 0))
-	sim.events.clear()
-	world = AdventureWorld.new()
-	add_child(world)
-	world.build()
-	view = AdventureView.new()
-	add_child(view)
-	view.setup(sim, world)
-	hud.sim = sim
-	hud.camera = view.camera
-	_ui.add_child(hud)
 	_fps.position = Vector2(12, 130)
 	_fps.visible = false
 	_fps.add_theme_font_size_override("font_size", 26)
 	_fps.add_theme_constant_override("outline_size", 8)
 	_fps.add_theme_color_override("font_outline_color", Color.BLACK)
-	_ui.add_child(_fps)
 	_recall()
+	_ui.add_child(hud)
+	_ui.add_child(_fps)
+	_open_chapter(choice)
+
+## Arma el capítulo de `_from`: reglas, paisaje y vista.
+func _open_chapter(choice: Dictionary) -> void:
+	chapter = _from.chapter
+	info = AdventureChapters.all()[chapter]
+	var before := {}  # lo que cada persona ya juntó en este viaje
+	if sim != null:
+		for h in sim.heroes:
+			before[h.id] = [h.stars, h.helped]
+		view.free()  # ya mismo: los dos paisajes juntos no entran en una placa chica
+		world.free()
+	sim = info.sim.call()
+	_heroes.clear()
+	for p in players:
+		var h := sim.add_hero(p.id, p.name, choice[p.id], Color(p.color), _gone.has(p.id))
+		if before.has(p.id):
+			h.stars = before[p.id][0]
+			h.helped = before[p.id][1]
+		_heroes[p.id] = h
+	sim.rng.randomize()
+	for i in _from.stars:
+		sim.star_got[i] = true
+	sim.begin(_from.step)
+	sim.events.clear()
+	world = info.world.call()
+	add_child(world)
+	world.build()
+	view = info.view.call()
+	add_child(view)
+	view.setup(sim, world)
+	hud.sim = sim
+	hud.chapter = info
+	hud.number = chapter + 1
+	hud.more = chapter + 1 < AdventureChapters.all().size()
+	hud.final = []
+	hud.camera = view.camera
+	_settle = 0.0
 	set_quality(quality)
-	if _from.is_empty():
+	if _from.step == 0:
 		view.tour = 0.0
-		hud.tell(STORY[0])
+		hud.tell(info.story[0])
 		_enter(Phase.TOUR)
 	else:
 		_play()
@@ -116,7 +135,7 @@ func _play() -> void:
 	_mission()
 
 func _mission() -> void:
-	hud.say(AdventureHud.TITLES[sim.step], AdventureHud.HELP[sim.step], 7.0)
+	hud.say(info.titles[sim.step], info.help[sim.step], 7.0)
 
 func on_controller_ready(id: int) -> void:
 	_mode.erase(id)
@@ -124,6 +143,7 @@ func on_controller_ready(id: int) -> void:
 		Phase.MENU: send_to_player(id, {"t": "labels", "a": "Elegir", "b": "—"})
 		Phase.PICK: send_to_player(id, {"t": "labels", "a": "Elegir", "b": "Cambiar"})
 		Phase.TOUR: send_to_player(id, {"t": "labels", "a": "Saltear", "b": "—"})
+		Phase.DONE: send_to_player(id, {"t": "labels", "a": "Seguir" if hud.more else "—", "b": "—"})
 		_: _labels()
 	if _heroes.has(id):
 		send_to_player(id, {"t": "team", "color": "#" + _heroes[id].color.to_html(false), "name": BosqueSim.KINDS[_heroes[id].kind].name})
@@ -131,10 +151,9 @@ func on_controller_ready(id: int) -> void:
 ## Los botones del celular dicen qué hacen según dónde está cada persona.
 func _labels() -> void:
 	for id in _heroes:
-		var m := "fly" if sim.flying() else ("swim" if _heroes[id].swim else "walk")
-		if _mode.get(id) != m:
-			_mode[id] = m
-			var t: Array = {"fly": ["Pirueta", "Fuego"], "swim": ["Subir", "Bucear"], "walk": ["Saltar", "Magia"]}[m]
+		var t := sim.buttons(_heroes[id])
+		if _mode.get(id) != t:
+			_mode[id] = t
 			send_to_player(id, {"t": "labels", "a": t[0], "b": t[1]})
 
 func on_input(id: int, input: Dictionary) -> void:
@@ -144,6 +163,9 @@ func on_input(id: int, input: Dictionary) -> void:
 		Phase.TOUR:
 			if input.a and clock > 1.5 and not _gone.has(id):
 				clock = TOUR_TIME
+		Phase.DONE:
+			if input.a and hud.more and not hud.final.is_empty() and clock > 8.5 and not _gone.has(id):
+				_next_chapter()
 		_:
 			if _heroes.has(id) and not _heroes[id].auto:
 				_heroes[id].input = input
@@ -168,9 +190,9 @@ func _physics_process(dt: float) -> void:
 	match phase:
 		Phase.MENU:
 			if menu.tick(dt):
-				if menu.at == 1:
+				_from = menu.choice
+				if _from.step == 0:
 					saved.clear()
-					_from = {}
 				_open_pick()
 				for p in players:
 					on_controller_ready(p.id)
@@ -179,7 +201,7 @@ func _physics_process(dt: float) -> void:
 				begin(pick.choice)
 		Phase.TOUR:
 			view.tour = clampf(clock / TOUR_TIME, 0.0, 1.0)
-			hud.tell(STORY[mini(int(clock / TOUR_TIME * STORY.size()), STORY.size() - 1)])
+			hud.tell(info.story[mini(int(clock / TOUR_TIME * info.story.size()), info.story.size() - 1)])
 			if clock >= TOUR_TIME:
 				_play()
 		Phase.PLAY:
@@ -189,8 +211,10 @@ func _physics_process(dt: float) -> void:
 			sim.tick(dt)
 			_labels()
 			_announce(sim.events.slice(seen))
-			if sim.step == AdventureSim.Step.DONE:
+			if sim.won():
 				_enter(Phase.DONE)
+				for p in players:
+					on_controller_ready(p.id)
 		Phase.DONE:
 			if clock >= 7.0 and hud.final.is_empty():
 				hud.final = sim.results()
@@ -198,21 +222,31 @@ func _physics_process(dt: float) -> void:
 				_enter(Phase.OVER)
 				finished.emit(sim.results().map(func(r): return {"id": r.id, "place": r.place}))
 
+## Sigue viaje sin volver a la sala, con los mismos personajes.
+func _next_chapter() -> void:
+	_from = {"chapter": chapter + 1, "step": 0, "stars": []}
+	var same := {}
+	for h in sim.heroes:
+		same[h.id] = h.kind
+	_open_chapter(same)
+
 func _announce(events: Array) -> void:
 	for e in events:
 		match e[0]:
 			"step":
-				if e[1] == AdventureSim.Step.DONE:
-					saved.clear()
+				if not sim.won():
+					saved.store(chapter, e[1], sim.star_got.keys())
+				elif hud.more:
+					saved.store(chapter + 1, 0, [])  # otro día se sigue desde el próximo
 				else:
-					saved.store(e[1], sim.star_got.keys())
-				if e[1] in [AdventureSim.Step.FLIGHT, AdventureSim.Step.GUARDIAN]:
+					saved.clear()
+				if sim.flying() or sim.in_arena():
 					hud.flash = 1.0
 				_mission()
 			"bubble": hud.note("%s viaja en burbuja y vuelve con el grupo" % e[2], Color("bff4ff"))
 			"wrong": hud.note("¡Esa no era! Escuchen otra vez", Color("ffb0b0"))
 			"turtle": hud.note("¡Agárrense!", Color("9affc0"))
-			"boss_heal": hud.note("El guardián recompuso su cristal", Color("ffb0e0"))
+			"boss_heal": hud.note(info.boss_heal, Color("ffb0e0"))
 
 func _process(dt: float) -> void:
 	if view == null:

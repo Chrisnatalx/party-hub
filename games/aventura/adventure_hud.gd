@@ -2,21 +2,10 @@
 class_name AdventureHud
 extends Control
 
-const TITLES := ["Despertar el prado", "Los faroles del bosque", "La canción del árbol", "Perlas de luna", "La gran tortuga", "El nido de los dragones", "¡A volar!", "El guardián de piedra", "¡Volvió la magia!"]
-const HELP := [
-	"Junten las luciérnagas: cada una devuelve un poco de color",
-	"Tomen fuego de la fogata y préndanlos.   B = magia para las sombras",
-	"Miren qué flores suenan y salten sobre ellas en el mismo orden",
-	"Naden en la laguna y búsquenlas en el fondo.   B = bucear   ·   A = subir",
-	"Suban todos al caparazón: los lleva a la otra orilla",
-	"Lleven frutas de fuego al nido.   Los hongos rojos hacen saltar altísimo",
-	"Pasen por los aros dorados.   A = pirueta   ·   B = fuego",
-	"Cuando clave el puño, ¡magia al cristal!   Salten las ondas",
-	"",
-]
-const UNITS := [true, true, true, true, false, true, false, true, false]  # misiones con puntitos de avance
-
-var sim: AdventureSim
+var sim: AdventureBase
+var chapter: Dictionary  # renglón de AdventureChapters
+var number := 1
+var more := false  # hay otro capítulo para seguir
 var camera: Camera3D
 var final: Array = []
 var bars := 0.0  # franjas de cine
@@ -107,7 +96,7 @@ func _draw() -> void:
 		_draw_final(u)
 		return
 	_draw_mission(u)
-	if sim.step == AdventureSim.Step.FLIGHT:
+	if sim.flying():
 		_draw_route(u)
 	else:
 		_draw_arrow(u)
@@ -119,20 +108,18 @@ func _draw() -> void:
 		RaceHud.text(self, Vector2(size.x * 0.5, size.y * 0.27 + 88 * u), _big, int(80 * u * pop), Color(1.0, 0.94, 0.78, a), HORIZONTAL_ALIGNMENT_CENTER)
 		RaceHud.text(self, Vector2(size.x * 0.5, size.y * 0.27 + 146 * u), _small, int(35 * u), Color(0.85, 0.92, 1.0, a), HORIZONTAL_ALIGNMENT_CENTER)
 	if _note_t < 3.0:
-		RaceHud.text(self, Vector2(size.x * 0.5, 176 * u), _note, int(34 * u), Color(_note_c, smoothstep(3.0, 2.4, _note_t)), HORIZONTAL_ALIGNMENT_CENTER)
+		RaceHud.text(self, Vector2(size.x * 0.5, (176 if sim.boss_bar().is_empty() else 240) * u), _note, int(34 * u), Color(_note_c, smoothstep(3.0, 2.4, _note_t)), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_mission(u: float) -> void:
 	var w := 640.0 * u
 	var r := Rect2(size.x * 0.5 - w * 0.5, 22 * u, w, 100 * u)
 	_panel(r, Color(0.03, 0.05, 0.15, 0.62))
-	RaceHud.text(self, Vector2(size.x * 0.5, 64 * u), TITLES[sim.step], int(36 * u), Color("fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
+	RaceHud.text(self, Vector2(size.x * 0.5, 64 * u), chapter.titles[sim.step], int(36 * u), Color("fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
 	if sim.flying():
 		var past := sim.rings.filter(func(q): return q[0] <= sim.dist)
 		RaceHud.text(self, Vector2(size.x * 0.5, 104 * u), "Aros: %d de %d" % [past.filter(func(q): return q[2]).size(), sim.rings.size()], int(27 * u), Color("ffd94a"), HORIZONTAL_ALIGNMENT_CENTER)
-	elif UNITS[sim.step]:
-		var n := sim.done_count()
-		if sim.step == AdventureSim.Step.FRUITS:
-			n = sim.fed()
+	elif chapter.dots[sim.step]:
+		var n := sim.shown_count()
 		var m := sim.goal()
 		var step := minf(38.0 * u, (w - 60 * u) / m)
 		for i in m:
@@ -140,26 +127,28 @@ func _draw_mission(u: float) -> void:
 			var on := i < n
 			draw_circle(at, 11.0 * u, Color(1, 1, 1, 0.18), true, -1, true)
 			if on:
-				draw_circle(at, (10.0 + (7.0 * _bump if i == n - 1 else 0.0)) * u, Color("ffd94a") if sim.step != 7 else Color("ff7ad8"), true, -1, true)
-	if sim.step == AdventureSim.Step.GUARDIAN and sim.boss_mode != "wake":
+				draw_circle(at, (10.0 + (7.0 * _bump if i == n - 1 else 0.0)) * u, Color("ff7ad8") if sim.in_arena() else Color("ffd94a"), true, -1, true)
+	var boss := sim.boss_bar()
+	if not boss.is_empty():
 		var bar := Rect2(size.x * 0.5 - 260 * u, 136 * u, 520 * u, 16 * u)
 		_panel(bar.grow(4 * u), Color(0.02, 0.02, 0.08, 0.7), 12)
-		_panel(Rect2(bar.position, Vector2(bar.size.x * clampf(sim.boss_hp / sim.boss_max, 0.0, 1.0), bar.size.y)), Color("ff7ad8") if sim.boss_mode == "stuck" else Color("8a6fa0"), 9)
-	if sim.step == AdventureSim.Step.SONG:
-		RaceHud.text(self, Vector2(size.x * 0.5, 172 * u), "Escuchen…" if sim.song_at >= 0 else "¡Ahora ustedes!   %d / %d" % [sim.song_done, sim.song.size()], int(38 * u), Color("9fd0ff") if sim.song_at >= 0 else Color("9dffb0"), HORIZONTAL_ALIGNMENT_CENTER)
+		_panel(Rect2(bar.position, Vector2(bar.size.x * clampf(boss[0], 0.0, 1.0), bar.size.y)), Color("ff7ad8") if boss[1] else Color("8a6fa0"), 9)
+	var hint := sim.hint()
+	if not hint.is_empty():
+		RaceHud.text(self, Vector2(size.x * 0.5, (172 if boss.is_empty() else 196) * u), hint[0], int(38 * u), hint[1], HORIZONTAL_ALIGNMENT_CENTER)
 	var all := 0
 	for h in sim.heroes:
 		all += h.stars
 	_star(Vector2(size.x - 172 * u, 62 * u), 27 * u, Color("ffd94a"))
 	RaceHud.text(self, Vector2(size.x - 132 * u, 78 * u), str(all), int(46 * u), Color.WHITE)
-	RaceHud.text(self, Vector2(34 * u, 62 * u), "Capítulo 1", int(25 * u), Color("cfe0ff"))
-	RaceHud.text(self, Vector2(34 * u, 96 * u), "El Valle Dormido", int(31 * u), Color("fff3cf"))
+	RaceHud.text(self, Vector2(34 * u, 62 * u), "Capítulo %d" % number, int(25 * u), Color("cfe0ff"))
+	RaceHud.text(self, Vector2(34 * u, 96 * u), chapter.name, int(31 * u), Color("fff3cf"))
 
 func _draw_route(u: float) -> void:
 	var x0 := size.x * 0.5 - 330 * u
 	var y := 150 * u
 	draw_line(Vector2(x0, y), Vector2(x0 + 660 * u, y), Color(1, 1, 1, 0.25), 6 * u, true)
-	var t := sim.dist / AdventureSim.FLY_LENGTH
+	var t := sim.dist / sim.fly_length
 	draw_line(Vector2(x0, y), Vector2(x0 + 660 * u * t, y), Color("ffd94a"), 6 * u, true)
 	draw_circle(Vector2(x0 + 660 * u * t, y), 13 * u, Color.WHITE, true, -1, true)
 	draw_circle(Vector2(x0 + 660 * u, y), 13 * u, Color("8dfff0"), true, -1, true)
@@ -191,7 +180,7 @@ func _draw_people(u: float) -> void:
 	var n := sim.heroes.size()
 	var w := minf(218.0 * u, (size.x - 60 * u) / n)
 	for i in n:
-		var h: AdventureSim.Hero = sim.heroes[i]
+		var h: AdventureBase.Hero = sim.heroes[i]
 		var x := size.x * 0.5 + (i - n * 0.5) * w
 		var r := Rect2(x + 5 * u, size.y - 86 * u, w - 10 * u, 68 * u)
 		_panel(r, Color(Color(h.color).darkened(0.55), 0.78), 20)
@@ -204,12 +193,12 @@ func _draw_people(u: float) -> void:
 			_star(r.position + Vector2(76 * u, 48 * u), 11 * u, Color("ffd94a"))
 			draw_string(RaceHud.font(), r.position + Vector2(94 * u, 56 * u), str(h.stars), HORIZONTAL_ALIGNMENT_LEFT, -1, int(23 * u), Color.WHITE)
 		else:
-			for q in AdventureSim.HEARTS:
+			for q in AdventureBase.HEARTS:
 				_heart(r.position + Vector2((76 + q * 28) * u, 47 * u), 11 * u, Color("ff5a78") if q < h.hearts else Color(1, 1, 1, 0.2))
 		# aire, o cuánto le queda al fuego
 		var p := camera.unproject_position(h.p + Vector3(0, 2.9, 0))
-		if h.bubble <= 0.0 and h.air < AdventureSim.AIR - 0.2 and not sim.flying():
-			_ring(p, h.air / AdventureSim.AIR, Color("6fd8ff") if h.air > 5.0 or fmod(_t, 0.4) < 0.25 else Color("ff5a5a"), u)
+		if h.bubble <= 0.0 and h.air < AdventureBase.AIR - 0.2 and not sim.flying():
+			_ring(p, h.air / AdventureBase.AIR, Color("6fd8ff") if h.air > 5.0 or fmod(_t, 0.4) < 0.25 else Color("ff5a5a"), u)
 		elif h.carry == "flame":
 			_ring(p, h.carry_t / AdventureSim.FLAME, Color("ffa03a"), u)
 		elif n > 1 and not sim.flying():  # quién es quién cuando la cámara se aleja
@@ -223,12 +212,12 @@ func _ring(p: Vector2, t: float, c: Color, u: float) -> void:
 func _draw_final(u: float) -> void:
 	var c := size.x * 0.5
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.10, 0.35))
-	RaceHud.text(self, Vector2(c, 150 * u), "¡Volvió la magia al valle!", int(88 * u), Color("fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
-	RaceHud.text(self, Vector2(c, 212 * u), "Primer cristal recuperado   ·   quedan cinco paisajes dormidos", int(36 * u), Color("9affe0"), HORIZONTAL_ALIGNMENT_CENTER)
-	for i in 6:
+	RaceHud.text(self, Vector2(c, 150 * u), chapter.won, int(88 * u), Color("fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
+	RaceHud.text(self, Vector2(c, 212 * u), "%s   ·   %s" % ["Primer cristal recuperado" if number == 1 else "Ya son %d cristales" % number, "A = seguir viaje al capítulo %d" % (number + 1) if more else "continuará…"], int(36 * u), Color("9affe0"), HORIZONTAL_ALIGNMENT_CENTER)
+	for i in AdventureChapters.CRYSTALS:
 		var at := Vector2(c + (i - 2.5) * 86 * u, 282 * u)
 		var pts := PackedVector2Array([at + Vector2(0, -34) * u, at + Vector2(20, -8) * u, at + Vector2(0, 34) * u, at + Vector2(-20, -8) * u])
-		draw_colored_polygon(pts, Color("7dffd8") if i == 0 else Color(1, 1, 1, 0.16))
+		draw_colored_polygon(pts, AdventureChapters.all()[i].crystal if i < number else Color(1, 1, 1, 0.16))
 	for i in final.size():
 		var f: Dictionary = final[i]
 		var y := (350 + i * 78) * u

@@ -32,7 +32,7 @@ void fragment() {
 	vec3 w = tri_weights(n);
 	float big = tri_noise(noise_tex, wpos * 0.07, w);
 	float mid = tri_noise(noise_tex, wpos * 0.33, w);
-	float fine = tri_noise(noise_tex, wpos * 1.3, w);
+	float fine = mix(0.5, tri_noise(noise_tex, wpos * 1.3, w), smoothstep(150.0, 40.0, -VERTEX.z)); // de lejos sería ruido
 	// piedra: manchas, vetas oscuras y bordes gastados
 	float vein = smoothstep(0.05, 0.0, abs(tri_noise(noise_tex, wpos * 0.16 + 0.3, w) - 0.5));
 	vec3 rock = col * mix(0.50, 1.40, mid * 0.55 + fine * 0.45) * mix(vec3(1.10, 1.0, 0.88), vec3(0.86, 0.98, 1.14), big);
@@ -44,7 +44,8 @@ void fragment() {
 	col = mix(col, col * mix(0.28, 1.45, groove), bark);
 	// musgo: arriba y del lado de la sombra
 	float moss = max(stone, bark * 0.85) * smoothstep(0.30, 0.78, n.y * 0.75 + (mid - 0.5) * 1.1 + (big - 0.5) * 0.6 + bark * smoothstep(3.0, 0.0, wpos.y) * 0.3);
-	col = mix(col, mix(vec3(0.045, 0.110, 0.022), vec3(0.17, 0.29, 0.05), fine), moss);
+	vec3 crust = sea > 0.5 ? mix(mix(vec3(0.20, 0.07, 0.16), vec3(0.42, 0.18, 0.30), fine), mix(vec3(0.03, 0.17, 0.16), vec3(0.12, 0.38, 0.30), fine), smoothstep(0.4, 0.6, big)) : mix(vec3(0.045, 0.110, 0.022), vec3(0.17, 0.29, 0.05), fine);
+	col = mix(col, crust, moss * (1.0 - 0.35 * sea));
 	// césped sobre islas y rocas
 	float turf = raw * step(COLOR.r, COLOR.g) * smoothstep(0.35, 0.5, sat) * smoothstep(0.2, 0.6, n.y);
 	vec3 lawn = mix(vec3(0.050, 0.155, 0.030), vec3(0.17, 0.31, 0.055), smoothstep(0.15, 0.85, grit(wpos.xz * 0.35) * 0.35 + big * 0.65));
@@ -70,5 +71,6 @@ void fragment() {
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	float inner = smoothstep(0.25, 0.75, texture(noise_tex, vec2(wpos.x + wpos.z, wpos.y * 0.35) * 0.007).r);
 	ALBEDO *= mix(1.0, mix(0.30, 0.85, inner), gem);
+	EMISSION += ALBEDO * sun_net(wpos, n) * mix(0.35, 1.0, life);
 	EMISSION += gem * life * col * (edge * 0.8 + inner * inner * 0.35);
 }

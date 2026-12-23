@@ -80,7 +80,7 @@ func test_guarda_en_cada_mision_y_continua_con_otra_gente() -> void:
 	for i in ValleyMap.LIGHTS.size():
 		g.sim.got[i] = true
 	_step(g, 0.1)
-	assert_eq(g.saved.read(), {"step": 1, "stars": [3]})
+	assert_eq(g.saved.read(), {"chapter": 0, "step": 1, "stars": [3]})
 	g.free()
 	g = _game(5, false, true)
 	assert_eq(g.phase, g.Phase.MENU)
@@ -98,7 +98,7 @@ func test_guarda_en_cada_mision_y_continua_con_otra_gente() -> void:
 func test_empezar_de_nuevo_borra_lo_guardado() -> void:
 	var s := AdventureSave.new()
 	s.path = SAVE
-	s.store(4, [])
+	s.store(0, 4, [])
 	var g = _game(1, false, true)
 	_step(g, 1.0)
 	g.on_input(1, {"x": 0.0, "y": 1.0, "a": false, "b": false})
@@ -110,14 +110,14 @@ func test_empezar_de_nuevo_borra_lo_guardado() -> void:
 	assert_eq(g.sim.step, 0)
 
 func test_un_guardado_roto_no_rompe_nada() -> void:
-	for text in ["", "{", "[]", "{\"step\": \"x\"}", "{\"step\": 99}", "{\"step\": -2}", "{\"step\": 2, \"stars\": 5}"]:
+	for text in ["", "{", "[]", "{\"step\": \"x\"}", "{\"step\": 99}", "{\"step\": -2}", "{\"step\": 0}", "{\"step\": 2, \"chapter\": 0}", "{\"step\": 2, \"chapter\": 99}", "{\"step\": 2, \"chapter\": \"x\"}", "{\"step\": 2, \"stars\": 5}"]:
 		var f := FileAccess.open(SAVE, FileAccess.WRITE)
 		f.store_string(text)
 		f.close()
 		var s := AdventureSave.new()
 		s.path = SAVE
 		var got := s.read()
-		assert_true(got == {} or got == {"step": 2, "stars": []}, "%s -> %s" % [text, got])
+		assert_true(got == {} or got == {"chapter": 0, "step": 2, "stars": []}, "%s -> %s" % [text, got])
 
 func test_quien_se_va_lo_maneja_la_pc_y_sin_nadie_se_pausa() -> void:
 	var g = _game(2)
@@ -149,7 +149,7 @@ func test_al_ganar_muestra_la_tabla_borra_el_guardado_y_termina_una_vez() -> voi
 	assert_eq(g.saved.read(), {})
 	_step(g, 7.2)
 	assert_eq(g.hud.final.size(), 3)
-	_step(g, 20.0)
+	_step(g, 30.0)
 	assert_eq(results.size(), 1)
 	assert_eq(results[0].size(), 3)
 

@@ -25,6 +25,7 @@ var _sky_mat: ShaderMaterial
 var _storm := 0.0
 var _clouds := MeshInstance3D.new()
 var _crystal := MeshInstance3D.new()
+var _crystal_at := Vector3.ZERO
 
 func build() -> void:
 	_rng.seed = 21
@@ -426,6 +427,10 @@ func _undergrowth() -> void:
 		if not tiles.has(key):
 			tiles[key] = []
 		tiles[key].append(Transform3D(_turn(_rng.randf() * TAU, _rng.randf_range(0.8, 1.5)), Vector3(px, y - 0.02, pz)))
+	_scatter(kinds, tiles, 85.0)
+
+## Matas repetidas: tiles[Vector3i(x, z, tipo)] = lista de Transform3D.
+func _scatter(kinds: Array, tiles: Dictionary, far: float) -> void:
 	for key in tiles:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -440,7 +445,7 @@ func _undergrowth() -> void:
 		mi.multimesh = mm
 		mi.position = center
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = 85.0
+		mi.visibility_range_end = far
 		add_child(mi)
 		_grass.append(mm)
 
@@ -571,8 +576,13 @@ func _arena() -> void:
 	for i in 11:
 		var a := TAU * i / 11.0
 		_put(island(i % 4), Transform3D(_turn(i, _rng.randf_range(0.7, 1.9)), c + Vector3(cos(a) * 95.0, _rng.randf_range(-26, 22), sin(a) * 95.0 - 30.0)))
-	_crystal.mesh = AdventureModels.crystal(Color("7dffd8"))
-	_crystal.position = c + Vector3(0, 1.4, -2)
+	_prize(Color("7dffd8"), c + Vector3(0, 1.4, -2))
+
+## El cristal que se recupera al ganar el capítulo.
+func _prize(c: Color, at: Vector3) -> void:
+	_crystal_at = at
+	_crystal.mesh = AdventureModels.crystal(c)
+	_crystal.position = at
 	_crystal.scale = Vector3.ONE * 2.2
 	_crystal.visible = false
 	add_child(_crystal)
@@ -580,7 +590,7 @@ func _arena() -> void:
 func show_crystal(t: float) -> void:
 	_crystal.visible = t > 0.0
 	_crystal.rotation.y = t * 1.4
-	_crystal.position.y = 31.4 + 2.2 * smoothstep(0.0, 3.0, t)
+	_crystal.position.y = _crystal_at.y + 2.2 * smoothstep(0.0, 3.0, t)
 
 # ---------------------------------------------------------------- el cielo del vuelo
 
