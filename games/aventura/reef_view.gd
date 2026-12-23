@@ -27,6 +27,7 @@ var _helmets := {}
 var _schools: Array = []  # [MultiMesh, centro, fase]
 var _end := 0.0
 var _beat := 0.0
+var live := Touchy.new(self)
 
 func setup(p_sim: ReefSim, p_world: AdventureWorld) -> void:
 	sim = p_sim
@@ -52,6 +53,8 @@ func setup(p_sim: ReefSim, p_world: AdventureWorld) -> void:
 			var post := _node(ReefModels.stack(1.2, snappedf(maxf(2.0, ReefMap.CORALS[i].y), 1.0), i % 2), Vector3(at.x, at.y - 0.55 - snappedf(maxf(2.0, ReefMap.CORALS[i].y), 1.0), at.z))
 			post.scale = Vector3(0.62, 1.0, 0.62)
 		_corals.append([_node(ReefModels.coral_lamp(i, false), at), _node(ReefModels.coral_lamp(i, true), at), null])
+		live.add(_corals[i][0], {"r": 1.3, "color": ReefModels.TONES[i % 6]})
+		live.add(_corals[i][1], {"ring": false})
 	for i in ReefMap.FISH.size():
 		_fish.append(_node(ReefModels.fish(i % 4), Vector3.ZERO))
 	for e in sim.eels:
@@ -69,6 +72,7 @@ func setup(p_sim: ReefSim, p_world: AdventureWorld) -> void:
 		_eels.append([_node(ReefModels.eel_head(), e.p), links, ball, []])
 	for q in ReefMap.WHEELS:
 		_wheels.append(_node(ReefModels.wheel(), ReefMap.ground(q, 0.1)))
+		live.add(_wheels[-1], {"r": 4.7, "color": Color("7ff5e4"), "soft": 0.3})
 	for i in ReefMap.CLAMS.size():
 		var root := Node3D.new()
 		root.position = ReefMap.ground(ReefMap.CLAMS[i], 0.35)
@@ -82,7 +86,9 @@ func setup(p_sim: ReefSim, p_world: AdventureWorld) -> void:
 			parts.append(mi)
 		parts[1].position.y = 0.05
 		_clams.append([root, parts[1], parts[2], parts[0]])
+		live.add(root, {"r": 2.2, "soft": 0.6})
 		_orbs.append(_node(ReefModels.light_orb(), Vector3.ZERO))
+		live.add(_orbs[i], {"r": 1.0, "color": Color("ffe9a0"), "leave": true})
 	_bell.mesh = ReefModels.lamp_jelly()
 	_bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # la luz está adentro
 	_jelly.add_child(_bell)
@@ -103,10 +109,12 @@ func setup(p_sim: ReefSim, p_world: AdventureWorld) -> void:
 	add_child(_octo)
 	_heart.mesh = AdventureModels.crystal(Color("ff6fd0"))
 	add_child(_heart)
+	live.add(_heart, {"ring": false})
 	_arm.mesh = ReefModels.sweeper()
 	add_child(_arm)
 	for i in ReefSim.BUDS:
 		_holders.append([_node(ReefModels.holder(1.0), Vector3.ZERO), _node(ReefModels.bud(), Vector3.ZERO)])
+		live.add(_holders[i][1], {"r": 1.4, "color": Color("ffb45a"), "ground": func(p: Vector3) -> Vector3: return Vector3(p.x, ReefMap.ARENA_Y, p.z)})
 	for i in 11:
 		_school(i)
 	_effects()
@@ -175,6 +183,10 @@ func refresh() -> void:
 				var n := _node(DunesModels.duo(), ReefMap.ground(ReefMap.CLAMS[i] + Vector2(0, 1.2), 0.12))
 				n.scale = Vector3.ONE * 1.5
 				_duos.append([n, i])
+				live.add(n, {"r": 3.4, "pair": true, "ring": false, "soft": 0.0})
+				live.pair(_clams[i][0], true)
+			else:
+				live.pair(_clams[i][0], false, SHELLS[c[3]])
 
 func _wake_coral(i: int) -> void:
 	if _corals[i][2] == null:
@@ -208,6 +220,7 @@ func place() -> String:
 
 func draw(dt: float) -> void:
 	now += dt
+	live.before()
 	_spark_mat.set_shader_parameter("now", now)
 	_mark_mat.set_shader_parameter("now", now)
 	for e in sim.events:
@@ -237,6 +250,7 @@ func draw(dt: float) -> void:
 	_draw_shots()
 	_draw_missions(dt)
 	_draw_boss(dt)
+	live.after(dt, sim.heroes)
 	_draw_schools()
 	_ambient(dt)
 	_move_camera(dt)
@@ -288,6 +302,9 @@ func _draw_missions(dt: float) -> void:
 		var lit := not corals_on or sim.got.has(i)
 		_corals[i][0].visible = not lit
 		_corals[i][1].visible = lit
+		live.show(_corals[i][0], corals_on and not lit)
+		if lit and corals_on:
+			live.done(_corals[i][1])
 		if lit:
 			_wake_coral(i)
 		elif _rng.randf() < dt * 5.0:
@@ -314,6 +331,10 @@ func _draw_missions(dt: float) -> void:
 	for i in _wheels.size():
 		_wheels[i].mesh = ReefModels.wheel(sim.step == ReefSim.Step.WHEELS and sim.sisters.has(i))
 		_wheels[i].rotation.y = -(sim.turns[i] if sim.step == ReefSim.Step.WHEELS else (ReefSim.TURNS if sim.step > ReefSim.Step.WHEELS else 0.0)) * TAU
+		live.show(_wheels[i], sim.step == ReefSim.Step.WHEELS and sim.turns[i] < ReefSim.TURNS)
+		live.pair(_wheels[i], sim.step == ReefSim.Step.WHEELS and sim.sisters.has(i), Color("7ff5e4"))
+		if sim.step == ReefSim.Step.WHEELS and sim.turns[i] >= ReefSim.TURNS:
+			live.done(_wheels[i])
 		if sim.step == ReefSim.Step.WHEELS and sim.turns[i] < ReefSim.TURNS and _rng.randf() < dt * 16.0:  # huella que muestra para dónde
 			var a := now * 1.6 + _rng.randf() * 0.5 + (PI if _rng.randf() < 0.5 else 0.0)
 			spark(ReefMap.ground(ReefMap.WHEELS[i], 1.0) + Vector3(cos(a), 0, sin(a)) * 5.0, Vector3(-sin(a), 0.1, cos(a)) * 2.4, 0.2, 0.9, Color("c890ff") if sim.sisters.has(i) else Color("8dfff0"))
@@ -327,16 +348,22 @@ func _draw_missions(dt: float) -> void:
 	# almejas
 	for q in _duos:
 		q[0].visible = sim.step == ReefSim.Step.CLAMS and not sim.clams[q[1]][1]
+		live.show(q[0], q[0].visible)
 	for i in _clams.size():
 		var open := 0.12 + 0.05 * sin(now * 1.1 + i)
 		if sim.step > ReefSim.Step.CLAMS or (sim.step == ReefSim.Step.CLAMS and sim.clams[i][1]):
 			open = 1.05
 		elif sim.step == ReefSim.Step.CLAMS and _rng.randf() < dt * 0.8:  # ronca burbujitas
 			spark(_clams[i][0].position + Vector3(0, 0.6, 1.2), Vector3(0, 1.6, 0), 0.13, 1.6, Color("d8f6ff"), -0.4, 0.4)
+		live.show(_clams[i][0], sim.step == ReefSim.Step.CLAMS and not sim.clams[i][1])
 		_clams[i][1].rotation.x = lerpf(_clams[i][1].rotation.x, -open, 1.0 - exp(-7.0 * dt))
 		_clams[i][2].visible = _clams[i][1].rotation.x < -0.3
 		_orbs[i].visible = sim.step == ReefSim.Step.CLAMS and sim.clams[i][0] == "light" and sim.clams[i][1] and not sim.got.has(i)
-		if _orbs[i].visible:
+		live.show(_orbs[i], _orbs[i].visible)
+		if sim.step == ReefSim.Step.CLAMS and sim.got.has(i):
+			live.done(_orbs[i])
+			_orbs[i].visible = live.leaving(_orbs[i])
+		elif _orbs[i].visible:
 			_orbs[i].position = sim.clams[i][2]
 			_orbs[i].rotation = Vector3(now, now * 1.7, 0)
 			if _rng.randf() < dt * 20.0:
@@ -424,13 +451,16 @@ func _draw_boss(dt: float) -> void:
 	_heart.position = sim.heart() - Vector3(0, 0.9, 0)
 	_heart.rotation.y = now * 0.8
 	var open := sim.boss_mode == "open"
-	_heart.scale = _heart.scale.lerp(Vector3.ONE * ((1.25 + 0.14 * sin(now * 8.0)) if open else 0.35), 1.0 - exp(-6.0 * dt))
+	live.show(_heart, open)
+	live.fill(_heart, 1.0 if open else 0.0)
+	_heart.scale = _heart.scale.lerp(Vector3.ONE * (1.25 if open else 0.35), 1.0 - exp(-6.0 * dt))
 	if open and _rng.randf() < dt * 26.0:
 		spark(sim.heart() + _jit(1.2), Vector3(0, 1.6, 0), 0.2, 0.7, Color("ff9ae0"))
 	for i in _holders.size():
 		var alive: bool = on and i < sim.buds.size() and sim.boss_mode in ["guard", "open"]
 		_holders[i][0].visible = alive
 		_holders[i][1].visible = alive and sim.buds[i][1]
+		live.show(_holders[i][1], _holders[i][1].visible)
 		if not alive:
 			continue
 		var at: Vector3 = sim.buds[i][0]
@@ -496,6 +526,12 @@ func _ambient(dt: float) -> void:
 		for i in 5:
 			spark(p + _jit(0.25) + Vector3(0, i * 0.5, 0), Vector3(0, 2.6, 0), _rng.randf_range(0.08, 0.18), 3.2, Color("c8f4ff"), -0.3, 0.25)
 
+## Responde lo que esté más cerca de donde pasó.
+func _nudge(at: Vector3, power: float) -> void:
+	var n := live.close_by(at, 3.5)
+	if n != null:
+		live.touch(n, power)
+
 func _event(e: Array) -> void:
 	super._event(e)
 	match e[0]:
@@ -512,12 +548,17 @@ func _event(e: Array) -> void:
 		"knock":
 			burst(e[1], 26, 5.0, 0.24, 0.7, Color("b878ff"), -1.0)
 			mark(e[1] - Vector3(0, 1.0, 0), 3.4, ReefSim.PAIR_TIME, 1.0, Color("b878ff"))
-		"tick": burst(ReefMap.ground(ReefMap.WHEELS[e[1]], 1.6), 8, 5.0, 0.16, 0.5, Color("ffe08a"), 0.0)
+			_nudge(e[1], 0.9)
+		"tick":
+			live.touch(_wheels[e[1]], 0.5)
+			burst(ReefMap.ground(ReefMap.WHEELS[e[1]], 1.6), 8, 5.0, 0.16, 0.5, Color("ffe08a"), 0.0)
 		"clam":
+			_nudge(e[1], 1.2)
 			burst(e[1] + Vector3(0, 0.6, 0), 40 if e[2] == "puff" else 20, 7.0 if e[2] == "puff" else 4.0, 0.24, 1.2, Color("d8f6ff"), -3.0)
 		"bubble": burst(e[1] + Vector3.UP, 22, 4.0, 0.2, 0.9, Color("bff4ff"), -1.0)
 		"pop": burst(e[1] + Vector3.UP, 26, 6.0, 0.2, 0.6, Color("dffaff"))
 		"crack":
+			_nudge(e[1], 1.0)
 			burst(e[1], 12, 7.0, 0.24, 0.4, Color("ff9ae0") if sim.boss_mode == "open" else Color("ffc86a"))
 			shake(0.05)
 		"bud":
