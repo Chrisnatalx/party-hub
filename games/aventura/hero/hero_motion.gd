@@ -322,7 +322,7 @@ func foot(h: AdventureBase.Hero, at: Vector3, v: Vector3, ground: Callable, dt: 
 			# lleva la varita parada al costado: el codo doblado y menos vaivén, sobre todo caminando
 			var firm := (0.85 - 0.45 * runs * _go) * (1.0 - _air * 0.6) * (1.0 - skid * 0.5)
 			th = lerpf(th, 0.18, firm)
-			ab = lerpf(ab, 0.42, firm)
+			ab = lerpf(ab, 0.58, firm)
 			el = lerpf(el, 1.30, firm)
 			th = lerpf(th, 0.55, _torch)
 			el = lerpf(el, 1.35, _torch)

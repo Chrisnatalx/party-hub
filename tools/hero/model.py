@@ -181,7 +181,7 @@ def head(kind):
     v, n, t = mesh(s.at, (-1.0, .95, -.70), (1.0, 2.95 if kind == 5 else 2.65, .85), .047)
     keep = (v[t][:, :, 1] > 1.08).any(1); use = np.unique(t[keep]); new = np.full(len(v), -1); new[use] = np.arange(len(use)); v, n, t = v[use], n[use], new[t[keep]]
     _, c, L = s.at(v, True); L = L * (1 - .60 * np.clip((v[:, 2] - .22) / .25, 0, 1) * np.clip((v[:, 1] - 1.15) / .12, 0, 1))
-    if mouth: L = L * (1 - .72 * np.exp(-(np.abs(v[:, 0]) / (mouth[1] + .05)) ** 4 - ((v[:, 1] - H[1] - mouth[0]) / .07) ** 2) * (v[:, 2] > .2))
+    if mouth: L = L * (1 - (.72 if kind != 5 else .25) * np.exp(-(np.abs(v[:, 0]) / (mouth[1] + .05)) ** 4 - ((v[:, 1] - H[1] - mouth[0]) / .07) ** 2) * (v[:, 2] > .2))
     for g in (-1, 1): L = L * (1 - .6 * np.exp(-(((v[:, 0] - g * eye) / (er[0] * 1.45)) ** 2 + ((v[:, 1] - H[1] - ey) / (er[1] * 1.45)) ** 2) ** 2) * (v[:, 2] > 0))
     if kind == 6: L = np.full(len(v), .16)
     q = v - H; w0 = w1 = np.zeros(len(v))
@@ -207,7 +207,7 @@ def head(kind):
         n = grad(s.at, P - V(0, 0, .018)); hard.append(pack(P, n, wind(P, n, grid(4, 15)), rgb('2a100e'), np.stack([X, Y], 1), .16, 'head'))
     for g in (-1, 1) if kind != 1 else ():  # cejas
         x = np.linspace(-1, 1, 9); yy = ey + er[1] * 1.45; px = g * (eye - .01) + x * .075; z = np.array([s.front(a, H[1] + yy) for a in px]) + .022
-        v, n, t, k = tube(np.stack([px, H[1] + yy + .018 * (1 - x * x), z], 1), .013 * np.sqrt(np.clip(1.08 - x * x, .02, 1)), 6); hard.append(pack(v, n, t, fur * .38, np.stack([(k * 2 - 1) * g, np.zeros(len(v))], 1), .18, 'head'))
+        v, n, t, k = tube(np.stack([px, H[1] + yy + .018 * (1 - x * x), z], 1), .010 * np.sqrt(np.clip(1.08 - x * x, .02, 1)), 6); hard.append(pack(v, n, t, fur * .55, np.stack([(k * 2 - 1) * g, np.zeros(len(v))], 1), .18, 'head'))
     for q in [hair] + hard: q['v'] = H2 + (q['v'] - H) * K
     e = V(*ear) if ear else V(.3, .3, 0)
     return hair, hard, [tuple(H2 + e * V(g, 1, 1) * K) for g in (-1, 1)]
