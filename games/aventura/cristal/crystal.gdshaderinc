@@ -203,7 +203,7 @@ void fragment() {
 		body += (sky_tone * 0.5 + pure * 0.5) * inner * 0.42;                              // filos de atrás
 		body = mix(body, (sky_tone * 0.35 + 0.1) * mix(pure, vec3(1.0), 0.30), clamp(veil * 0.20 + root * 0.34, 0.0, 0.7));
 		body += mix(pure, vec3(1.0), 0.6) * (crack * 0.13 + speck * 0.30);
-		body += mix(pure, vec3(1.0), core * core * 0.30) * core * min(lit, 1.3) * 0.85 + pure * (lit * (0.05 + 0.14 * veil) + warm);
+		body += mix(pure, vec3(1.0), core * core * 0.30) * core * min(lit, 1.3) * 0.85 + pure * (lit * (0.05 + 0.14 * veil) + warm * life);
 		body += mix(pure, vec3(1.0), 0.5) * max(ea, eb) * (0.10 + 0.20 * lit);              // filo encendido
 		body += mix(pure, ripple_tone, 0.5) * wave * 0.5 + mix(pure, vec3(1.0), 0.5) * flash * (0.35 + core + max(ea, eb));
 		#ifdef ICE

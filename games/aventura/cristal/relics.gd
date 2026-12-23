@@ -73,16 +73,16 @@ static func _ring(k: MeshKit, at: Vector3, x: Vector3, y: Vector3, r: float, fat
 ## Una valva acanalada, con bandas de crecimiento y borde festoneado. Bisagra en el origen, abre hacia +Z.
 ## Gemas chicas talladas en la misma superficie que su engarce: no suman dibujos.
 ## Cada una: [lugar, hacia dónde, radio, largo, color, dos puntas]
-static func jewels(k: MeshKit, list: Array) -> void:
+static func jewels(k: MeshKit, list: Array, glow := 0.38) -> void:
 	var was := k.xf
 	for q in list:
 		var y: Vector3 = (q[1] as Vector3).normalized()
 		var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
 		k.xf = was * Transform3D(Basis(x, y, x.cross(y)), q[0])
-		k.paint(q[4], 0.07, 0.0, 0.38)
+		k.paint(q[4], 0.07, 0.0, glow)
 		var r: float = q[2]
 		var h: float = q[3]
-		prism(k, [Vector2(0.0 if q[5] else r * 0.8, 0.0), Vector2(r, h * 0.32), Vector2(r * 0.9, h * 0.62), Vector2(0, h)], 6)
+		prism(k, [Vector2(0.0 if q.size() > 5 and q[5] else r * 0.8, 0.0), Vector2(r, h * 0.32), Vector2(r * 0.9, h * 0.62), Vector2(0, h)], 6)
 	k.xf = was
 
 static func valve(k: MeshKit, up: float, r: float, tall: float, tone: Color, inner: Color, glow := 0.0, ribs := 11, fine := 1.0) -> void:
@@ -217,7 +217,10 @@ static func lantern(lit: bool) -> Mesh:
 		for i in 4:
 			var a := i * 1.7
 			tips.append([Vector3(cos(a) * 0.12, 1.98, sin(a) * 0.12), Vector3(cos(a) * 0.6, 1, sin(a) * 0.6), 0.09, 0.34 + 0.05 * (i % 2), c])
-		return CrystalKit.set_into(k.commit(CrystalKit.relic("valle")), tips, CrystalKit.lamp() if lit else CrystalKit.off()))
+		if not (lit):  # apagado: sin luz adentro no hace falta el cristal caro
+			jewels(k, tips, 0.05)
+			return k.commit(CrystalKit.relic("valle"))
+		return CrystalKit.set_into(k.commit(CrystalKit.relic("valle")), tips, CrystalKit.lamp()))
 
 ## Perla en su concha abierta.
 static func pearl() -> Mesh:
@@ -355,7 +358,10 @@ static func coral_lamp(v: int, lit: bool) -> Mesh:
 		for i in 4:
 			var a := i * 1.6 + 0.4
 			tips.append([Vector3(cos(a) * 0.12, 0.06, sin(a) * 0.12), Vector3(cos(a) * 0.5, 1, sin(a) * 0.5), 0.10, 0.44 + 0.07 * (i % 2), tint])
-		return CrystalKit.set_into(k.commit(CrystalKit.relic("mar")), tips, CrystalKit.lamp() if lit else CrystalKit.off()))
+		if not (lit):  # apagado: sin luz adentro no hace falta el cristal caro
+			jewels(k, tips, 0.05)
+			return k.commit(CrystalKit.relic("mar"))
+		return CrystalKit.set_into(k.commit(CrystalKit.relic("mar")), tips, CrystalKit.lamp()))
 
 ## Luz guardada en la almeja: perla encendida entre aros de oro viejo.
 static func orb() -> Mesh:
@@ -523,7 +529,10 @@ static func source(lens: bool, lit := true) -> Mesh:
 					var open := (0.95 - 0.45 * ring) if lit else (0.24 - 0.12 * ring)
 					tips.append([Vector3(0, 1.22, 0) + d * (0.24 - 0.10 * ring), d * open + Vector3.UP, 0.19 - 0.03 * ring, 1.22 - 0.20 * ring, Color("ffbf4a").lerp(Color("ff8f6a"), 0.4 * ring) if lit else Color("8f9cc4")])
 			tips.append([Vector3(0, 1.22, 0), Vector3.UP, 0.15, 1.05 if lit else 0.8, Color("fff0b8") if lit else Color("a8b4d8")])
-		return CrystalKit.set_into(k.commit(CrystalKit.relic("arena")), tips, CrystalKit.lamp() if lens or lit else CrystalKit.off()))
+		if lens or not lit:  # la lente va adentro de la jaula y lo apagado no tiene luz: alcanza con la gema barata
+			jewels(k, tips, 0.70 if lens else 0.05)
+			return k.commit(CrystalKit.relic("arena"))
+		return CrystalKit.set_into(k.commit(CrystalKit.relic("arena")), tips, CrystalKit.lamp()))
 
 static func mirror_base() -> Mesh:
 	return _once("mirrorbase", func():

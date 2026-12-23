@@ -27,7 +27,7 @@ static func _mat(file: String, params: Dictionary) -> ShaderMaterial:
 		return m)
 
 ## Los del paisaje: duermen y despiertan con la ola de color.
-static func wild() -> ShaderMaterial: return _mat("crystal", {"heart": 0.42})
+static func wild() -> ShaderMaterial: return _mat("crystal", {"heart": 0.62, "warm": 0.16})
 ## Los que se tocan: siempre despiertos, responden a `react`.
 static func alive() -> ShaderMaterial: return _mat("crystal_touch", {"wakes": 0.0, "heart": 0.75})
 ## Piezas chicas engarzadas en otra cosa.
