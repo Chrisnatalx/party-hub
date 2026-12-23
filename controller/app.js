@@ -24,11 +24,47 @@ let lastMsgAt = Date.now(); // último mensaje recibido de la PC
 // Texto del resultado. En juegos por equipos (team) place 1 = ganó el equipo.
 // Sin team: puesto individual; un place mayor que of no se muestra como "Puesto 2 de 1".
 function resultText(msg) {
-  if (msg.team) return msg.place === 1 ? '¡Ganó tu equipo! 🏆' : 'Perdió tu equipo';
-  if (msg.place === 1) return '¡Ganaste! 🏆';
+  if (msg.team) return msg.place === 1 ? '¡Ganó tu equipo!' : 'Perdió tu equipo';
+  if (msg.place === 1) return '¡Ganaste!';
   if (msg.place > msg.of) return 'Perdiste';
   return `Puesto ${msg.place} de ${msg.of}`;
 }
+
+// Dibujos de los botones (trazos de 24x24). Lo que no esté acá muestra sólo el texto.
+const ICONS = {
+  up: 'M12 20V5M5 11l7-7 7 7', down: 'M12 4v15M5 13l7 7 7-7', check: 'M4 13l5 5L20 6', swap: 'M4 8h13l-4-4M20 16H7l4 4',
+  magic: 'M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z', fire: 'M12 22c-5 0-7-3-7-7 0-5 5-6 5-13 4 2 9 7 9 13 0 4-2 7-7 7zM12 22c-2 0-3-2-3-3 0-2 2-3 3-5 1 2 3 3 3 5 0 1-1 3-3 3z',
+  spin: 'M20 12a8 8 0 1 1-2.6-5.9M20 3v4h-4', hand: 'M7 12V6a1.6 1.6 0 0 1 3 0v4-6a1.6 1.6 0 0 1 3 0v6-5a1.6 1.6 0 0 1 3 0v6-3a1.6 1.6 0 0 1 3 0v7c0 4-3 6-6 6-4 0-5-2-9-8 1-2 2-1 3 0z',
+  push: 'M3 12h12M10 6l6 6-6 6M20 4v16', skip: 'M5 5l8 7-8 7zM18 5v14', wind: 'M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h6',
+  bubble: 'M9 20a6 6 0 1 1 0-12 6 6 0 0 1 0 12zM17 10a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z', bell: 'M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4',
+  cut: 'M20 4L8 16M20 20L8 8M6 21a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM6 9a3 3 0 1 1 0-6 3 3 0 0 1 0 6z', brush: 'M20 3L10 13M10 13c-4 0-4 5-7 7 5 1 10 0 10-4z',
+  ball: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 8l4 3-1.5 4.5h-5L8 11z', brake: 'M8 3h8l5 5v8l-5 5H8l-5-5V8zM8 12h8', drift: 'M4 20c9 0 4-9 12-9h4M16 7l4 4-4 4', foot: 'M3 18h18M5 18l3-9 5 5 7 1v3',
+};
+const ICON_OF = { Saltar: 'up', Subir: 'up', Rebotar: 'up', Bucear: 'down', Elegir: 'check', Votar: 'check', Cambiar: 'swap', Saltear: 'skip', Seguir: 'skip',
+  Magia: 'magic', Poder: 'magic', Chispa: 'magic', Despertar: 'magic', Devolver: 'magic', Fuego: 'fire', Prender: 'fire', 'Tirar fuego': 'fire', Pirueta: 'spin', Girar: 'spin', Agarrar: 'hand', Soltar: 'hand',
+  Desenterrar: 'hand', Escarbar: 'hand', Empujar: 'push', Mover: 'push', Soplar: 'wind', Aullar: 'wind', Esquivar: 'wind', Burbujas: 'bubble', Tocar: 'bell', Cortar: 'cut', Pintar: 'brush',
+  Sacudirse: 'spin', Romper: 'push', 'Romper el hielo': 'push', Pase: 'ball', Tiro: 'ball', Quitar: 'foot', Barrida: 'foot', Freno: 'brake', Derrape: 'drift' };
+
+function setLabel(key, text) {
+  const el = $('btn-' + key);
+  const base = text.replace(/[¡!]/g, '').replace(/ de a 2$/, '');
+  const span = document.createElement('span');
+  span.textContent = text;
+  el.replaceChildren(span);
+  const icon = ICONS[ICON_OF[base]];
+  if (icon) el.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${icon}"/></svg>`);
+  el.classList.toggle('letter', text.length === 1 && !/[—–]/.test(text));
+  el.classList.toggle('long', text.length > 9);
+  el.classList.toggle('idle', /^[—–]$/.test(text)); // ahora no hace nada
+}
+
+function setPaused(on) {
+  if (on) { releaseAll(); vibrate(20); }
+  sure(null);
+  $('pause').hidden = !on;
+}
+
+const vibrate = (ms) => { if (navigator.vibrate) navigator.vibrate(ms); };
 
 function show(view) {
   for (const v of VIEWS) $('view-' + v).hidden = v !== view;
@@ -107,6 +143,7 @@ function handle(msg) {
       localStorage.setItem('ph_token', msg.token);
       document.documentElement.style.setProperty('--me', msg.color);
       $('me-name').textContent = msg.name;
+      $('pad-name').textContent = msg.name;
       break;
     case 'full':
       show('full');
@@ -132,28 +169,36 @@ function handle(msg) {
       const two = msg.name === 'joystick_2buttons';
       document.body.classList.toggle('two-buttons', two);
       $('btn-b').hidden = !two;
-      $('btn-a').textContent = 'A';
-      $('btn-b').textContent = 'B';
+      setLabel('a', 'A');
+      setLabel('b', 'B');
+      document.documentElement.dataset.game = msg.game || '';
+      $('pad-role').textContent = '';
+      setPaused(false);
       $('team-bar').hidden = true;
       $('pad-msg').textContent = '';
       show('pad');
       break;
     case 'labels':
-      if (typeof msg.a === 'string') $('btn-a').textContent = msg.a;
-      if (typeof msg.b === 'string') $('btn-b').textContent = msg.b;
+      if (typeof msg.a === 'string') setLabel('a', msg.a);
+      if (typeof msg.b === 'string') setLabel('b', msg.b);
       break;
     case 'team':
       if (typeof msg.color !== 'string') break;
       $('team-bar').style.background = msg.color;
+      $('team-bar').style.color = msg.color;
       $('team-bar').hidden = false;
+      $('pad-role').textContent = typeof msg.name === 'string' ? msg.name : '';
       break;
+    case 'pause': setPaused(msg.on === true); break;
     case 'state':
       $('pad-msg').textContent = msg.text || '';
-      if (msg.vibrate && navigator.vibrate) navigator.vibrate(200);
+      if (msg.vibrate) vibrate(200);
       break;
     case 'result':
       resultUntil = Date.now() + 4000;
       $('result-text').textContent = resultText(msg);
+      $('medal').textContent = msg.team ? (msg.place === 1 ? '🏆' : '💪') : (['🥇', '🥈', '🥉'][msg.place - 1] || '🎮');
+      $('medal').style.setProperty('--m', (msg.team && msg.place > 1) ? '#8088a8' : (['#ffc83d', '#c6d2e6', '#e0935a'][msg.place - 1] || '#8088a8'));
       show('result');
       clearTimeout(resultTimer);
       resultTimer = setTimeout(() => {
@@ -166,13 +211,17 @@ function handle(msg) {
 function renderLobby() {
   const msg = lastLobby;
   show('waiting');
+  document.documentElement.dataset.game = '';
   $('host-controls').hidden = !msg.host;
   $('waiting-text').hidden = msg.host;
   const list = $('game-list');
   list.replaceChildren();
   for (const g of msg.games) {
     const b = document.createElement('button');
-    b.textContent = g.name;
+    const name = document.createElement('span');
+    name.textContent = g.name;
+    b.appendChild(name);
+    b.style.backgroundImage = `url("art/${encodeURIComponent(g.id)}.webp")`;
     b.addEventListener('click', () => send({ t: 'start', game: g.id }));
     list.appendChild(b);
   }
@@ -181,7 +230,7 @@ function renderLobby() {
   for (const p of msg.players) {
     const li = document.createElement('li');
     li.textContent = p.name;
-    li.style.background = p.color;
+    li.style.setProperty('--c', p.color);
     if (!p.connected) li.className = 'off';
     players.appendChild(li);
   }
@@ -202,6 +251,7 @@ function flush() {
 function resetInput() {
   input.x = 0; input.y = 0; input.a = false; input.b = false;
   $('stick-base').hidden = true;
+  $('pad-left').classList.remove('on');
   $('btn-a').classList.remove('down');
   $('btn-b').classList.remove('down');
 }
@@ -218,6 +268,7 @@ padLeft.addEventListener('pointerdown', (e) => {
   base.style.left = (e.clientX - r.left) + 'px';
   base.style.top = (e.clientY - r.top) + 'px';
   base.hidden = false;
+  padLeft.classList.add('on');
   moveStick(e);
 });
 padLeft.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) moveStick(e); });
@@ -225,6 +276,7 @@ const endStick = (e) => {
   if (e.pointerId !== stick.id) return;
   stick.id = null; input.x = 0; input.y = 0;
   $('stick-base').hidden = true;
+  padLeft.classList.remove('on');
   queueSend();
 };
 padLeft.addEventListener('pointerup', endStick);
@@ -248,6 +300,7 @@ function bindButton(el, key) {
     else { if (e.pointerId !== btnPointer[key]) return; btnPointer[key] = null; }
     input[key] = down;
     el.classList.toggle('down', down);
+    if (down) vibrate(8);
     flush(); // inmediato: un toque rápido no se pierde por el límite de frecuencia
   };
   el.addEventListener('pointerdown', press(true));
@@ -257,6 +310,22 @@ function bindButton(el, key) {
 }
 bindButton($('btn-a'), 'a');
 bindButton($('btn-b'), 'b');
+
+// --- Pausa: lo que corta la partida pide un segundo toque ---
+function sure(btn) {
+  for (const b of document.querySelectorAll('#pause .ghost-btn')) {
+    b.classList.toggle('sure', b === btn);
+    if (!b.dataset.text) b.dataset.text = b.textContent;
+    b.textContent = b === btn ? '¿Seguro? Tocá otra vez' : b.dataset.text;
+  }
+}
+$('btn-pause').addEventListener('click', () => send({ t: 'pause' }));
+for (const b of document.querySelectorAll('#pause button')) {
+  b.addEventListener('click', () => {
+    if (b.dataset.do !== 'resume' && !b.classList.contains('sure')) { sure(b); return; }
+    send({ t: 'menu', do: b.dataset.do });
+  });
+}
 
 // --- Unirse ---
 $('join-form').addEventListener('submit', (e) => {

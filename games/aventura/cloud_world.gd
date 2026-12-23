@@ -61,7 +61,7 @@ func _sky() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.75
-	env.ambient_light_color = Color(0.40, 0.34, 0.37)  # rebote de las nubes: que la sombra no sea azul puro
+	env.ambient_light_color = Color(0.62, 0.53, 0.56)  # rebote de las nubes: que la sombra no sea azul puro
 	env.ambient_light_sky_contribution = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 0.92
@@ -73,13 +73,13 @@ func _sky() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.92, 0.66, 0.56)
 	env.fog_light_energy = 0.8
-	env.fog_sun_scatter = 0.10
+	env.fog_sun_scatter = 0.04
 	env.fog_density = 0.0016
 	env.fog_height = CloudMap.SEA + 5.0
 	env.fog_height_density = 0.045
 	env.fog_sky_affect = 0.0
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.0022
+	env.volumetric_fog_density = 0.0014
 	env.volumetric_fog_albedo = Color(1.0, 0.92, 0.86)
 	env.volumetric_fog_anisotropy = 0.5
 	env.volumetric_fog_length = 80.0
@@ -90,7 +90,7 @@ func _sky() -> void:
 	env.ssao_intensity = 2.2
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.28
-	env.adjustment_contrast = 1.32
+	env.adjustment_contrast = 1.20
 	var we := WorldEnvironment.new()
 	we.environment = env
 	we.camera_attributes = _eye
@@ -104,11 +104,11 @@ func _sky() -> void:
 	sun.shadow_normal_bias = 1.4
 	sun.directional_shadow_max_distance = 110.0
 	sun.directional_shadow_blend_splits = true
-	sun.light_volumetric_fog_energy = 0.8
+	sun.light_volumetric_fog_energy = 0.42  # con más, tapaba de naranja todo lo que está lejos
 	add_child(sun)
 	sun.look_at_from_position(SUN, Vector3.ZERO)
-	_fill.light_color = Color(0.70, 0.78, 1.0)
-	_fill.light_energy = 0.55
+	_fill.light_color = Color(0.88, 0.84, 0.96)
+	_fill.light_energy = 0.95  # del lado de la cámara: a contraluz, la roca y las hojas se tienen que leer
 	_fill.light_volumetric_fog_energy = 0.0
 	_fill.light_specular = 0.2
 	add_child(_fill)
@@ -191,20 +191,17 @@ func _tree(p: Vector3, v: int, s: float, bark: Material, crown: Material, far :=
 func _gardens() -> void:
 	var bark := _keep(CineKit.solid("bark", 0.4, Color(0.92, 0.86, 0.80)))
 	bark.set_shader_parameter("yields", 1.0)
-	var crowns := []
-	for tint in [Vector3(2.6, 1.30, 1.25), Vector3(2.4, 1.60, 0.62), Vector3(1.35, 1.60, 0.75)]:  # rosados, dorados y verdes
-		var m := _keep(CineKit.canopy())
-		m.set_shader_parameter("tint", tint)
-		crowns.append(m)
+	var crown := _keep(CloudModels.crown())
 	var i := 0
 	for q in CloudMap.solids():
 		if q[3] == "tree":
-			_tree(Vector3(q[0].x, q[4] - 0.1, q[0].y), i, 0.95 + 0.12 * (i % 3), bark, crowns[i % 3])
+			_tree(Vector3(q[0].x, q[4] - 0.1, q[0].y), i, 0.95 + 0.12 * (i % 3), bark, crown)
 		i += 1
 	var grass := {}
 	for kind in [["grass", 40.0, Vector2(1.9, 3.1), 12.0, [1, 2, 3, 4]], ["celandine", 34.0, Vector2(1.8, 2.7), 1.8, [0, 1, 3]], ["periwinkle", 34.0, Vector2(2.0, 3.0), 1.5, [1, 2]], ["fern", 60.0, Vector2(0.8, 1.4), 0.22, [0, 1, 2, 3]], ["reed", 34.0, Vector2(1.2, 2.0), 0.35, [0, 2]]]:
 		var mat := _keep(CineKit.plant(kind[0], kind[1]))
 		mat.set_shader_parameter("yields", 0.0)
+		mat.set_shader_parameter("tint", mat.get_shader_parameter("tint") * 1.5)  # a contraluz quedaba como pimienta
 		_lawns.append(mat)
 		grass[kind[0]] = mat
 		for k in CloudMap.ISLES.size() - 1:
@@ -231,9 +228,9 @@ func _gardens() -> void:
 	# enredaderas que cuelgan y agua que cae
 	var stem := _keep(CineKit.solid("bark", 0.6, Color(0.7, 0.8, 0.5)))
 	stem.set_shader_parameter("yields", 0.0)
-	var leaf := _keep(CineKit.canopy())
+	var leaf := _keep(CloudModels.crown())
 	leaf.set_shader_parameter("yields", 0.0)
-	leaf.set_shader_parameter("tint", Vector3(1.30, 1.60, 0.72))
+	leaf.set_shader_parameter("hang", 1.0)
 	for k in CloudMap.ISLES.size() - 1:
 		var isle: Array = CloudMap.ISLES[k]
 		var many := int(isle[2] * (1.5 if isle[3] == "garden" else 0.8))
@@ -331,8 +328,7 @@ var _crown_far: ShaderMaterial
 func _free_tree(p: Vector3, v: int, s: float) -> void:
 	if _bark_far == null:
 		_bark_far = CineKit.solid("bark", 0.4, Color(0.92, 0.86, 0.80))
-		_crown_far = CineKit.canopy()
-		_crown_far.set_shader_parameter("tint", Vector3(1.75, 1.0, 0.62))
+		_crown_far = CloudModels.crown()
 		for m in [_bark_far, _crown_far]:
 			m.set_shader_parameter("yields", 0.0)
 			m.set_shader_parameter("bloom_x", BLOOM_ALL)
@@ -466,11 +462,11 @@ func open_gate(i: int, now := false) -> void:
 ## "dawn" las islas · "ink" el camino que se borra · "sky" vuelo · "oblivion" con el Olvido · "day" el final
 func mood(name: String, k: float) -> void:
 	var m: Array = {
-		"dawn": [3.6, 0.62, 0.0008, Color(0.92, 0.66, 0.56), 0.0, 1.0],
+		"dawn": [4.4, 0.72, 0.0017, Color(0.76, 0.62, 0.68), 0.0, 1.0],
 		"ink": [3.2, 0.60, 0.0040, Color(0.56, 0.46, 0.62), 0.45, 0.75],
-		"sky": [3.6, 0.70, 0.0008, Color(0.92, 0.70, 0.62), 0.0, 1.0],
+		"sky": [4.2, 0.80, 0.0013, Color(0.78, 0.63, 0.68), 0.0, 1.0],
 		"oblivion": [2.7, 0.55, 0.0042, Color(0.48, 0.42, 0.58), 0.60, 0.62],
-		"day": [3.7, 0.66, 0.0006, Color(0.88, 0.70, 0.62), 0.0, 1.0],
+		"day": [3.7, 0.72, 0.0012, Color(0.72, 0.64, 0.72), 0.0, 1.0],
 	}[name]
 	sun.light_energy = lerpf(sun.light_energy, m[0], k)
 	env.ambient_light_energy = lerpf(env.ambient_light_energy, m[1], k)
@@ -504,9 +500,9 @@ func set_quality(level: int) -> void:
 	env.ssao_enabled = level >= 1
 	env.ssil_enabled = _ultra
 	env.ssil_intensity = 0.7
-	_eye.dof_blur_far_enabled = level >= 2
+	_eye.dof_blur_far_enabled = false  # el paisaje se mira, y el puente de luz (transparente) salía borroneado
 	sun.shadow_enabled = level >= 1
-	_volume.material_override.set_shader_parameter("steps", 34 if _ultra else 20)
+	_volume.material_override.set_shader_parameter("steps", 56 if _ultra else 40)
 	for p: MultiMeshInstance3D in _plants:
 		p.multimesh.visible_instance_count = int(p.multimesh.instance_count * THICK[level])
 

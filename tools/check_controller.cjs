@@ -4,8 +4,8 @@
 const { chromium, devices } = require('playwright');
 const BASE = 'http://127.0.0.1:8080/';
 const GAME = process.env.GAME || 'arena';
-const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol', carreras: 'Carreras', bosque: 'Bosque encantado', aventura: 'La magia dormida' }[GAME];
-if (!GAME_NAME) throw new Error('GAME debe ser arena, futbol, carreras, bosque o aventura');
+const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol', carreras: 'Carreras', bosque: 'Bosque encantado', aventura: 'La magia dormida', cine: 'Bosque de cine' }[GAME];
+if (!GAME_NAME) throw new Error('GAME debe ser arena, futbol, carreras, bosque, aventura o cine');
 const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
 
 (async () => {
@@ -32,7 +32,7 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
   if (await b.isVisible('#host-controls')) throw new Error('Pixel no debería ser host');
   console.log('  ok  Pixel no es host');
   await a.screenshot({ path: `${OUT}/ctrl-lobby-iphone.png` });
-  await a.click(`#game-list button:text-is("${GAME_NAME}")`);
+  await a.click(`#game-list button:has-text("${GAME_NAME}")`);
   await a.waitForSelector('#view-pad:not([hidden])');
   await b.waitForSelector('#view-pad:not([hidden])');
   console.log('  ok  ambos pasan al joystick');
@@ -139,6 +139,18 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     if (await a.evaluate(() => document.body.classList.contains('two-buttons'))) throw new Error('body.two-buttons no va en arena');
     console.log('  ok  arena: B oculto');
   }
+
+  // Pausa desde el celular: congela, tapa el joystick en todos y vuelve.
+  await b.setViewportSize({ width: 915, height: 412 });
+  await a.click('#btn-pause');
+  for (const p of [a, b]) await p.waitForSelector('#pause:not([hidden])');
+  await a.waitForTimeout(400);
+  await a.screenshot({ path: `${OUT}/${GAME}-pausa-iphone.png` });
+  await b.click('#pause [data-do=leave]');
+  await b.waitForSelector('#pause .sure');
+  await b.click('#pause [data-do=resume]');
+  for (const p of [a, b]) await p.waitForSelector('#pause', { state: 'hidden' });
+  console.log('  ok  pausa: se abre y se cierra en los dos celulares, y salir pide confirmación');
 
   // Al ocultarse la página (bloqueo, cambio de app) manda input en cero.
   const sockets = [];

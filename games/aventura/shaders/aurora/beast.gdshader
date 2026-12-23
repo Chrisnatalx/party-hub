@@ -8,7 +8,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 col = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2));
-	float bare = step(7.5, UV.x);
+	float bare = max(step(7.5, UV.x) * step(UV.x, 8.5), step(1.5, UV.y));
 	ALBEDO = col * mix(0.60, 1.0, bare);
 	ROUGHNESS = mix(0.95, clamp(UV2.x, 0.05, 1.0), bare);
 	SPECULAR = mix(0.15, 0.6, bare);
