@@ -27,6 +27,8 @@ func _free_main() -> void:
 	m.http.free()
 	m.ws.free()
 	m.intro.free()
+	m.menu.free()
+	m._tip.free()
 	m.free()
 	m = null
 
@@ -128,4 +130,50 @@ func test_juego_arrancado_desde_el_celular_queda_elegido() -> void:
 	assert_true(m.lobby.help_text().ends_with("Enter = empezar (Fútbol)"), m.lobby.help_text())
 	m.session.abort_game()
 	assert_eq(m.session.current_game_id, "")
+	_free_main()
+
+func _playing() -> void:
+	_make()
+	m.session.handle_message(10, {"t": "join", "name": "Ana", "token": ""})
+	_key(KEY_2)
+	_key(KEY_ENTER)
+
+func test_escape_pausa_en_vez_de_cortar_y_escape_otra_vez_sigue() -> void:
+	_playing()
+	_key(KEY_ESCAPE)
+	assert_true(m.menu.is_open())
+	assert_true(m.session.paused)
+	assert_eq(m.session.state, Session.State.PLAYING, "la partida sigue ahí")
+	m.menu.chosen.connect(m._on_menu)
+	_key(KEY_ESCAPE)
+	assert_false(m.menu.is_open())
+	assert_false(m.session.paused)
+	assert_eq(m.session.state, Session.State.PLAYING)
+	m.session.abort_game()
+	_free_main()
+
+func test_volver_al_inicio_pide_confirmacion() -> void:
+	_playing()
+	m.menu.chosen.connect(m._on_menu)
+	_key(KEY_ESCAPE)
+	_key(KEY_DOWN)
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	assert_eq(m.session.state, Session.State.PLAYING, "la primera vez sólo pregunta")
+	_key(KEY_ENTER)
+	assert_eq(m.session.state, Session.State.LOBBY)
+	assert_false(m.menu.is_open())
+	_free_main()
+
+func test_escape_en_el_inicio_ofrece_salir() -> void:
+	_make()
+	var got := []
+	m.menu.chosen.connect(func(w): got.append(w))
+	_key(KEY_ESCAPE)
+	assert_true(m.menu.is_open())
+	_key(KEY_2)
+	assert_eq(m.selected_game, "arena", "con el menú abierto las otras teclas no hacen nada")
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	assert_eq(got, ["quit"])
 	_free_main()

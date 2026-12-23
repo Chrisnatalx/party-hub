@@ -8,6 +8,12 @@ const ROUTES := {
 	"/index.html": ["res://controller/index.html", "text/html; charset=utf-8"],
 	"/app.js": ["res://controller/app.js", "text/javascript; charset=utf-8"],
 	"/style.css": ["res://controller/style.css", "text/css; charset=utf-8"],
+	"/art/arena.webp": ["res://controller/art/arena.webp", "image/webp"],
+	"/art/futbol.webp": ["res://controller/art/futbol.webp", "image/webp"],
+	"/art/carreras.webp": ["res://controller/art/carreras.webp", "image/webp"],
+	"/art/bosque.webp": ["res://controller/art/bosque.webp", "image/webp"],
+	"/art/aventura.webp": ["res://controller/art/aventura.webp", "image/webp"],
+	"/art/cine.webp": ["res://controller/art/cine.webp", "image/webp"],
 }
 const MAX_REQUEST := 8192
 const TIMEOUT_MS := 5000
@@ -36,7 +42,7 @@ func _process(_delta: float) -> void:
 		var complete: bool = p.buf.contains("\r\n\r\n")
 		if complete or p.buf.length() > MAX_REQUEST or Time.get_ticks_msec() - p.since > TIMEOUT_MS:
 			if complete:
-				# put_data bloquea hasta enviar todo: los archivos de controller/ deben ser chicos (unos KB).
+				# put_data bloquea hasta enviar todo: los archivos de controller/ deben ser chicos (decenas de KB).
 				conn.put_data(build_response(p.buf))
 			conn.disconnect_from_host()
 			_pending.erase(p)

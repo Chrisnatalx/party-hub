@@ -44,3 +44,9 @@ func test_texto_demasiado_largo_es_invalido() -> void:
 
 func test_encode() -> void:
 	assert_eq(Protocol.encode({"t": "pong"}), '{"t":"pong"}')
+
+func test_pausa_y_menu() -> void:
+	assert_eq(Protocol.parse('{"t":"pause"}'), {"t": "pause"})
+	assert_eq(Protocol.parse('{"t":"menu","do":"leave"}'), {"t": "menu", "do": "leave"})
+	assert_eq(Protocol.parse('{"t":"menu","do":"quit"}'), {}, "el programa se cierra sólo desde la PC")
+	assert_eq(Protocol.parse('{"t":"menu","do":5}'), {})

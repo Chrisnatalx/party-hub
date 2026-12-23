@@ -19,6 +19,9 @@
 ## - controller_layout() puede devolver "joystick_button" o "joystick_2buttons".
 ## - El juego puede mandar a un jugador {"t":"labels","a":"Pase","b":"Tiro"} (texto de los
 ##   botones) y {"t":"team","color":"#rrggbb","name":"Rojo"} (barra de color del equipo).
+## - Pausa (Escape o el celular): main congela el árbol, así que _process, _physics_process y
+##   los tweens del juego se detienen solos, y Session suelta los mandos. No uses el reloj del
+##   sistema (Time.get_ticks_msec) para la lógica: seguiría corriendo en pausa.
 ## - Para que aparezca en el lobby se registra en main.gd:
 ##   session.register_game("id", "Nombre", func() -> PartyGame: return MiJuego.new())
 ##   (ver games/arena/arena.gd como ejemplo).
