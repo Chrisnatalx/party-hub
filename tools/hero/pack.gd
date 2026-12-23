@@ -33,7 +33,8 @@ func _one(dir: String, kind: int) -> void:
 		at += int(q[2]) * 12
 		parts.append(_arrays(n, got))
 	var whole := _join(parts)
-	_save(_made(whole), name, rest)
+	var full := _robed(whole, info)
+	_save(full, name, rest)
 	var fur := _made(parts[0])
 	var best := 0
 	for l in fur.get_surface_lod_count(0):
@@ -44,7 +45,6 @@ func _one(dir: String, kind: int) -> void:
 		a[Mesh.ARRAY_INDEX] = fur.get_surface_lod_indices(0, best)
 	_save(_made(_light(a)), "pelt_%d" % kind, rest)
 	# la sombra no necesita detalle: un nivel intermedio de la malla entera
-	var full := _made(whole)
 	a = whole.duplicate()
 	a[Mesh.ARRAY_INDEX] = full.get_surface_lod_indices(0, 2)
 	_save(_made(_light(a)), "shade_%d" % kind, rest)
@@ -85,6 +85,31 @@ func _join(parts: Array) -> Array:
 		for j in parts[i][Mesh.ARRAY_INDEX]:
 			o[Mesh.ARRAY_INDEX].append(j + off)
 	return o
+
+## Niveles de detalle de todo menos la túnica, y la túnica con su grilla entera, a la mitad o a un
+## cuarto: el simplificador automático le come el ruedo y al correr se ve deshilachado.
+func _robed(whole: Array, info: Dictionary) -> ImporterMesh:
+	var body := whole.duplicate()
+	var rest := PackedInt32Array()
+	var all: PackedInt32Array = whole[Mesh.ARRAY_INDEX]
+	for i in range(0, all.size(), 3):
+		if all[i] < info.robe_at[0] or all[i] >= info.robe_at[1]:
+			rest.append_array(all.slice(i, i + 3))
+	body[Mesh.ARRAY_INDEX] = rest
+	var plain := _made(body)
+	var lods := {}
+	for l in mini(4, plain.get_surface_lod_count(0)):
+		var idx := plain.get_surface_lod_indices(0, l)
+		if idx.size() < 900:
+			break  # el último nivel es un puñado de triángulos sueltos
+		idx.append_array(PackedInt32Array(info.robe[1 if l < 2 else 2]))
+		lods[plain.get_surface_lod_size(0, l)] = idx
+	var a := whole.duplicate()
+	rest.append_array(PackedInt32Array(info.robe[0]))
+	a[Mesh.ARRAY_INDEX] = rest
+	var m := ImporterMesh.new()
+	m.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], lods)
+	return m
 
 func _made(a: Array) -> ImporterMesh:
 	var m := ImporterMesh.new()

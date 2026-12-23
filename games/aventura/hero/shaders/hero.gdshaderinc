@@ -3,6 +3,7 @@
 uniform sampler2D bones_tex : filter_nearest, repeat_disable;
 instance uniform float who : instance_index(0) = 0.0;
 instance uniform vec3 dye : instance_index(1) = vec3(0.6, 0.05, 0.04); // color de la persona, para la tela
+uniform vec3 fill = vec3(0.0); // relleno propio donde la escena deja las sombras casi negras
 const int DATA = 116; // después de los 29 huesos
 
 vec3 info(int i) {
@@ -36,26 +37,36 @@ vec3 joint(int i, vec3 p) {
 	return m * p + o;
 }
 
-// La falda no deja pasar las piernas: si el muslo o la pantorrilla la alcanzan, la tela sale
-// hacia afuera (para donde mira) hasta quedar a `r` de la pierna.
-vec3 drape(vec3 p, vec3 n, float r) {
+// La falda cae como una sola tela sobre las piernas. Cada columna del paño sale siempre hacia el
+// mismo lado (`e`, su lugar en la ronda: por fuera y por dentro igual) y el empuje se reparte en una
+// loma ancha alrededor de la pierna, así las columnas vecinas nunca se cruzan ni dejan puntas.
+void legs_of(out vec3 leg[8]) {
 	for (int k = 0; k < 2; k++) {
 		float g = k == 0 ? -1.0 : 1.0;
-		vec3 hip = joint(17 + k * 3, vec3(g * 0.115, 0.635, 0.0));
-		vec3 knee = joint(18 + k * 3, vec3(g * 0.120, 0.365, 0.012));
-		vec3 ankle = joint(19 + k * 3, vec3(g * 0.125, 0.095, 0.0));
-		for (int j = 0; j < 2; j++) {
-			vec3 a = j == 0 ? hip : knee;
-			vec3 d = (j == 0 ? knee : ankle) - a;
-			float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
-			vec3 q = p - a - d * t;
-			float b = dot(q, n);
-			float w = j == 0 ? r : r * 1.22; // la bota es más gruesa
-			float h = b * b - dot(q, q) + w * w;
-			if (h > 0.0) {
-				p += n * clamp(sqrt(h) - b, 0.0, 0.32) * smoothstep(0.0, 0.35, h / (w * w));
-			}
-		}
+		leg[k * 4] = joint(17 + k * 3, vec3(g * 0.115, 0.635, 0.0));
+		leg[k * 4 + 1] = joint(18 + k * 3, vec3(g * 0.120, 0.365, 0.012));
+		leg[k * 4 + 2] = joint(19 + k * 3, vec3(g * 0.125, 0.095, 0.0));
+		leg[k * 4 + 3] = joint(19 + k * 3, vec3(g * 0.130, 0.085, 0.180));
 	}
-	return p;
+}
+
+vec3 drape(vec3 p, vec3 e, float r, float loose, vec3 leg[8]) {
+	float sum = 0.0;
+	for (int i = 0; i < 7; i++) {
+		if (i == 3) { continue; }
+		vec3 d = leg[i + 1] - leg[i];
+		vec3 q = p - leg[i] - d * (i % 4 == 2 ? 1.0 : clamp(dot(p - leg[i], d) / dot(d, d), 0.0, 1.0)); // del pie, sólo la punta
+		float b = dot(q, e);
+		float w = i % 4 == 0 ? r : r * 1.2; // la bota es más gruesa
+		float x = max(0.0, 1.0 - (dot(q, q) - b * b) / (w * w * 5.0));
+		float out_ = w - b;
+		out_ = 0.5 * (out_ + sqrt(out_ * out_ + 0.0006)) * x * x;
+		if (i % 4 > 0) { out_ *= i % 4 == 1 ? smoothstep(2.2 * w, 0.5 * w, q.y) : smoothstep(1.5 * w, 0.0, q.y); } // la pantorrilla y el pie pasan por debajo del ruedo
+		out_ *= out_;
+		out_ *= out_;
+		sum += out_ * out_;
+	}
+	float push = pow(sum, 0.125) * loose;
+	push = push / sqrt(sqrt(1.0 + pow(push / 0.55, 4.0)));
+	return p + e * push + vec3(0.0, push * push * 1.7, 0.0); // cuelga de la cintura: al abrirse, sube
 }

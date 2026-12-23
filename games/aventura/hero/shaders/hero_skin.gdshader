@@ -28,13 +28,13 @@ void vertex() {
 		float arc = 1.0 - u * u;
 		float wide = mix(0.70, 1.0, abs(mood.y)) * mix(1.0, 0.72, mood.z);
 		float mid = -mood.y * arc * 0.030 + 0.012 * mood.y;
-		float half_ = 0.0055 * (0.35 + 0.65 * arc) + mood.z * 0.040 * sqrt(max(arc, 0.0));
+		float half_ = 0.0085 * (0.35 + 0.65 * arc) + mood.z * 0.040 * sqrt(max(arc, 0.0));
 		v.x *= wide;
 		v += up * (mid + UV.y * half_ - mood.z * 0.022 * arc) + n * 0.004;
 	} else if (kind > 0.175 && kind < 0.185) { // cejas: enojo hacia adentro, susto o alegría para arriba
 		float grim = max(0.0, -mood.x);
 		float glad = max(0.0, mood.x);
-		v -= n * 0.035 * (1.0 - smoothstep(0.35, 0.75, abs(mood.x))); // en reposo no se ven: asoman con el humor
+		v.z -= 0.07 * (1.0 - smoothstep(0.50, 0.85, abs(mood.x))); // en reposo y al correr quedan bajo la piel: sólo asoman con un humor fuerte
 		v.y += UV.x * 0.030 * (grim * 1.3 - glad * 0.25) + 0.020 * glad - 0.018 * grim + 0.018 * gaze.y - 0.012 * gaze.z;
 	} else if (kind > 0.77 && kind < 0.79) { // capa: ondas que bajan
 		float w = UV.y * UV.y;
@@ -50,8 +50,19 @@ void vertex() {
 	pose_of(CUSTOM0, CUSTOM1, m, o);
 	VERTEX = m * v + o;
 	NORMAL = normalize(m * n);
-	if (kind > 0.795 && kind < 0.805 && UV.x > 0.02) {
-		VERTEX = drape(VERTEX, NORMAL * (dot(NORMAL.xz, VERTEX.xz) < 0.0 ? -1.0 : 1.0), UV.x);
+	if (kind > 0.795 && kind < 0.805 && UV.x > 0.02) { // falda
+		vec3 leg[8];
+		legs_of(leg);
+		vec3 e = normalize(m * vec3(opos.x, 0.0, opos.z));
+		vec3 s = normalize(cross(NORMAL, abs(NORMAL.y) > 0.8 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+		vec3 t = cross(NORMAL, s);
+		float lining = step(1.5, UV.x); // el forro es la misma tela corrida apenas hacia adentro: nunca la atraviesa
+		float loose = UV.x - 2.0 * lining;
+		vec3 at = drape(VERTEX, e, UV.y, loose, leg);
+		s = drape(VERTEX + s * 0.02, e, UV.y, loose, leg) - at; // la luz sigue a la tela ya corrida
+		t = drape(VERTEX + t * 0.02, e, UV.y, loose, leg) - at;
+		NORMAL = normalize(cross(s, t));
+		VERTEX = at + NORMAL * 0.012 * lining;
 	}
 	vec3 a = abs(rest);
 	TANGENT = normalize(m * cross(a.y > 0.8 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), rest) + vec3(0.0001));
@@ -99,7 +110,7 @@ void fragment() {
 		// párpados: bajan al pestañear, se inclinan con enojo y el de abajo sube con la risa
 		float inward = -sign(opos.x) * UV.x;
 		float grim = max(0.0, -mood.x);
-		float line = mix(0.86 - 0.26 * grim, -0.92, gaze.z) - 0.30 * UV.x * UV.x - 0.34 * grim * inward;
+		float line = mix(0.86 - 0.14 * grim, -0.92, gaze.z) - 0.30 * UV.x * UV.x - 0.15 * grim * inward;
 		float low = mix(-0.92, -0.42, max(0.0, mood.x) * 0.75) + mix(0.25, -0.10, max(0.0, mood.x)) * UV.x * UV.x;
 		float shut = max(over(UV.y, line, 0.03), 1.0 - over(UV.y, low, 0.03));
 		float lash = max(smoothstep(0.17, 0.04, abs(UV.y - line)), 0.5 * smoothstep(0.09, 0.02, abs(UV.y - low)) * max(0.0, mood.x));
@@ -126,5 +137,5 @@ void fragment() {
 	AO = mix(1.0, mix(0.55, 1.0, smoothstep(0.30, 0.95, opos.y)), cloth * (1.0 - cape)) * mix(1.0, 0.70, smoothstep(1.00, 1.10, opos.y) * smoothstep(1.28, 1.18, opos.y));
 	AO_LIGHT_AFFECT = 0.4;
 	BACKLIGHT = col * mix(0.28, 0.65, cape) * cloth;
-	EMISSION = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2)) * COLOR.a * 2.2 + glint;
+	EMISSION = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2)) * COLOR.a * 2.2 + glint + col * fill * AO * (1.0 - UV2.y * 0.7);
 }

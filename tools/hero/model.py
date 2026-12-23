@@ -168,7 +168,7 @@ def head(kind):
     elif kind == 5:  # conejo
         s.both('add', lambda g: chain([o(g * .16, .34, -.02), o(g * .22, .70, -.07), o(g * .29, 1.02, -.15), o(g * .32, 1.15, -.20)], [.09, .115, .085, .03]), k=.08); ear = (.17, .40, -.03)
         s.both('cut', lambda g: ball(o(g * .225, .74, .08), (.055, .30, .07)), k=.05); s.both('dye', lambda g: ball(o(g * .225, .74, .03), (.065, .32, .08)), rgb('f2b6c4'), .05, .35)
-        s.both('add', lambda g: ball(o(g * .10, -.13, .37), (.135, .115, .13)), pale, k=.05, long_=.5); nose = (o(0, -.045, .505), (.046, .034, .032)); mouth = (-.17, .075)
+        s.both('add', lambda g: ball(o(g * .085, -.13, .37), (.135, .110, .125)), pale, k=.10, long_=.42); nose = (o(0, -.045, .505), (.046, .034, .032)); mouth = (-.17, .075)
     elif kind == 6:  # sapo: ojos arriba, piel cortita
         s.both('add', lambda g: ball(o(g * .27, .35, .14), (.20, .20, .19)), k=.07); s.dye(ball(o(0, -.20, .22), (.50, .22, .46)), rgb('e4f0b4'), .10); eye, ey, er = .275, .38, V(.130, .130, .075); mouth = (-.10, .27)
     else:  # ciervo
@@ -181,7 +181,7 @@ def head(kind):
     v, n, t = mesh(s.at, (-1.0, .95, -.70), (1.0, 2.95 if kind == 5 else 2.65, .85), .047)
     keep = (v[t][:, :, 1] > 1.08).any(1); use = np.unique(t[keep]); new = np.full(len(v), -1); new[use] = np.arange(len(use)); v, n, t = v[use], n[use], new[t[keep]]
     _, c, L = s.at(v, True); L = L * (1 - .60 * np.clip((v[:, 2] - .22) / .25, 0, 1) * np.clip((v[:, 1] - 1.15) / .12, 0, 1))
-    if mouth: L = L * (1 - (.72 if kind != 5 else .25) * np.exp(-(np.abs(v[:, 0]) / (mouth[1] + .05)) ** 4 - ((v[:, 1] - H[1] - mouth[0]) / .07) ** 2) * (v[:, 2] > .2))
+    if mouth: L = L * (1 - .72 * np.exp(-(np.abs(v[:, 0]) / (mouth[1] + .05)) ** 4 - ((v[:, 1] - H[1] - mouth[0]) / .07) ** 2) * (v[:, 2] > .2))
     for g in (-1, 1): L = L * (1 - .6 * np.exp(-(((v[:, 0] - g * eye) / (er[0] * 1.45)) ** 2 + ((v[:, 1] - H[1] - ey) / (er[1] * 1.45)) ** 2) ** 2) * (v[:, 2] > 0))
     if kind == 6: L = np.full(len(v), .16)
     q = v - H; w0 = w1 = np.zeros(len(v))
@@ -203,11 +203,11 @@ def head(kind):
             for path, rad in (([a, a + V(g * .2, .3, -.06), a + V(g * .24, .62, 0), a + V(g * .13, .86, .05)], [.055, .045, .034, .012]), ([a + V(g * .17, .26, -.05), a + V(g * .36, .42, .02), a + V(g * .42, .60, .05)], [.036, .028, .010]), ([a + V(g * .235, .57, 0), a + V(g * .36, .72, -.04)], [.028, .009])):
                 p, r = spline(path, rad, 4); v, n, t, k = tube(p, r, 8, lambda i, x: .08 * np.sin(x * 4 + i * 9)); hard.append(pack(v, n, t, bone + (tip - bone) * np.clip((v[:, 1:2] - 2.0) / .5, 0, 1), 0, .5, 'head'))
     if mouth:  # tira pegada al hocico: el juego la curva y la abre
-        x = np.linspace(-1, 1, 15); y = V(-1, -.4, .3, 1); X, Y = np.meshgrid(x, y); X, Y = X.ravel(), Y.ravel(); px = X * mouth[1]; P = np.stack([px, np.full(60, H[1] + mouth[0]), np.zeros(60)], 1); z = np.array([s.front(a, P[0][1]) for a in x * mouth[1]]); P[:, 2] = np.tile(z, 4) + .018
-        n = grad(s.at, P - V(0, 0, .018)); hard.append(pack(P, n, wind(P, n, grid(4, 15)), rgb('2a100e'), np.stack([X, Y], 1), .16, 'head'))
-    for g in (-1, 1) if kind != 1 else ():  # cejas
-        x = np.linspace(-1, 1, 9); yy = ey + er[1] * 1.45; px = g * (eye - .01) + x * .075; z = np.array([s.front(a, H[1] + yy) for a in px]) + .022
-        v, n, t, k = tube(np.stack([px, H[1] + yy + .018 * (1 - x * x), z], 1), .010 * np.sqrt(np.clip(1.08 - x * x, .02, 1)), 6); hard.append(pack(v, n, t, fur * .55, np.stack([(k * 2 - 1) * g, np.zeros(len(v))], 1), .18, 'head'))
+        x = np.linspace(-1, 1, 15); y = V(-1, -.4, .3, 1); X, Y = np.meshgrid(x, y); X, Y = X.ravel(), Y.ravel(); px = X * mouth[1]; P = np.stack([px, np.full(60, H[1] + mouth[0]), np.zeros(60)], 1); z = np.array([s.front(a, P[0][1]) for a in x * mouth[1]]); P[:, 2] = np.tile(z, 4) + .026
+        n = grad(s.at, P - V(0, 0, .026)); hard.append(pack(P, n, wind(P + np.stack([X * 0, Y * .01, X * 0], 1), n, grid(4, 15)), rgb('2a100e'), np.stack([X, Y], 1), .16, 'head'))
+    for g in (-1, 1) if kind not in (1, 6) else ():  # cejas; el búho y el sapo no llevan
+        x = np.linspace(-1, 1, 9); yy = ey + er[1] * 1.45; px = g * (eye - .01) + x * .062; z = np.array([s.front(a, H[1] + yy) for a in px]) + .020
+        v, n, t, k = tube(np.stack([px, H[1] + yy + .018 * (1 - x * x), z], 1), .0065 * np.sqrt(np.clip(1.08 - x * x, .02, 1)), 6); hard.append(pack(v, n, t, fur * .70, np.stack([(k * 2 - 1) * g, np.zeros(len(v))], 1), .18, 'head'))
     for q in [hair] + hard: q['v'] = H2 + (q['v'] - H) * K
     e = V(*ear) if ear else V(.3, .3, 0)
     return hair, hard, [tuple(H2 + e * V(g, 1, 1) * K) for g in (-1, 1)]
@@ -238,14 +238,25 @@ def trunk_w(v):
     return [('chest', ch), ('spine', sp), ('hips', low * (1 - s)), ('skirt', low * s - low * f), ('leg0', low * f * (1 - side)), ('leg1', low * f * side)]
 def coat_r(y, a):
     low = np.clip((.735 - y) / .30, 0, 1); up = np.clip((y - .74) / .36, 0, 1)
-    return .270 + .190 * low ** 1.15 - .075 * up ** 1.5 + .022 * np.exp(-((y - .90) / .10) ** 2) + low * (.028 * np.cos(a * 11 + 1.2 * np.sin(a * 2)) + .010 * np.cos(a * 23)) - .016 * np.exp(-((y - .735) / .04) ** 2)
+    return .270 + .190 * low ** 1.15 - .075 * up ** 1.5 + .022 * np.exp(-((y - .90) / .10) ** 2) + low * .026 * np.cos(a * 9 + .9 * np.sin(a * 2)) - .016 * np.exp(-((y - .735) / .04) ** 2)
+def skirt_grid(cs, rs, base=0):
+    """Triángulos de la túnica (81 columnas, 17 filas y 5 de forro) salteando columnas y filas."""
+    c = np.arange(0, 81 - cs, cs); t = []
+    def rows(top, seq, back):
+        for a, b in zip(seq[:-1], seq[1:]):
+            A, B = top + a * 81 + c, top + b * 81 + c; q = np.concatenate([np.stack([A, B, A + cs], 1), np.stack([A + cs, B, B + cs], 1)]); t.append(q[:, ::-1] if back else q)
+    rows(0, list(range(0, 17, rs)), True); rows(17 * 81, list(range(0, 5, rs)), False)
+    A, B = 16 * 81 + c, 21 * 81 + c; t.append(np.concatenate([np.stack([A, A + cs, B], 1), np.stack([A + cs, B + cs, B], 1)])); return np.concatenate(t) + base
 def body():
-    ps = []; a = np.linspace(0, 2 * np.pi, 67); hem = lambda x: .440 + .014 * np.cos(x * 11)
+    ps = []; a = np.linspace(0, 2 * np.pi, 81); hem = lambda x: .440 + .008 * np.cos(x * 9)
     rows = []  # túnica: por fuera de arriba abajo y vuelve por dentro
     for y in np.linspace(1.12, .44, 17): yy = np.maximum(y, 0) + (hem(a) - .44) * np.clip((.72 - y) / .28, 0, 1); r = coat_r(yy, a); rows.append(np.stack([np.sin(a) * r, yy, np.cos(a) * r * .94], 1))
-    for d, k in ((-.012, .97), (.10, .90)): yy = hem(a) + d; r = coat_r(np.maximum(hem(a), yy), a) * k; rows.append(np.stack([np.sin(a) * r, yy, np.cos(a) * r * .94], 1))
-    v, n, t = sheet(np.array(rows)); out = np.einsum('ij,ij->i', n[:, [0, 2]], v[:, [0, 2]]); inside = np.repeat(np.arange(19) > 17, 67); flip = (out < 0) != inside; n[flip] *= -1
-    ps.append(pack(v, n, wind(v, n, t), WHITE * np.where(inside, .45, 1)[:, None], np.stack([np.where(inside, .118, .134) * sm(.735, .69, v[:, 1]), np.zeros(len(v))], 1), .80, trunk_w(v)))
+    v, n, t = sheet(np.array(rows)); n[np.einsum('ij,ij->i', n[:, [0, 2]], v[:, [0, 2]]) < 0] *= -1; C = 81; m = len(v); lo = v[-5 * C:]; tt = wind(v, n, t)
+    # forro: los mismos vértices del ruedo para adentro; el sombreador los corre apenas. Una tira cierra el borde
+    fl = tt[(tt >= m - 5 * C).all(1)][:, ::-1] + 5 * C; e = np.arange(C - 1); lip = np.concatenate([np.stack([m - C + e, m - C + e + 1, m + 4 * C + e], 1), np.stack([m - C + e + 1, m + 4 * C + e + 1, m + 4 * C + e], 1)])
+    fade = sm(.735, .69, v[:, 1]); V2 = np.concatenate([v, lo]); N2 = np.concatenate([n, -n[-5 * C:]])
+    probe = V2.copy(); probe[m:] -= n[-5 * C:] * .016; lip = wind(probe, np.tile(V(0, -1, 0), (len(V2), 1)), lip)
+    ps.append(pack(V2, N2, np.concatenate([tt, fl, lip]), WHITE * np.repeat([1, .45], [m, 5 * C])[:, None], np.stack([np.concatenate([fade, fade[-5 * C:] + 2]), np.full(m + 5 * C, .144)], 1), .80, trunk_w(V2)))
     b = lambda p: np.maximum(np.abs(np.hypot(p[:, 0], p[:, 2] / .94) - .272) - .016, np.abs(p[:, 1] - .735) - .038) - .010
     v, n, t = mesh(b, (-.38, .66, -.38), (.38, .81, .38), .036); ps.append(pack(v, n, t, rgb('4a2c1a'), 0, .46, [('hips', .5), ('spine', .5)]))
     q = lambda p: np.maximum(np.abs(np.maximum(np.abs(p[:, 0]), np.abs(p[:, 1] - .735)) - .046) - .012, np.abs(p[:, 2] - .288) - .012) - .005
@@ -255,7 +266,7 @@ def body():
         L = V(-.10, -.055, 0, .05, .10, .15, .20, .25, .30, .335); p = sh + d * L[:, None]; r = V(.066, .106, .118, .114, .108, .106, .110, .120, .134, .146)
         v, n, t, k = tube(p, r, 14, lambda i, x: .05 * np.sin(x * 3 + i * 17) * i, close=(True, False)); l = (v - sh) @ d; fo = sm(.15, .25, l); at = 1 - sm(-.06, .05, l)
         W = [(f'arm{i}', (1 - fo) * (1 - at)), (f'fore{i}', fo), ('chest', at)]; ps.append(pack(v, n, t, WHITE * .97, 0, .80, W))
-        v, n, t, k = tube(np.array([sh + d * .31, sh + d * .336]), V(.138, .07), 14, close=(False, False)); ps.append(pack(v, n, t, WHITE * .3, 0, .80, f'fore{i}'))
+        v, n, t, k = tube(np.array([sh + d * .31, sh + d * .336]), V(.138, .07), 14, close=(False, False)); ps.append(pack(v, n, t, WHITE * .5, 0, .80, f'fore{i}'))
         # pierna: pantalón que se arruga en la rodilla y entra en la bota
         th, kn, an = V(*REST[f'leg{i}']), V(*REST[f'shin{i}']), V(*REST[f'foot{i}']); Y = np.array([.70, .66, .60, .54, .48, .43, .395, .365, .335, .30, .26, .22]); p = np.stack([np.interp(-Y, [-th[1], -kn[1], -an[1]], [th[0], kn[0], an[0]]), Y, np.interp(-Y, [-th[1], -kn[1], -an[1]], [0, .012, .0])], 1)
         r = V(.095, .112, .114, .108, .101, .097, .096, .097, .094, .092, .090, .080); v, n, t, k = tube(p, r, 14, lambda i, x: .035 * np.sin(i * 34 + x) * i, close=(True, False)); s_ = 1 - sm(.31, .42, v[:, 1]); ps.append(pack(v, n, t, rgb('75665a'), 0, .82, [(f'leg{i}', 1 - s_), (f'shin{i}', s_)]))
@@ -291,13 +302,14 @@ def paw(i):
     lo = np.minimum(sh, ha + d * .2) - .16; v, n, t = mesh(s.at, lo, np.maximum(sh, ha + d * .2) + .16, .030); keep = (((v - sh) @ d)[t] > .28).any(1); use = np.unique(t[keep]); new = np.full(len(v), -1); new[use] = np.arange(len(use)); v, n, t = v[use], n[use], new[t[keep]]
     _, c, L = s.at(v, True); L = L * sm(.30, .37, (v - sh) @ d); k = sm(.355, .425, (v - sh) @ d); return pack(v, n, t, WHITE, np.stack([np.clip(L, .1, 2), np.zeros(len(v))], 1), .90, [(f'fore{i}', 1 - k), (f'hand{i}', k)])
 
-def dump(name, parts, bones):
-    head = []; blob = b''
+def dump(name, parts, bones, robe):
+    head = []; blob = b''; at = sum(len(parts[i][1]['v']) for i in range(len(parts) - 1)) + robe
+    grids = [skirt_grid(c, r, at).ravel().tolist() for c, r in ((1, 1), (2, 2), (4, 4))]  # la túnica se simplifica a mano: el simplificador automático le muerde el ruedo
     for key, m in parts:
         head.append([key, len(m['v']), len(m['t'])])
         for q in ('v', 'n', 'c', 'uv', 'uv2', 'b', 'w'): blob += np.asarray(m[q], '<f4').tobytes()
         blob += np.asarray(m['t'], '<i4').tobytes()
-    open(f'{out}/{name}.json', 'w').write(json.dumps({'parts': head, 'rest': [list(map(float, q)) for q in bones]})); open(f'{out}/{name}.bin', 'wb').write(blob); print(name, head)
+    open(f'{out}/{name}.json', 'w').write(json.dumps({'parts': head, 'rest': [list(map(float, q)) for q in bones], 'robe': grids, 'robe_at': [at, at + 22 * 81]})); open(f'{out}/{name}.bin', 'wb').write(blob); print(name, head)
 
 if __name__ == '__main__':
     out = sys.argv[1]; common = body(); hands = [paw(0), paw(1)]
@@ -308,4 +320,4 @@ if __name__ == '__main__':
         for h in hands: h = dict(h); c = h['c'].copy(); c[:, :3] = rgb(FUR[k]) * (.96 if k != 3 else 1); h['c'] = c; fur.append(h)
         if k == 6: fur = [hair] + [dict(q, uv=np.tile([.16, 0.0], (len(q['v']), 1))) for q in fur[1:]]
         if tl: fur.append(tl)
-        dump(f'hero_{k}', [('hair', join(fur)), ('hard', join(hard + common))], [rest[b] for b in BONES])
+        dump(f'hero_{k}', [('hair', join(fur)), ('hard', join(hard + common))], [rest[b] for b in BONES], sum(len(q['v']) for q in hard))
