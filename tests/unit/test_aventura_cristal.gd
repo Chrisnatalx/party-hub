@@ -1,6 +1,5 @@
 ## Tests de los cristales y de lo que se toca: mallas sanas, reacción sin saltos y cada misión
-## dibujándose con sus objetos nuevos. (Que compile en la placa se mira con las fotos: sin
-## pantalla el motor no arma los shaders.)
+## dibujándose con sus objetos nuevos.
 extends TestCase
 
 const Aventura := preload("res://games/aventura/aventura.gd")
@@ -32,6 +31,13 @@ func test_los_cristales_son_mallas_sanas_y_livianas() -> void:
 			assert_true(v[i].is_finite() and absf(n[i].length() - 1.0) < 0.02)
 		for i in range(0, idx.size(), 3):  # todas las caras miran para el lado de su normal
 			assert_true((v[idx[i + 1]] - v[idx[i]]).cross(v[idx[i + 2]] - v[idx[i]]).dot(n[idx[i]]) <= 0.0001)
+
+## Un shader que no compila se queda sin parámetros (y el corredor lo marca como error).
+func test_todos_los_shaders_compilan() -> void:
+	for f in ["crystal", "crystal_touch", "crystal_clear", "crystal_ice", "relic"]:
+		var s: Shader = load("res://games/aventura/cristal/%s.gdshader" % f)
+		assert_true(s.get_shader_uniform_list().size() > 5, f)
+	assert_true(AuroraModels.ice().shader.get_shader_uniform_list().size() > 5)
 
 func test_el_cristal_nuevo_ocupa_lo_mismo_que_el_viejo() -> void:
 	var b := CrystalKit.hero(Color.CYAN).get_aabb()
@@ -125,9 +131,9 @@ func test_de_a_dos_es_siempre_violeta() -> void:
 	live.pair(n, false, Color.GREEN)
 	assert_eq(live.things[n].ring.modulate, Color.GREEN)
 
-## Cada misión de los cuatro capítulos: se arma, se juega sola un rato y nada queda torcido.
+## Cada misión de los seis capítulos: se arma, se juega sola un rato y nada queda torcido.
 func test_cada_mision_se_dibuja_con_lo_nuevo() -> void:
-	for chapter in [0, 1, 2, 4]:
+	for chapter in 6:
 		for step in 8:
 			var g = Aventura.new()
 			g.saved.path = "user://test_cristal.json"
@@ -140,14 +146,14 @@ func test_cada_mision_se_dibuja_con_lo_nuevo() -> void:
 			g._from = {"chapter": chapter, "step": step, "stars": []}
 			g.begin({1: 0, 2: 1})
 			g._play()
-			assert_true(g.view.live is Touchy)
+			assert_true(chapter in [3, 5] or g.view.live is Touchy)
 			for h in g.sim.heroes:
 				h.auto = true
 			for i in 150:
 				g._physics_process(1.0 / 60.0)
 				if i % 5 == 0:
 					g._process([0.016, 0.05, 0.12][i % 3])
-			for n in g.view.live.things:
+			for n in g.view.live.things if "live" in g.view else {}:
 				assert_true(not is_instance_valid(n) or n.transform.is_finite(), "capítulo %d misión %d" % [chapter + 1, step + 1])
 			g.saved.clear()
 			g.free()
