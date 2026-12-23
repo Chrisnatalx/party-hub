@@ -71,6 +71,20 @@ static func _ring(k: MeshKit, at: Vector3, x: Vector3, y: Vector3, r: float, fat
 	k.tube(RaceProps.arc(at, x, y, r, 0, TAU, segs), fat, sides)
 
 ## Una valva acanalada, con bandas de crecimiento y borde festoneado. Bisagra en el origen, abre hacia +Z.
+## Gemas chicas talladas en la misma superficie que su engarce: no suman dibujos.
+## Cada una: [lugar, hacia dónde, radio, largo, color, dos puntas]
+static func jewels(k: MeshKit, list: Array) -> void:
+	var was := k.xf
+	for q in list:
+		var y: Vector3 = (q[1] as Vector3).normalized()
+		var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+		k.xf = was * Transform3D(Basis(x, y, x.cross(y)), q[0])
+		k.paint(q[4], 0.07, 0.0, 0.38)
+		var r: float = q[2]
+		var h: float = q[3]
+		prism(k, [Vector2(0.0 if q[5] else r * 0.8, 0.0), Vector2(r, h * 0.32), Vector2(r * 0.9, h * 0.62), Vector2(0, h)], 6)
+	k.xf = was
+
 static func valve(k: MeshKit, up: float, r: float, tall: float, tone: Color, inner: Color, glow := 0.0, ribs := 11, fine := 1.0) -> void:
 	var nt := int(10 * fine)
 	var na := ribs * (4 if fine > 0.8 else 3)
@@ -133,8 +147,8 @@ static func star() -> Mesh:
 			var q := Vector3(cos(b), sin(b), 0) * (0.27 if i % 2 == 0 else 0.58)
 			k.paint(GOLD, 0.3, 0.6, 0.40)
 			k.quad(p + Vector3(0, 0, 0.05), q + Vector3(0, 0, 0.05), q - Vector3(0, 0, 0.05), p - Vector3(0, 0, 0.05), (p + q).normalized())
-		var out := k.commit(CrystalKit.relic("valle")) as ArrayMesh
-		return CrystalKit.set_into(out, [[Vector3(0, 0, -0.30), Vector3.BACK, 0.13, 0.60, Color("fff0b0"), true]]))
+		jewels(k, [[Vector3(0, 0, -0.30), Vector3.BACK, 0.13, 0.60, Color("fff0b0"), true]])
+		return k.commit(CrystalKit.relic("valle")))
 
 ## Marca de "acá, de a dos": dos medias lunas de piedra con vidrio violeta y un par de huellas a cada lado.
 static func duo() -> Mesh:
@@ -286,7 +300,8 @@ static func pad(i: int) -> Mesh:
 		for q in 10:
 			var a := q * 2.4
 			k.ball(Vector3(cos(a) * 0.32, 0.46 + 0.03 * (q % 3), sin(a) * 0.32), Vector3.ONE * 0.055, 6, 4)
-		return CrystalKit.set_into(k.commit(CrystalKit.relic("valle")), [[Vector3(0, 0.18, 0), Vector3.UP, 0.20, 0.56, c.lerp(Color.WHITE, 0.15), true]]))
+		jewels(k, [[Vector3(0, 0.18, 0), Vector3.UP, 0.20, 0.56, c.lerp(Color.WHITE, 0.15), true]])
+		return k.commit(CrystalKit.relic("valle")))
 
 ## Aro del vuelo: metal dorado con facetas y piedras de cristal engarzadas.
 static func hoop() -> Mesh:
@@ -302,7 +317,8 @@ static func hoop() -> Mesh:
 			var d := Vector3(cos(a), sin(a), 0)
 			k.paint(GOLD, 0.3, 0.9, 0.12).lathe_at(d * 3.36, d, [Vector2(0.26, -0.1), Vector2(0.24, 0.10), Vector2(0.17, 0.16)], 8)
 			tips.append([d * 3.42, d, 0.19, 0.72 if i % 2 == 0 else 0.46, Color("7de8ff") if i % 2 == 0 else Color("fff0a0"), true])
-		return CrystalKit.set_into(k.commit(CrystalKit.relic("valle")), tips))
+		jewels(k, tips)
+		return k.commit(CrystalKit.relic("valle")))
 
 # ---------------------------------------------------------------- capítulo 2
 
@@ -391,7 +407,8 @@ static func wheel(sister: bool) -> Mesh:
 		k.paint(lamp, 0.15, 0.0, 0.7)
 		if sister:
 			_ring(k, Vector3(0, 1.74, 0), Vector3.RIGHT, Vector3.BACK, 3.0, 0.085, 48, 6)
-		return CrystalKit.set_into(k.commit(CrystalKit.relic("mar")), [[Vector3(0, 1.95, 0), Vector3.UP, 0.30, 0.85, lamp, true]]))
+		jewels(k, [[Vector3(0, 1.95, 0), Vector3.UP, 0.30, 0.85, lamp, true]])
+		return k.commit(CrystalKit.relic("mar")))
 
 ## Aro de nácar: coral claro con perlas.
 static func pearl_hoop() -> Mesh:
@@ -443,7 +460,8 @@ static func piece() -> Mesh:
 			var a := lerpf(-0.25, 0.25, j / 4.0)
 			k.tube([at.call(Vector2(3.62, 0.24), a), at.call(Vector2(3.95, 0.25), a)], [0.05, 0.012], 4)
 		k.paint(Color("a87a2c"), 0.35, 0.9).lathe_at(Vector3(0, 0.20, 0.0), Vector3.UP, [Vector2(0.46, 0.0), Vector2(0.44, 0.09), Vector2(0.34, 0.11)], 14)
-		return CrystalKit.set_into(k.commit(CrystalKit.relic("arena")), [[Vector3(0, -0.02, 0.0), Vector3.UP, 0.34, 0.56, TURQ, true], [Vector3(-0.60, 0.05, 0.42), Vector3.UP, 0.13, 0.34, TURQ, true], [Vector3(0.60, 0.05, 0.42), Vector3.UP, 0.13, 0.34, TURQ, true]]))
+		jewels(k, [[Vector3(0, -0.02, 0.0), Vector3.UP, 0.34, 0.56, TURQ, true], [Vector3(-0.60, 0.05, 0.42), Vector3.UP, 0.13, 0.34, TURQ, true], [Vector3(0.60, 0.05, 0.42), Vector3.UP, 0.13, 0.34, TURQ, true]])
+		return k.commit(CrystalKit.relic("arena")))
 
 ## Montículo: arena removida, y asoma el canto de una pieza de oro.
 static func mound() -> Mesh:
@@ -465,7 +483,8 @@ static func mound() -> Mesh:
 		k.xf = Transform3D(Basis(Vector3(0.4, 0, 1).normalized(), 0.5) * Basis(Vector3.UP, 0.6), Vector3(0.05, 0.40, 0.05))
 		k.box(Vector3(0, 0.10, 0), Vector3(0.62, 0.42, 0.10))
 		k.xf = Transform3D.IDENTITY
-		return CrystalKit.set_into(k.commit(CrystalKit.relic_wild("arena")), [[Vector3(0.10, 0.34, 0.22), Vector3(-0.35, 1, 0.5), 0.12, 0.42, TURQ, true]]))
+		jewels(k, [[Vector3(0.10, 0.34, 0.22), Vector3(-0.35, 1, 0.5), 0.12, 0.42, TURQ, true]])
+		return k.commit(CrystalKit.relic_wild("arena")))
 
 ## Pedestal tallado en gradas: lo comparten la lente, la flor y las bases de los espejos.
 static func _pedestal(k: MeshKit, r: float, top: float, stone := SAND) -> void:
@@ -522,12 +541,12 @@ static func mirror_face() -> Mesh:
 	return _once("mirrorface", func():
 		var k := MeshKit.new()
 		var c := Vector3(0, 1.9, 0)
-		k.paint(GOLD, 0.26, 0.9, 0.06)
-		_ring(k, c, Vector3.RIGHT, Vector3.UP, 1.13, 0.12, 40, 7)
+		k.paint(GOLD.lightened(0.1), 0.26, 0.7, 0.30)
+		_ring(k, c, Vector3.RIGHT, Vector3.UP, 1.13, 0.12, 32, 6)
 		k.paint(Color("fff0b4"), 0.24, 0.8, 0.18)
 		for sg in [-1.0, 1.0]:
-			_ring(k, c + Vector3(0, 0, 0.07 * sg), Vector3.RIGHT, Vector3.UP, 1.06, 0.03, 40, 4)
-		k.paint(GOLD, 0.26, 0.9, 0.06)
+			_ring(k, c + Vector3(0, 0, 0.07 * sg), Vector3.RIGHT, Vector3.UP, 1.06, 0.03, 32, 3)
+		k.paint(GOLD.lightened(0.1), 0.26, 0.7, 0.30)
 		for i in 16:  # rayos chatos, uno largo y uno corto
 			var a := TAU * i / 16.0
 			var d := Vector3(cos(a), sin(a), 0)
@@ -541,15 +560,15 @@ static func mirror_face() -> Mesh:
 					k.vert(ridge, Vector3(0, 0, sg) + s.normalized() * h * 0.6)
 					k.tri(o, o + 1, o + 2)
 		k.paint(GOLD.darkened(0.12), 0.3, 0.9).lathe_at(Vector3(0, 0.62, 0), Vector3.UP, [Vector2(0.30, 0), Vector2(0.16, 0.10), Vector2(0.12, 0.26), Vector2(0.22, 0.36)], 10)
-		var glass := MeshKit.new()
+		k.paint(Color("dfe8f4"), 0.08, 2.0)  # 2 = vidrio espejado
 		for sg in [-1.0, 1.0]:
-			var o := glass.vert(c + Vector3(0, 0, sg * 0.035), Vector3(0, 0, sg), Vector2.ZERO)
-			for i in 41:
-				var a := TAU * i / 40.0
-				glass.vert(c + Vector3(cos(a), sin(a), 0) * 1.07 + Vector3(0, 0, sg * 0.03), Vector3(0, 0, sg), Vector2(cos(a), sin(a)))
-			for i in 40:
-				glass.tri(o, o + 1 + i, o + 2 + i)
-		return CrystalKit.with_tangents(glass, CrystalKit.mirror(), k.commit(CrystalKit.relic("arena"))))
+			var o := k.vert(c + Vector3(0, 0, sg * 0.035), Vector3(0, 0, sg))
+			for i in 33:
+				var a := TAU * i / 32.0
+				k.vert(c + Vector3(cos(a), sin(a), 0) * 1.07 + Vector3(0, 0, sg * 0.03), Vector3(0, 0, sg))
+			for i in 32:
+				k.tri(o, o + 1 + i, o + 2 + i)
+		return k.commit(CrystalKit.relic("arena")))
 
 ## Bloque para empujar o treparse: sillar tallado con guarda dorada y signos.
 static func block() -> Mesh:
@@ -632,7 +651,8 @@ static func dial() -> Mesh:
 		prism(k, [Vector2(0.52, 0.0), Vector2(0.36, 0.55), Vector2(0.15, 3.3), Vector2(0.20, 3.38), Vector2(0.10, 3.50)], 6)
 		k.xf = Transform3D.IDENTITY
 		var up := Vector3(0, 1, -0.35).normalized()
-		return CrystalKit.set_into(k.commit(CrystalKit.relic_wild("arena")), [[Vector3(0, 0.2, 0) + up * 3.36, up, 0.20, 0.85, Color("ffcf5a"), true]]))
+		jewels(k, [[Vector3(0, 0.2, 0) + up * 3.36, up, 0.20, 0.85, Color("ffcf5a"), true]])
+		return k.commit(CrystalKit.relic_wild("arena")))
 
 ## Aro de la bajada: oro viejo con puntas de cristal turquesa.
 static func sun_hoop() -> Mesh:
@@ -648,7 +668,8 @@ static func sun_hoop() -> Mesh:
 			var d := Vector3(cos(a), sin(a), 0)
 			k.paint(GOLD, 0.3, 0.9, 0.10).lathe_at(d * 3.36, d, [Vector2(0.22, -0.1), Vector2(0.23, 0.08), Vector2(0.16, 0.15)], 7)
 			tips.append([d * 3.40, d, 0.17, 0.80 if i % 2 == 0 else 0.52, Color("3fe8d8") if i % 2 == 0 else Color("ffdc80"), false])
-		return CrystalKit.set_into(k.commit(CrystalKit.relic("arena")), tips))
+		jewels(k, tips)
+		return k.commit(CrystalKit.relic("arena")))
 
 ## Aguijón: el corazón de cristal que hay que tocar. Racimo rosa engarzado en garras de oro, con la punta hacia +Z.
 static func stinger() -> Mesh:

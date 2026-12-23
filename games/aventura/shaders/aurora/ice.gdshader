@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "aurora.gdshaderinc"
+#include "../../cristal/retreat.gdshaderinc"
 uniform float snow = 0.4;
 uniform float inner = 1.0; // cuánta luz lleva adentro
 uniform vec3 through = vec3(0.10, 0.45, 0.70); // color de la luz que lo cruza
@@ -18,9 +19,11 @@ void vertex() {
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	o = mix(VERTEX, w, worldly);
 	on = mix(NORMAL, wn, worldly);
+	VERTEX -= (inverse(MODEL_MATRIX) * vec4(0.0, sunk(MODEL_MATRIX), 0.0, 0.0)).xyz;
 }
 void fragment() {
-	if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y) || covers(w, CAMERA_POSITION_WORLD, FRAGCOORD.xy)
+	if (retreat.y > 0.0) { // se hunde entero: no hace falta agujerearlo
+	} else if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y) || covers(w, CAMERA_POSITION_WORLD, FRAGCOORD.xy)
 			|| fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < gone) {
 		discard;
 	}

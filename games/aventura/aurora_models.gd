@@ -37,8 +37,12 @@ static func needles() -> ShaderMaterial:
 	return _once("m_fir", func(): return shader("fir", {"c_tex": _own("fir_c"), "n_tex": _own("fir_n")}))
 
 ## `fixed`: las grietas quedan quietas en el mundo; si no, viajan con el objeto.
-static func ice(cap := 0.4, inner := 1.0, fixed := true, through := Color(0.10, 0.45, 0.70)) -> ShaderMaterial:
-	return _once("m_ice_%s_%s_%s_%s" % [cap, inner, fixed, through.to_html()], func(): return shader("ice", {"snow": cap, "inner": inner, "worldly": 1.0 if fixed else 0.0, "through": Vector3(through.r, through.g, through.b)}))
+## `sinks`: radio, alto y sentido (1 piso, -1 techo) de lo que se hunde al tapar a alguien (ver retreat.gdshaderinc).
+static func ice(cap := 0.4, inner := 1.0, fixed := true, through := Color(0.10, 0.45, 0.70), sinks := Vector3.ZERO) -> ShaderMaterial:
+	return _once("m_ice_%s_%s_%s_%s_%s" % [cap, inner, fixed, through.to_html(), sinks], func(): return shader("ice", {"retreat": sinks, "snow": cap, "inner": inner, "worldly": 1.0 if fixed else 0.0, "through": Vector3(through.r, through.g, through.b)}))
+
+static func needle() -> ShaderMaterial: return ice(0.0, 3.4, true, Color(0.10, 0.45, 0.70), Vector3(1.5, 5.4, 1.0))
+static func hanging() -> ShaderMaterial: return ice(0.1, 2.3, true, Color(0.10, 0.45, 0.70), Vector3(2.4, 3.4, -1.0))
 
 static func prop(cap := 0.6) -> ShaderMaterial:
 	return _once("m_prop_%s" % cap, func(): return shader("prop", {"snow": cap, "g_c": CineKit.tex("bark_c"), "g_n": CineKit.tex("bark_n")}))
@@ -53,7 +57,7 @@ static func flame() -> ShaderMaterial:
 ## Todos los que se despiertan con la magia.
 static func waking() -> Array:
 	return [snow(), needles(), solid("bark", 0.55, Color(0.62, 0.60, 0.62), 1.0), solid("rocks_a", 0.95, Color(1.25, 1.35, 1.55)), solid("rocks_b", 0.85, Color(1.1, 1.2, 1.35)), solid("log", 0.6, Color(0.72, 0.68, 0.66)),
-		ice(), ice(0.1, 2.3), ice(0.0, 3.4), ice(0.0, 2.2), ice(0.05, 2.4, false), ice(0.30, 1.7, false, Color(0.16, 0.50, 0.78)), post(), ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80)), prop(), prop(0.0)]
+		ice(), ice(0.1, 2.3), ice(0.0, 3.4), ice(0.0, 2.2), ice(0.05, 2.4, false), ice(0.30, 1.7, false, Color(0.16, 0.50, 0.78)), post(), ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80)), prop(), prop(0.0), needle(), hanging(), CrystalKit.ice()]
 
 static func pelt(level: int, hip: float, long_: float) -> ShaderMaterial:
 	return _once("m_pelt%d_%s" % [level, hip], func():
@@ -246,16 +250,7 @@ static func icicles(k: MeshKit, a: Vector3, b: Vector3, many: int, long: float, 
 		k.paint(ICE, 0.12).lathe_at(p, Vector3.DOWN, [Vector2(0.055, -0.03), Vector2(0.045, l * 0.3), Vector2(0.02, l * 0.75), Vector2(0, l)], 5)
 
 static func shards(v: int) -> Mesh:
-	return _once("shards%d" % v, func():
-		var k := MeshKit.new()
-		var r := RandomNumberGenerator.new()
-		r.seed = 40 + v
-		for i in 7:
-			var a := i * 2.4 + v
-			var out := 0.0 if i == 0 else r.randf_range(0.35, 0.85)
-			k.paint([ICE, Color("9fd4ff"), Color("d4ecff")][i % 3])
-			shard(k, Vector3(cos(a) * out, -0.3, sin(a) * out), Vector3(cos(a) * out * 0.7, 1.0, sin(a) * out * 0.7), r.randf_range(0.22, 0.42) * (1.4 if i == 0 else 1.0), r.randf_range(1.2, 2.4) * (1.7 if i == 0 else 1.0), 6, r.randf() * 3.0)
-		return k.commit(ice(0.1, 2.3)))
+	return CrystalKit.cluster(v, [ICE, Color("9fd4ff"), Color("c9b8ff"), Color("8fe6f2")], 1.25, 3.7, 8, CrystalKit.ice())
 
 ## Estalagmita de la cueva: agua que se heló gota a gota, en capas, con luz adentro. Termina en
 ## punta y a la vista: de piso a techo, y con la cámara alta, parecía el tronco de un árbol.
@@ -286,7 +281,7 @@ static func stalagmite(v: int) -> Mesh:
 				rs.append(ring)
 			k.paint(tone, 0.2, 0.0, 0.05 if q == 0 else 0.02)
 			k.rings(rs)
-		return k.commit(ice(0.0, 3.4)))
+		return k.commit(needle()))
 
 ## Cortina de carámbanos que cruza la cueva entre sala y sala: tubos de órgano que bajan del
 ## techo y dejan un arco en el medio. Cierra el cuadro y deja pasar la luz de atrás.
@@ -645,7 +640,7 @@ static func ceiling_spikes(v: int) -> Mesh:
 			var a := i * 2.4
 			k.paint(Color("b8e4ff"))
 			shard(k, Vector3(cos(a) * 0.3 * i, 0.4, sin(a) * 0.3 * i), Vector3(r.randf_range(-0.1, 0.1), -1, r.randf_range(-0.1, 0.1)), r.randf_range(0.14, 0.42), r.randf_range(1.0, 3.4), 6, a)
-		return k.commit(ice(0.1, 2.3)))
+		return k.commit(hanging()))
 
 ## Pared de hielo que cierra el paso hasta terminar la misión.
 static func wall(v: int) -> Mesh:
@@ -1058,11 +1053,4 @@ static func plate(i: int, j: int) -> Mesh:
 
 ## El cristal que late en el pecho.
 static func core() -> Mesh:
-	return _once("core", func():
-		var k := MeshKit.new()
-		k.paint(Color("ff7ad8"), 0.15, 0.0, 0.8)
-		for i in 9:
-			var a := TAU * i / 8.0
-			var d := Vector3(0, 0, 1) if i == 8 else Vector3(cos(a), sin(a), 0.55)
-			shard(k, d * 0.12, d, 0.26, 0.85 if i == 8 else 0.62, 6, i)
-		return k.commit(prop(0.0)))
+	return CrystalKit.burst(Color("ff6fd0"), 0.92)

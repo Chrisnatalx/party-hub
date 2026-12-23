@@ -4,9 +4,14 @@
 //   UV = (a lo ancho de la cara, media cara) · UV2 = (hasta el filo de arriba, para qué lado dobla)
 //   COLOR = tinte y azar · CUSTOM0 = lugar dentro de la punta y su largo (< 0 = roca madre) · CUSTOM1 = giro
 // TOUCH = se toca (reacciona) · CLEAR = además deja ver de verdad lo que tiene detrás.
+#ifdef ICE
+#include "../shaders/aurora/aurora.gdshaderinc"
+#include "retreat.gdshaderinc"
+#else
 #include "../shaders/vida.gdshaderinc"
 #include "../shaders/detalle.gdshaderinc"
 uniform float focus_depth = 0.0;
+#endif
 uniform float wakes = 1.0;      // 0 = siempre despierto
 uniform float warm = 0.0;       // piso de luz: encendido nunca se ve marrón
 uniform float heart = 0.6;      // cuánta luz lleva adentro
@@ -44,6 +49,9 @@ void vertex() {
 	q = CUSTOM0.xyz;
 	tall = CUSTOM0.w;
 	eye = turned(back, (inv * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX);
+	#ifdef ICE
+	VERTEX -= (inv * vec4(0.0, sunk(MODEL_MATRIX), 0.0, 0.0)).xyz;
+	#endif
 	up_l = turned(back, normalize((inv * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
 	sun_l = turned(back, normalize((inv * vec4(sun_dir, 0.0)).xyz));
 	face_l = turned(back, NORMAL);
@@ -59,13 +67,20 @@ vec3 around(vec3 d) {
 }
 
 void fragment() {
-	#ifndef TOUCH
+	#if !defined(TOUCH) && !defined(ICE)
 	if (focus_depth > 0.5 && see_through(SCREEN_UV, FRAGCOORD.xy, -VERTEX.z, focus_depth)) {
 		discard;
 	}
 	#endif
+	#ifdef ICE
+	float life = wake_at(wpos);
+	#else
 	float life = mix(1.0, life_at(wpos), wakes);
+	#endif
 	vec3 tint = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2));
+	#ifdef ICE
+	tint = mix(tint * vec3(0.35, 0.75, 1.0), vec3(0.04, 0.36, 0.72), 0.45); // el hielo se come el rojo
+	#endif
 	float luck = COLOR.a;
 	float wave = 0.0;
 	if (ripple.w >= 0.0) {
@@ -77,7 +92,15 @@ void fragment() {
 		float b = texture(noise_tex, wpos.xy * 0.83 + wpos.z * 0.61).r;
 		vec3 rock = mix(vec3(0.045, 0.043, 0.060), vec3(0.24, 0.215, 0.22), a * 0.5 + b * 0.5) * mix(0.55, 1.15, smoothstep(-0.2, 0.7, q.y));
 		rock += tint * 0.10 * smoothstep(0.62, 0.75, b);
-		ALBEDO = mix(asleep(rock), rock, life);
+		#ifdef ICE
+		rock = mix(vec3(0.42, 0.58, 0.74), vec3(0.86, 0.92, 1.0), smoothstep(0.1, 0.8, q.y + b * 0.4)); // nieve amontonada
+		ALBEDO = mood_of(rock, life);
+		#else
+		if (moonlit > 2.5) {
+			rock = rock * vec3(2.6, 1.7, 1.05) + vec3(0.07, 0.035, 0.015); // en las dunas, arenisca
+		}
+		ALBEDO = mix(asleep(rock * 1.4), rock, life);
+		#endif
 		NORMAL = normalize(NORMAL + (vec3(a, b, texture(noise_tex, wpos.zy * 0.7).r) - 0.5) * 1.3);
 		ROUGHNESS = mix(0.95, 0.55, smoothstep(0.55, 0.75, b));
 		EMISSION = tint * heart * 0.10 * smoothstep(0.0, 0.9, q.y) * life + tint * wave * 0.25;
@@ -129,22 +152,22 @@ void fragment() {
 		}
 		t = min(t, 4.0);
 		vec3 e = q + d * t;
-		float whole = smoothstep(0.62, 0.80, dot(d, m)); // de frente deja pasar; de costado rebota
+		float through_ = smoothstep(0.62, 0.80, dot(d, m)); // de frente deja pasar; de costado rebota
 		vec3 bounce = reflect(d, m);
 		vec3 split = (m - d * dot(m, d)) * 0.085; // cada color sale por un lado apenas distinto
 		vec3 seen;
-		seen.r = mix(around(bounce - split).r, around(d - split).r, whole);
-		seen.g = mix(around(bounce).g, around(d).g, whole);
-		seen.b = mix(around(bounce + split).b, around(d + split).b, whole);
+		seen.r = mix(around(bounce - split).r, around(d - split).r, through_);
+		seen.g = mix(around(bounce).g, around(d).g, through_);
+		seen.b = mix(around(bounce + split).b, around(d + split).b, through_);
 		#ifdef CLEAR
 		{ // lo que hay detrás, corrido por la cara de adelante y la de atrás
-			vec3 bent = NORMAL - (VIEW_MATRIX * vec4(0.0, 0.25, 0.0, 0.0)).xyz * whole;
+			vec3 bent = NORMAL - (VIEW_MATRIX * vec4(0.0, 0.25, 0.0, 0.0)).xyz * through_;
 			vec2 off = vec2(-bent.x, bent.y) * vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.0) * clamp(1.1 / -VERTEX.z, 0.01, 0.22);
 			vec3 back;
 			back.r = textureLod(screen_tex, clamp(SCREEN_UV + off * 0.90, 0.002, 0.998), 1.5).r;
 			back.g = textureLod(screen_tex, clamp(SCREEN_UV + off, 0.002, 0.998), 1.5).g;
 			back.b = textureLod(screen_tex, clamp(SCREEN_UV + off * 1.12, 0.002, 0.998), 1.5).b;
-			seen = mix(seen, min(back, vec3(3.0)) * 1.25, 0.25 + 0.45 * whole);
+			seen = mix(seen, min(back, vec3(3.0)) * 1.25, 0.25 + 0.45 * through_);
 		}
 		#endif
 		// vetas, velos y burbujas a dos honduras
@@ -183,12 +206,30 @@ void fragment() {
 		body += mix(pure, vec3(1.0), core * core * 0.30) * core * min(lit, 1.3) * 0.85 + pure * (lit * (0.05 + 0.14 * veil) + warm);
 		body += mix(pure, vec3(1.0), 0.5) * max(ea, eb) * (0.10 + 0.20 * lit);              // filo encendido
 		body += mix(pure, ripple_tone, 0.5) * wave * 0.5 + mix(pure, vec3(1.0), 0.5) * flash * (0.35 + core + max(ea, eb));
-		vec3 cold = asleep(tint * 0.5 + 0.10) * (0.45 + 0.9 * dot(seen, vec3(0.33)) + 0.5 * inner);
+		#ifdef ICE
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float cap = smoothstep(0.50, 0.72, nw.y + (n1 - 0.5) * 0.7) * 0.85; // nieve en lo que mira para arriba
+		body = mix(body, vec3(0.05, 0.08, 0.12), cap);
+		body += aurora_on(wpos, nw, life) * (0.25 + 0.5 * max(ea, eb) + 0.3 * veil) * (1.0 - cap);
+		body += vec3(0.05, 0.34, 0.60) * (0.10 + 0.55 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.0) + 0.30 * veil) * (1.0 - cap); // la noche lo cruza
+		vec3 cold = vec3(0.05, 0.25, 0.42)
+		#else
+		vec3 cold = asleep(tint * 0.5 + 0.10)
+		#endif
+		 * (0.45 + 0.9 * dot(seen, vec3(0.33)) + 0.5 * inner);
+		#ifdef ICE
+		body = mix(mix(cold, body, 0.55), body, life);
+		#else
 		body = mix(cold, body, life);
+		#endif
 		float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
 		ALBEDO = mix(tint, vec3(0.7), root * 0.30) * (0.05 + 0.12 * veil + 0.16 * root);
 		ROUGHNESS = clamp(0.05 + 0.10 * n1 + 0.30 * root * veil + 0.2 * px, 0.04, 0.7);
 		SPECULAR = 0.65;
 		EMISSION = body * (1.0 - f * 0.8) + wave_light(life) * wakes;
+		#ifdef ICE
+		ALBEDO = mix(ALBEDO, mood_of(vec3(0.86, 0.92, 1.0), life), cap);
+		ROUGHNESS = mix(ROUGHNESS, 0.75, cap);
+		#endif
 	}
 }

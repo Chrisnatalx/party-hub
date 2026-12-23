@@ -731,7 +731,8 @@ func _draw_boss(dt: float) -> void:
 		var p: Vector3 = _boss.transform * (AuroraModels.CHEST * hip)
 		_core.position = p
 		_core.rotation = Vector3(0, 0, sin(now * 0.7) * 0.3)
-		_core.scale = Vector3.ONE * (1.75 + 0.22 * pow(maxf(0.0, sin(now * 5.0)), 3.0)) * smoothstep(0.0, 0.5, sim.boss_t)
+		_core.scale = Vector3.ONE * (1.80 + 0.14 * pow(maxf(0.0, sin(now * 5.0)), 3.0)) * smoothstep(0.0, 0.5, sim.boss_t)
+		CrystalKit.react(_core, 1.0, smoothstep(0.1, 1.0, sim.boss_t), exp(-5.0 * sim.boss_t))  # se prende de la raíz a la punta al quedar a la vista
 		if _rng.randf() < dt * 26.0:
 			spark(p + _jit(1.0) + Vector3(0, 0, 0.8), Vector3(0, 1.4, 0), 0.2, 0.8, Color("ff9ae0"))
 	var mouth: Vector3 = _boss.transform * (_head.position + _head.basis * (Vector3(0, -0.24, 0.98) * hip))

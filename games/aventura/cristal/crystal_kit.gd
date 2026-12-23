@@ -57,7 +57,10 @@ static func lamp() -> ShaderMaterial: return _mat("crystal_touch", {"wakes": 0.0
 ## Apagado: todavía no se encendió. Deja ver las caras pero no tiene luz adentro.
 static func off() -> ShaderMaterial: return _mat("crystal", {"wakes": 0.0, "heart": 0.05})
 
-static func _all() -> Array: return [wild(), alive(), small(), off(), lamp(), mirror()]
+## Hielo de la montaña: el mismo cristal con nieve arriba y la luz de la aurora. `tall`: alto de la malla.
+static func ice() -> ShaderMaterial: return _mat("crystal_ice", {"heart": 0.55, "retreat": Vector3(1.5, 4.0, 1.0), "sky_tone": Vector3(0.30, 0.52, 0.86), "high_tone": Vector3(0.05, 0.16, 0.42), "ground_tone": Vector3(0.10, 0.22, 0.40), "sun_tone": Vector3(0.45, 0.65, 0.95), "sun_dir": Vector3(-0.41, 0.41, -0.81)})
+
+static func _all() -> Array: return [wild(), alive(), small(), off(), lamp()]
 
 ## Suma los materiales al mundo (ola de color, viento) y les cuenta de qué color es la luz del lugar.
 static func attach(world: AdventureWorld) -> void:
@@ -80,7 +83,10 @@ static func tune(world: AdventureWorld) -> void:
 	for q in ["valle", "mar", "arena"]:
 		if RaceLook._cache.has("crystal_wild_" + q) and not world._mats.has(RaceLook._cache["crystal_wild_" + q]):
 			world._mats.append(RaceLook._cache["crystal_wild_" + q])
-	for m: ShaderMaterial in _all():
+	var all := _all()
+	if RaceLook._cache.has("crystal_relic_arena"):  # los espejos
+		all.append(RaceLook._cache["crystal_relic_arena"])
+	for m: ShaderMaterial in all:
 		m.set_shader_parameter("sky_tone", far * (0.55 + 0.75 * bright) + Vector3.ONE * 0.10 * bright)
 		m.set_shader_parameter("high_tone", far.lerp(Vector3(0.10, 0.22, 0.60), 0.55) * (0.45 + 0.5 * bright))
 		m.set_shader_parameter("ground_tone", far * 0.22 + Vector3(0.05, 0.04, 0.035) * bright)
@@ -251,9 +257,21 @@ static func hero(c: Color, v := 0) -> Mesh:
 			k.point(Vector3(cos(a) * 0.12, 0.10 + 0.05 * (i % 3), sin(a) * 0.12), d, r.randf_range(0.11, 0.21), h, _near(c, r), r)
 		return k.done(alive()))
 
+## Estallido: puntas que salen de un centro hacia el frente (+Z) y los costados.
+static func burst(c: Color, r0 := 0.85) -> Mesh:
+	return _once("burst%s_%.2f" % [c.to_html(), r0], func():
+		var r := _rng(5)
+		var k := Cut.new()
+		k.point(Vector3(0, 0, -0.25) * r0, Vector3(0.05, 0.08, 1), 0.34 * r0, 1.45 * r0, c, r)
+		for i in 10:
+			var a := TAU * i / 10.0 + r.randf_range(-0.12, 0.12)
+			var d := Vector3(cos(a), sin(a), 0.35 if i % 2 == 0 else 0.95)
+			k.point(Vector3(cos(a), sin(a), 0) * 0.10 * r0, d, (0.22 if i % 2 == 0 else 0.17) * r0, r0 * r.randf_range(0.80, 1.05), _near(c, r), r)
+		return k.done(alive()))
+
 ## Racimo del paisaje: puntas de hasta `h` de alto dentro de un radio `r0`, sobre su roca.
 static func cluster(v: int, tones: Array, r0: float, h: float, many := 9, mat: ShaderMaterial = null) -> Mesh:
-	return _once("cluster%d_%.1f_%.1f_%d_%s_%s" % [v, r0, h, many, tones, mat != null], func():
+	return _once("cluster%d_%.1f_%.1f_%d_%s_%d" % [v, r0, h, many, tones, mat.get_instance_id() if mat != null else 0], func():
 		var r := _rng(40 + v)
 		var k := Cut.new()
 		for i in many:
@@ -264,9 +282,9 @@ static func cluster(v: int, tones: Array, r0: float, h: float, many := 9, mat: S
 			var fat := r0 * (0.40 if i == 0 else lerpf(0.30, 0.13, t) * r.randf_range(0.85, 1.2))
 			var lean := Vector3(cos(a), 0, sin(a)) * (0.06 if i == 0 else lerpf(0.22, 0.75, t))
 			k.point(Vector3(cos(a) * out, -0.28 - fat * 0.4, sin(a) * out), lean + Vector3.UP, fat, tall + 0.3, _near(tones[(i + i / 3) % tones.size()], r), r)
-		for i in 5:
-			var a := i * 2.4 + 1.0
-			k.lump(Vector3(cos(a) * r0 * 0.66, -0.12, sin(a) * r0 * 0.66), Vector3(r0 * 0.58, minf(0.60, r0 * 0.40) * r.randf_range(0.7, 1.25), r0 * 0.50), tones[i % tones.size()], r)
+		for i in 3:
+			var a := i * 2.1 + 1.0
+			k.lump(Vector3(cos(a) * r0 * 0.58, -0.12, sin(a) * r0 * 0.58), Vector3(r0 * 0.72, minf(0.60, r0 * 0.40) * r.randf_range(0.7, 1.25), r0 * 0.62), tones[i % tones.size()], r)
 		return k.done(mat if mat != null else wild()))
 
 ## Muro de cristales que cierra el paso (cruza en Z, como las otras puertas).
@@ -295,24 +313,6 @@ static func set_into(mesh: ArrayMesh, points: Array, mat: ShaderMaterial = null)
 	for q in points:  # [dónde, hacia dónde, radio, largo, color, dos puntas]
 		k.point(q[0], q[1], q[2], q[3], q[4], r, q.size() > 5 and q[5])
 	return k.done(mat if mat != null else small(), mesh)
-
-static func mirror() -> ShaderMaterial: return _mat("mirror", {})
-
-## Cierra una malla de MeshKit cuya UV va de -1 a 1 a lo ancho y a lo alto (hace falta para el bisel).
-static func with_tangents(k: MeshKit, mat: Material, onto: ArrayMesh) -> ArrayMesh:
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	var t := PackedFloat32Array()
-	for n in k.n:
-		t.append_array([1.0, 0.0, 0.0, 1.0 if n.z > 0.0 else -1.0])
-	arr[Mesh.ARRAY_VERTEX] = k.v
-	arr[Mesh.ARRAY_NORMAL] = k.n
-	arr[Mesh.ARRAY_TANGENT] = t
-	arr[Mesh.ARRAY_TEX_UV] = k.uv
-	arr[Mesh.ARRAY_INDEX] = k.idx
-	onto.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	onto.surface_set_material(onto.get_surface_count() - 1, mat)
-	return onto
 
 # ---------------------------------------------------------------- luz en el piso
 
