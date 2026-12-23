@@ -304,6 +304,9 @@ func tick(dt: float) -> void:
 
 # ---------------------------------------------------------------- caminar y rebotar
 
+func floor_y(x: float, z: float, y: float) -> float:
+	return _floor(x, z, y)
+
 func _move(h: Hero, dt: float) -> void:
 	h.safe = maxf(0.0, h.safe - dt)
 	h.cool = maxf(0.0, h.cool - dt)
@@ -341,15 +344,14 @@ func _move(h: Hero, dt: float) -> void:
 		h.face = stick.normalized()
 	if jump and not h.ground:
 		_pressed[h] = time
-	var flat := Vector2(h.v.x, h.v.z).lerp(stick * SPEED, 1.0 - exp(-(9.0 if h.ground else 5.0) * dt))
-	h.v.x = flat.x
-	h.v.z = flat.y
+	_drive(h, stick * SPEED, 12.0 if h.ground else 6.5, dt)
 	_slide(h, dt)
 	h.glide = h.input.a and not h.ground and h.v.y < 0.0 and time - _pressed.get(h, -9.0) > 0.14  # un toque para rebotar no es planear
 	h.v.y -= GRAVITY * dt
+	_short_hop(h, GRAVITY, dt)
 	if h.glide:
 		h.v.y = maxf(h.v.y, -2.8)
-	if h.ground and jump:
+	if _leaps(h, jump, dt):
 		h.v.y = JUMP
 		h.ground = false
 		events.append(["jump", h.p])
@@ -1367,7 +1369,8 @@ func _think(h: Hero) -> void:
 				h.input = {"x": d.x, "y": d.y, "a": false, "b": l.ants > 0 and not h.b_was}
 				return
 			var left := loads.filter(func(l): return not l.done)
-			left.sort_custom(func(p, q): return p.p.distance_squared_to(c) < q.p.distance_squared_to(c))
+			# las primeras pesan un poco menos: con dos a la misma distancia, los grupos se las cambiaban sin parar
+			left.sort_custom(func(p, q): return p.p.distance_to(c) + 2.5 * loads.find(p) < q.p.distance_to(c) + 2.5 * loads.find(q))
 			if not left.is_empty():
 				var pick: Load = left[(turn / 2) % mini(2, left.size())]
 				to = pick.p

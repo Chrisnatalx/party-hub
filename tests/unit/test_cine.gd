@@ -85,13 +85,12 @@ func _play(people: int, seconds: float) -> Node:
 func test_the_cape_hangs_and_never_crumples() -> void:
 	var g := _play(4, 8.0)
 	for h in g.sim.heroes:
-		var c: CineHero = g.view._dolls[h]
-		assert_eq(c._p.size(), CineHero.COLS * CineHero.ROWS)
-		var top: Vector3 = c._p[3]
-		var hem: Vector3 = c._p[(CineHero.ROWS - 1) * CineHero.COLS + 3]
+		var p: PackedVector3Array = g.view._bodies[h].rig.motion.joint
+		var top := p[HeroMotion.CAPE0]
+		var hem := p[HeroMotion.CAPE3]
 		assert_true(is_finite(hem.length()), "sin números rotos")
-		assert_true(top.distance_to(hem) > 0.45, "estirada: %.2f" % top.distance_to(hem))
-		assert_true(top.distance_to(hem) < 1.1, "no se estira como goma: %.2f" % top.distance_to(hem))
+		assert_true(top.distance_to(hem) > 0.40, "estirada: %.2f" % top.distance_to(hem))
+		assert_true(top.distance_to(hem) < 0.60, "no se estira como goma: %.2f" % top.distance_to(hem))
 	g.free()
 
 func test_nobody_hides_behind_a_trunk() -> void:

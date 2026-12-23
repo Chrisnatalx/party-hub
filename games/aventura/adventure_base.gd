@@ -47,6 +47,9 @@ class Hero:
 	var roll := 0.0
 	var sprung := false  # viene de rebotar en un hongo
 	var stuck := 0.0  # del piloto automático
+	var wish := 0.0  # apretó saltar hace poquito: salta apenas toque el piso
+	var edge := 0.0  # recién se quedó sin piso: todavía puede saltar
+	var rising := false  # viene subiendo de un salto propio
 
 var heroes: Array = []
 var shots: Array = []  # [Vector3 pos, Vector3 vel, vida, Hero]
@@ -91,6 +94,47 @@ func _next() -> void:
 	for h in heroes:
 		h.hearts = HEARTS
 	_enter(step + 1)
+
+# ---------------------------------------------------------------- cómo responde al mando
+
+const LATE := 0.10  # segundos después de salir de un borde en los que todavía se salta
+const EARLY := 0.12  # segundos antes de tocar el piso en los que el salto queda guardado
+const SHORT := 0.42  # gravedad de más al soltar el botón mientras sube
+
+## Andar: arranca con ganas y pega la vuelta rápido. `grip` = cuánto agarra el piso; con poco
+## agarre (hielo, aire) no hay ayuda.
+func _drive(h: Hero, want: Vector2, grip: float, dt: float) -> void:
+	var flat := Vector2(h.v.x, h.v.z)
+	if grip > 8.0 and want != Vector2.ZERO:
+		if flat.dot(want) < 0.0:
+			grip *= 1.5
+		elif flat.length() < want.length() * 0.6:
+			grip *= 1.3
+	flat = flat.lerp(want, 1.0 - exp(-grip * dt))
+	h.v.x = flat.x
+	h.v.z = flat.y
+
+## ¿Salta en este paso? El que aprieta en el piso salta ya mismo; se perdona apretar apenas
+## antes de caer o apenas después de pasar el borde.
+func _leaps(h: Hero, jump: bool, dt: float) -> bool:
+	h.wish = EARLY if jump else maxf(0.0, h.wish - dt)
+	h.edge = LATE if h.ground else maxf(0.0, h.edge - dt)
+	if h.wish <= 0.0 or h.edge <= 0.0 or (not h.ground and h.v.y > 0.5):
+		return false
+	h.wish = 0.0
+	h.edge = 0.0
+	h.rising = true
+	return true
+
+## Salto corto si se suelta el botón, entero si se mantiene. Los pilotos saltan siempre entero.
+func _short_hop(h: Hero, weight: float, dt: float) -> void:
+	h.rising = h.rising and h.v.y > 0.0 and not h.sprung
+	if h.rising and not h.input.a and not h.auto:
+		h.v.y -= weight * SHORT * dt
+
+## Alto del piso en un punto, para apoyar los pies. `y` = desde qué altura se mira.
+func floor_y(_x: float, _z: float, y: float) -> float:
+	return y
 
 ## Quienes están en el mismo lugar se corren suavemente, así se ve a cada persona.
 func _apart(dt: float) -> void:

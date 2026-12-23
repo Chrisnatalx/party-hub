@@ -192,6 +192,9 @@ func tick(dt: float) -> void:
 
 # ---------------------------------------------------------------- moverse
 
+func floor_y(x: float, z: float, y: float) -> float:
+	return ValleyMap.floor_at(x, z, y)[0]
+
 func _move(h: Hero, dt: float) -> void:
 	h.safe = maxf(0.0, h.safe - dt)
 	h.cool = maxf(0.0, h.cool - dt)
@@ -216,10 +219,7 @@ func _move(h: Hero, dt: float) -> void:
 	if stick != Vector2.ZERO:
 		h.face = stick.normalized()
 	var fast := SPEED * (0.8 if h.carry == "fruit" else 1.0) * (0.78 if h.swim else 1.0)
-	var grip := 12.0 if h.ground else (5.0 if h.swim else 6.0)
-	var flat := Vector2(h.v.x, h.v.z).lerp(stick * fast, 1.0 - exp(-grip * dt))
-	h.v.x = flat.x
-	h.v.z = flat.y
+	_drive(h, stick * fast, 13.0 if h.ground else (6.5 if h.swim else 7.5), dt)
 	_slide(h, dt)
 	var base := ValleyMap.height(h.p.x, h.p.z)
 	var riding := _on_turtle(h)
@@ -231,9 +231,10 @@ func _move(h: Hero, dt: float) -> void:
 	h.air = minf(AIR, h.air + dt * 8.0)
 	h.glide = h.input.a and not h.ground and h.v.y < 0.0 and h.carry != "fruit"
 	h.v.y -= GRAVITY * dt
+	_short_hop(h, GRAVITY, dt)
 	if h.glide:
 		h.v.y = maxf(h.v.y, -2.6)
-	if h.ground and jump:
+	if _leaps(h, jump, dt):
 		h.v.y = JUMP
 		h.ground = false
 		events.append(["jump", h.p])

@@ -14,4 +14,4 @@ Todo es de [Poly Haven](https://polyhaven.com/license), licencia **CC0**: se pue
 | `tex/leaves` (ramitas de copas y arbustos), `tex/loose` (hojas sueltas) | hojas de island_tree_02 y jacaranda_tree, rearmadas en ramitas propias |
 | `sky/bosque.hdr` | forest_slope |
 
-Son propios los troncos, las raíces, los faroles (`cine_kit.gd`), los hongos, la estrella, las sombras de humo, el fuego, los pajaritos y las mariposas (`cine_props.gd`), y los peluches con su ropa y sus manos (`mesh/plush_*`, `mesh/paw_*`, `mesh/tunic`, `mesh/boot`, `tex/strand`, modelados en `tools/cine/plush.py` y `strands.py`). Para rehacer texturas y mallas: `tools/cine/`.
+Son propios los troncos, las raíces, los faroles (`cine_kit.gd`), los hongos, la estrella, las sombras de humo, el fuego, los pajaritos, las mariposas (`cine_props.gd`) y las mechas (`tex/strand`, `tools/cine/strands.py`). El personaje es el de toda la aventura: `games/aventura/hero/`, modelado en `tools/hero/model.py`. Para rehacer texturas y mallas: `tools/cine/`.
