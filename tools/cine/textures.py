@@ -1,13 +1,13 @@
 """Prepara las texturas del bosque de cine a partir de los originales CC0 de Poly Haven.
-Uso: python3 textures.py CARPETA_ORIGINALES CARPETA_RAMAS_HORNEADAS SALIDA
+Uso: python3 textures.py CARPETA_ORIGINALES SALIDA PLANTILLA_IMPORT [nombres]
 Cada material queda en dos archivos: NOMBRE_c (color + recorte o altura) y NOMBRE_n
 (relieve en RG, aspereza en B, oclusión en A)."""
 import glob, sys
 import numpy as np
 from PIL import Image
-src, baked, out = sys.argv[1:4]
-TEMPLATE = open(sys.argv[4]).read()
-ONLY = sys.argv[5:]  # nombres sueltos, para rehacer sólo esos
+src, out = sys.argv[1:3]
+TEMPLATE = open(sys.argv[3]).read()
+ONLY = sys.argv[4:]  # nombres sueltos, para rehacer sólo esos
 
 def one(pattern, mode='RGB', size=None):
     f = sorted(glob.glob(f'{src}/{pattern}'))
@@ -65,18 +65,3 @@ for q in [('rocks_a', 'rock_moss_set_01', 2048), ('rocks_b', 'rock_moss_set_02',
           ('fern', 'fern_02', 2048, 'fern_02__Alpha'), ('grass', 'grass_medium_01', 1024, 'grass_medium_01__Alpha'), ('reed', 'grass_medium_02', 1024, 'grass_medium_02__Alpha'),
           ('celandine', 'celandine_01', 1024, 'celandine_01__Alpha'), ('periwinkle', 'periwinkle_plant', 1024, 'periwinkle_plant__opacity'), ('weed', 'weed_plant_02', 1024, 'weed_plant_02__Alpha'), ('nettle', 'nettle_plant', 1024, 'nettle_plant__Alpha')]:
     if not ONLY or q[0] in ONLY: model(*q)
-
-# follaje: cuatro ramas horneadas de árboles escaneados, con borde irregular
-col, nor = Image.new('RGBA', (2048, 2048)), Image.new('RGB', (2048, 2048), (128, 128, 255))
-rng = np.random.default_rng(3)
-for i, (f, box) in enumerate([('isl', (60, 520, 1060, 1520)), ('isl', (1010, 520, 2010, 1520)), ('sma', (560, 520, 1560, 1520)), ('is2', (520, 520, 1520, 1520))]):
-    c = Image.open(f'{baked}/{f}_c.png').convert('RGBA').crop(box).resize((1000, 1000), Image.LANCZOS)
-    n = Image.open(f'{baked}/{f}_n.png').convert('RGBA').crop(box).resize((1000, 1000), Image.LANCZOS)
-    y, x = np.mgrid[-1:1:1000j, -1:1:1000j]
-    rough = np.asarray(Image.fromarray(rng.random((14, 14)).astype('float32')).resize((1000, 1000), Image.BICUBIC)) + .5 * np.asarray(Image.fromarray(rng.random((70, 70)).astype('float32')).resize((1000, 1000), Image.BICUBIC))
-    keep = np.hypot(x, y) + (rough - .75) * .55 < .90
-    a = np.asarray(c.split()[3]) * keep
-    at = (i % 2 * 1024 + 12, i // 2 * 1024 + 12)
-    al = Image.fromarray(a.astype('uint8')); b = bleed(c.convert('RGB'), al); b.putalpha(al); col.paste(b, at)
-    nn = n.convert('RGB'); nor.paste(bleed(nn, al), at)
-save('leaves', col.convert('RGB'), col.split()[3], nor, Image.new('L', col.size, 150), Image.new('L', col.size, 255))
