@@ -36,11 +36,15 @@ void fragment() {
 	vec3 w = tri_weights(n);
 	float big = tri_noise(noise_tex, wpos * 0.07, w);
 	float mid = tri_noise(noise_tex, wpos * 0.33, w);
-	float fine = mix(0.5, tri_noise(noise_tex, wpos * 1.3, w), smoothstep(150.0, 40.0, -VERTEX.z)); // de lejos sería ruido
+	float fine = mix(0.5, tri_noise(noise_tex, wpos * 1.3, w), smoothstep(85.0, 22.0, -VERTEX.z)); // de lejos sería ruido
 	// piedra: manchas, vetas oscuras y bordes gastados
 	float vein = smoothstep(0.05, 0.0, abs(tri_noise(noise_tex, wpos * 0.16 + 0.3, w) - 0.5));
+	float away = smoothstep(22.0, 60.0, -VERTEX.z); // de lejos las vetas finas serían un garabato: grietas anchas y capas
+	float crack = smoothstep(0.045, 0.0, abs(tri_noise(noise_tex, wpos * 0.017 + 0.3, w) - 0.5));
+	vein = mix(vein, crack * 0.8, away);
 	vec3 rock = col * mix(0.50, 1.40, mid * 0.55 + fine * 0.45) * mix(vec3(1.10, 1.0, 0.88), vec3(0.86, 0.98, 1.14), big);
 	rock *= 1.0 - vein * 0.5;
+	rock *= mix(1.0, mix(0.70, 1.22, smoothstep(0.35, 0.65, texture(noise_tex, vec2((wpos.x + wpos.z) * 0.004, wpos.y * 0.055 + big * 0.10)).r)), away);
 	col = mix(col * mix(0.80, 1.15, mid), rock, stone);
 	// corteza: surcos a lo largo del tronco
 	float groove = texture(noise_tex, vec2(atan(n.z, n.x) * 1.4 + wpos.y * 0.02, wpos.y * 0.09)).r;
@@ -76,7 +80,7 @@ void fragment() {
 	AO = 1.0 - (stone * vein * 0.5 + bark * (1.0 - groove) * 0.6);
 	AO_LIGHT_AFFECT = 0.4;
 	BACKLIGHT = col * 0.25 * UV.y * life;
-	EMISSION = col * clamp(COLOR.a, 0.0, 1.0) * 1.5 * life + wave_light(life);
+	EMISSION = col * clamp(COLOR.a, 0.0, 1.0) * 1.5 * life + wave_light(life) + frost(wpos, n, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, life);
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	float inner = smoothstep(0.25, 0.75, texture(noise_tex, vec2(wpos.x + wpos.z, wpos.y * 0.35) * 0.007).r);
 	ALBEDO *= mix(1.0, mix(0.30, 0.85, inner), gem);

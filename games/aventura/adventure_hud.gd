@@ -108,7 +108,7 @@ func _draw() -> void:
 		RaceHud.text(self, Vector2(size.x * 0.5, size.y * 0.27 + 88 * u), _big, int(80 * u * pop), Color(1.0, 0.94, 0.78, a), HORIZONTAL_ALIGNMENT_CENTER)
 		RaceHud.text(self, Vector2(size.x * 0.5, size.y * 0.27 + 146 * u), _small, int(35 * u), Color(0.85, 0.92, 1.0, a), HORIZONTAL_ALIGNMENT_CENTER)
 	if _note_t < 3.0:
-		RaceHud.text(self, Vector2(size.x * 0.5, (176 if sim.boss_bar().is_empty() else 240) * u), _note, int(34 * u), Color(_note_c, smoothstep(3.0, 2.4, _note_t)), HORIZONTAL_ALIGNMENT_CENTER)
+		RaceHud.text(self, Vector2(size.x * 0.5, ((176 if sim.boss_bar().is_empty() else 240) + (0 if sim.hint().is_empty() else 48)) * u), _note, int(34 * u), Color(_note_c, smoothstep(3.0, 2.4, _note_t)), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_mission(u: float) -> void:
 	var w := 640.0 * u

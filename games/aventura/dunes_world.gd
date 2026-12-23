@@ -9,6 +9,7 @@ var _sand: ShaderMaterial
 var _blow := 0.0
 
 func build() -> void:
+	moonlit = 0.0
 	_rng.seed = 47
 	_mats = [_living, _leaf]
 	_living.set_shader_parameter("dry", 1.0)

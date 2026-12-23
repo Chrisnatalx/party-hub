@@ -27,11 +27,33 @@ float sun_net(vec3 w, vec3 n) {
 	float net = pow(1.0 - min(1.0, abs(a) * 5.5), 4.0) + 0.6 * pow(1.0 - min(1.0, abs(b) * 6.0), 5.0);
 	return net * smoothstep(-0.1, 0.7, n.y) * (1.0 - gloom);
 }
+uniform float moonlit = 0.0; // 1 = el valle (capítulo 1): dormido es noche de luna con escarcha
 vec3 asleep(vec3 c) {
+	if (moonlit > 0.5) {
+		float v = sqrt(max(dot(c, vec3(0.3, 0.55, 0.15)), 0.0)); // parejo a la vista
+		vec3 night = mix(vec3(0.010, 0.022, 0.100), vec3(0.060, 0.150, 0.480), smoothstep(0.05, 0.50, v));
+		night = mix(night, vec3(0.34, 0.60, 1.05), smoothstep(0.45, 0.95, v));
+		return mix(night, c * vec3(0.55, 0.85, 1.9), 0.16);
+	}
 	float g = dot(c, vec3(0.3, 0.55, 0.15));
 	g = pow(max(g, 0.0), 1.25) * 1.35; // más contraste: dormido no es lavado
 	return mix(vec3(g), c, 0.12) * vec3(0.55, 0.68, 1.02) + vec3(0.004, 0.006, 0.014);
 }
+// Escarcha: blanquea lo que mira al cielo y chispea al moverse la cámara.
+vec3 frost(vec3 w, vec3 n, vec3 view_dir, float life) {
+	if (moonlit < 0.5 || life > 0.98) {
+		return vec3(0.0);
+	}
+	float up = smoothstep(0.35, 0.9, n.y);
+	float rime = smoothstep(0.52, 0.72, texture(noise_tex, w.xz * 0.045).r * 0.5 + grit(w.xz * 0.6) * 0.5);
+	vec2 cell = floor(w.xz * 16.0 + w.y * 5.0);
+	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+	float glint = step(0.985, h) * pow(max(0.0, sin(h * 900.0 + dot(view_dir, vec3(19.0, 7.0, 13.0)) + TIME * 0.7)), 12.0);
+	return (vec3(0.10, 0.17, 0.32) * rime * 0.35 + vec3(0.65, 0.85, 1.2) * glint) * up * (1.0 - life);
+}
 vec3 wave_light(float life) {
+	if (moonlit > 0.5) {
+		return vec3(1.0, 0.50, 0.12) * pow(4.0 * life * (1.0 - life), 5.0) * 0.40;
+	}
 	return vec3(1.0, 0.75, 0.30) * pow(4.0 * life * (1.0 - life), 3.0) * 0.55;
 }

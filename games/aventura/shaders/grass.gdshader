@@ -12,12 +12,12 @@ void vertex() {
 	VERTEX.x += w * h * h * 0.10;
 	life = life_at(o);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	VERTEX *= mix(0.72, 1.0, life);
+	VERTEX *= mix(mix(0.72, 0.88, moonlit), 1.0, life);
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
-	vec3 col = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2)) * mix(0.28, 1.25, clamp(UV.y, 0.0, 1.0));
+	vec3 col = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2)) * mix(0.42, 1.25, clamp(UV.y, 0.0, 1.0));
 	// manchones claros y frescos, los mismos del suelo
 	float big = texture(noise_tex, at.xz * 0.012).r;
 	float mid = texture(noise_tex, at.xz * 0.07).r;
@@ -27,5 +27,5 @@ void fragment() {
 	AO = mix(0.35, 1.0, UV.y);
 	AO_LIGHT_AFFECT = 0.5;
 	BACKLIGHT = col * 0.6 * life * UV.y;
-	EMISSION = col * COLOR.a * 0.9 * UV.y * life + wave_light(life) * UV.y;
+	EMISSION = col * COLOR.a * 0.9 * UV.y * life + wave_light(life) * UV.y + moonlit * (1.0 - life) * vec3(0.05, 0.10, 0.22) * UV.y * UV.y;
 }

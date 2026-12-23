@@ -44,7 +44,7 @@ void fragment() {
 	float left = 1.0;
 	vec3 sum = vec3(0.0);
 	float phase = 0.75 + 0.6 * pow(max(dot(dir, sun_dir), 0.0), 4.0);
-	vec3 lit = mix(vec3(1.04, 0.87, 0.78), vec3(0.20, 0.21, 0.34), dark) * phase;
+	vec3 lit = mix(vec3(0.90, 0.74, 0.70), vec3(0.20, 0.21, 0.34), dark) * phase;
 	vec3 shade = mix(vec3(0.20, 0.19, 0.47), vec3(0.035, 0.035, 0.085), dark);
 	float flash = step(0.985, fract(sin(floor(TIME * 9.0) * 12.9898) * 43758.5)) * dark;
 	float base = wpos.y - thick;

@@ -10,6 +10,7 @@ var _abyss := ShaderMaterial.new()
 var _gloom := 0.0
 
 func build() -> void:
+	moonlit = 0.0
 	_rng.seed = 33
 	_mats = [_living, _leaf]
 	_water_look()

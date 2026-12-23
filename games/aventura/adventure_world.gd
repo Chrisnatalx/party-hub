@@ -4,6 +4,7 @@ class_name AdventureWorld
 extends Node3D
 
 const TILE := 24.0
+const DENSE := [0.15, 0.3, 0.5, 1.0]  # cuánto pasto según la calidad
 const FLIGHT := Vector3(3000, 90, 0)  # el vuelo ocurre lejos del valle; se avanza hacia -Z
 
 var env := Environment.new()
@@ -15,6 +16,8 @@ var _leaf := AdventureLook.leaf()
 var _lake: ShaderMaterial
 var _volume := MeshInstance3D.new()  # nubes con volumen (Ultra)
 var _ultra := false
+var moonlit := 1.0  # lo dormido es noche de luna; los otros capítulos tienen su propio sueño
+var _level := 3
 var _place := ""
 var _eye := CameraAttributesPractical.new()
 var _grass: Array = []
@@ -29,7 +32,7 @@ var _crystal_at := Vector3.ZERO
 
 func build() -> void:
 	_rng.seed = 21
-	_mats = [_living, _leaf]
+	_mats = [_living, _leaf, AdventureLook.waterfall()]
 	_sky()
 	_ground(-72.0, 424.0, -96.0, 72.0, 2.0)
 	_water()
@@ -89,7 +92,7 @@ func _sky() -> void:
 	env.fog_sky_affect = 0.0
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = 0.006
-	env.volumetric_fog_albedo = Color("dfe8f0")
+	env.volumetric_fog_albedo = Color("a9c6ff")
 	env.volumetric_fog_length = 90.0
 	env.volumetric_fog_ambient_inject = 0.05
 	env.ssao_enabled = true
@@ -292,8 +295,19 @@ static func island(v: int) -> Mesh:
 			var leaf: Color = [Color("6fbf3f"), Color("ff9ac9"), Color("ffc05a"), Color("4fae7c")][(v + i) % 4]
 			for q in 5:
 				AdventureLook.tuft(leaves, p + Vector3(cos(q * 1.6) * s * 0.45, s * (1.5 + 0.12 * q), sin(q * 1.6) * s * 0.45), Vector3(s * 0.62, s * 0.5, s * 0.62), leaf.lightened(0.05 * q), r, 9, p + Vector3(0, s, 0))
-		k.paint(Color("8fd0ee"), 0.25, 0.0, 0.12).loft([[w * 0.72, 1.1, -w * 1.7, 0.3, 4.0], [w * 0.84, 1.3, -w * 1.9, 0.1, 4.0]], 12)
-		return leaves.commit(AdventureLook.leaf(), k.commit(AdventureModels.living())))
+		var fall := MeshKit.new()
+		for sheet in 2:  # dos telones: uno ancho y otro delante, más angosto
+			var half := w * (0.17 - 0.06 * sheet)
+			var from := fall.v.size()
+			for i in 13:
+				var t := i / 12.0
+				var z := w * (0.78 + 0.05 * sheet) + 1.3 * sqrt(t)
+				for sg in [-1.0, 1.0]:
+					fall.vert(Vector3(sg * half * (1.0 + 0.35 * t), 0.45 - w * 2.1 * t * t - 0.5 * t, z), Vector3(0, 0.3, 1).normalized(), Vector2(0.5 + 0.5 * sg, t))
+			for i in 12:
+				var o := from + i * 2
+				fall.idx.append_array([o, o + 1, o + 2, o + 1, o + 3, o + 2])
+		return fall.commit(AdventureLook.waterfall(), leaves.commit(AdventureLook.leaf(), k.commit(AdventureModels.living()))))
 
 func _solids() -> void:
 	var i := 0
@@ -393,34 +407,49 @@ func _undergrowth() -> void:
 		var k := MeshKit.new()
 		var r := RandomNumberGenerator.new()
 		r.seed = q
-		for i in 8 if q < 3 else 5:
-			var a := TAU * i / 8.0 + r.randf()
+		var many := 13 if q < 3 else 7
+		for i in many:
+			var a := TAU * i / many + r.randf()
 			var d := Vector3(cos(a), 0, sin(a))
-			var s := Vector3(-d.z, 0, d.x) * 0.045
-			var tall := r.randf_range(0.3, 0.6) * (1.0 if q < 3 else 1.25)
+			var root := d * (0.05 + 0.30 * sqrt(r.randf()))
+			var s := Vector3(-d.z, 0, d.x) * 0.030
+			var tall := r.randf_range(0.26, 0.60) * (1.0 if q < 3 else 1.25)
 			var bend := d * r.randf_range(0.1, 0.32)
 			k.paint([Color("7fbf4a"), Color("5fae4a"), Color("a0c850"), Color("6fb050"), Color("6fb050")][q])
-			var o := k.vert(d * 0.06 - s, Vector3.UP, Vector2(0, 0))
-			k.vert(d * 0.06 + s, Vector3.UP, Vector2(1, 0))
-			k.vert(d * 0.06 + bend * 0.4 + s * 0.8 + Vector3.UP * tall * 0.6, Vector3.UP, Vector2(1, 0.6))
-			k.vert(d * 0.06 + bend * 0.4 - s * 0.8 + Vector3.UP * tall * 0.6, Vector3.UP, Vector2(0, 0.6))
-			k.vert(d * 0.06 + bend + Vector3.UP * tall, Vector3.UP, Vector2(0.5, 1))
+			var o := k.vert(root - s, Vector3.UP, Vector2(0, 0))
+			k.vert(root + s, Vector3.UP, Vector2(1, 0))
+			k.vert(root + bend * 0.4 + s * 0.8 + Vector3.UP * tall * 0.6, Vector3.UP, Vector2(1, 0.6))
+			k.vert(root + bend * 0.4 - s * 0.8 + Vector3.UP * tall * 0.6, Vector3.UP, Vector2(0, 0.6))
+			k.vert(root + bend + Vector3.UP * tall, Vector3.UP, Vector2(0.5, 1))
 			k.idx.append_array([o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 4])
-			if q >= 3:
+			if q >= 3 and i % 2 == 0:
 				k.paint([Color("ff6fae"), Color("ff9a5a"), Color("ffd04a")][i % 3] if q == 3 else [Color("8a6fff"), Color("4fb4ff"), Color("f4e6ff")][i % 3], 0.5, 0.0, 0.3)
 				var f := k.v.size()
-				k.ball(d * 0.06 + bend + Vector3.UP * tall, Vector3(0.11, 0.05, 0.11), 6, 4)
+				var top := root + bend + Vector3.UP * (tall + 0.01)
+				var tint := k.color
+				for petal in 5:  # pétalos apenas caídos y un botón claro
+					var b := TAU * petal / 5.0 + i
+					var out := Vector3(cos(b), 0, sin(b))
+					var side := Vector3(-out.z, 0, out.x) * 0.045
+					k.color = tint.darkened(0.12 * (petal % 2))
+					var p0 := k.vert(top, Vector3.UP)
+					k.vert(top + out * 0.075 + side + Vector3.UP * 0.02, Vector3.UP)
+					k.vert(top + out * 0.135 - Vector3.UP * 0.015, Vector3.UP)
+					k.vert(top + out * 0.075 - side + Vector3.UP * 0.02, Vector3.UP)
+					k.idx.append_array([p0, p0 + 1, p0 + 2, p0, p0 + 2, p0 + 3])
+				k.color = Color("ffe9a0")
+				k.ball(top + Vector3.UP * 0.015, Vector3(0.032, 0.025, 0.032), 5, 3)
 				for j in range(f, k.v.size()):
 					k.uv[j] = Vector2(0, 1)
 		kinds.append(k.commit(mat))
 	var tiles := {}
-	for i in 92000:
+	for i in 125000:
 		var px := _rng.randf_range(-40, 403)
 		var pz := _rng.randf_range(-30, 27)
 		if absf(pz - ValleyMap.path_z(px)) < 1.6 + _rng.randf() * 1.4:
 			continue
 		var y := ValleyMap.height(px, pz)
-		if y < 0.75 or ValleyMap._n(px * 3.0, pz * 3.0) < -0.22:
+		if y < 0.75 or ValleyMap._n(px * 3.0, pz * 3.0) < -0.32:
 			continue
 		var kind := (3 + int(ValleyMap._n(px * 1.5, pz * 1.5) > 0.0)) if i % 11 == 0 else i % 3
 		var key := Vector3i(int(floor(px / TILE)), int(floor(pz / TILE)), kind)
@@ -447,7 +476,7 @@ func _scatter(kinds: Array, tiles: Dictionary, far: float) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = far
 		add_child(mi)
-		_grass.append(mm)
+		_grass.append([mm, center])
 
 # ---------------------------------------------------------------- lugares
 
@@ -464,9 +493,10 @@ static func thorns() -> Mesh:
 				var t := j / 8.0
 				path.append(Vector3(sin(t * 6.0 + i) * 0.8, sin(t * PI) * r.randf_range(3.2, 5.2) - 0.4, z0 + (t - 0.5) * 5.0 * (1.0 if i % 2 == 0 else -1.0)))
 				fat.append(0.16 + 0.24 * sin(t * PI))
-			k.paint(Color("4a3b57").lightened(0.06 * (i % 3)), 0.8).tube(path, fat, 7)
+			k.paint(Color("1c2150").lightened(0.07 * (i % 3)), 0.7).tube(path, fat, 7)
 			for j in range(1, 8):
-				k.paint(Color("8a6fa0"), 0.5).lathe_at(path[j], Vector3(r.randfn(), r.randfn(), r.randfn()), [Vector2(0.12, 0), Vector2(0, 0.75)], 5)
+				for q in 2:
+					k.paint(Color("7a5cc8"), 0.35, 0.0, 0.25).lathe_at(path[j], Vector3(r.randfn(), r.randfn(), r.randfn()), [Vector2(0.11, 0), Vector2(0, r.randf_range(0.5, 1.0))], 5)
 		return k.commit(AdventureModels.mat()))
 
 static func arch() -> Mesh:
@@ -562,7 +592,8 @@ func _arena() -> void:
 		var a := i * 2.4
 		AdventureLook.rock(k, Vector3(cos(a) * 13.0, -7.0 - (i % 5) * 2.4, sin(a) * 13.0), Vector3(5, 7, 5), Color("9490a4").darkened(0.12 * (i % 3)), 0.25, 14, 12, 0.8)
 	k.paint(Color("6fae48"), 0.95).lathe([Vector2(r + 1.7, -0.9), Vector2(r + 1.8, -0.2), Vector2(r + 0.8, 0.02), Vector2(r - 2.0, 0.03)], 48)
-	k.paint(Color("a7abc0"), 0.85).lathe([Vector2(r - 1.9, 0.02), Vector2(r - 2.2, 0.05), Vector2(12, 0.055), Vector2(5, 0.06), Vector2(0, 0.08)], 48)
+	k.paint(Color("4c4a62"), 0.85).lathe([Vector2(r - 1.9, 0.0), Vector2(r - 2.2, 0.02), Vector2(0, 0.02)], 48)
+	_paving(k, r - 2.0)
 	for q in [[r - 2.6, 0.09], [11.5, 0.09], [6.0, 0.09]]:  # anillos de runas
 		k.paint(Color("8dfff0"), 0.3, 0.0, 0.5).tube(RaceProps.arc(Vector3(0, 0.03, 0), Vector3.RIGHT, Vector3.BACK, q[0], 0, TAU, 60), q[1], 5)
 	for i in 14:
@@ -577,6 +608,31 @@ func _arena() -> void:
 		var a := TAU * i / 11.0
 		_put(island(i % 4), Transform3D(_turn(i, _rng.randf_range(0.7, 1.9)), c + Vector3(cos(a) * 95.0, _rng.randf_range(-26, 22), sin(a) * 95.0 - 30.0)))
 	_prize(Color("7dffd8"), c + Vector3(0, 1.4, -2))
+
+## Baldosas en ronda, cada una con su tono, su borde gastado y una altura apenas distinta.
+func _paving(k: MeshKit, r: float) -> void:
+	var edges := [0.0, 1.5, 3.7, 5.85, 6.2, 8.8, 11.3, 11.7, 14.2, r - 0.75, r]
+	for i in edges.size() - 1:
+		var a0: float = edges[i]
+		var a1: float = edges[i + 1]
+		var thin := a1 - a0 < 1.0  # guarda clara entre las rondas
+		var many := maxi(6, int(TAU * a1 / (2.6 if not thin else 1.6)))
+		for j in many:
+			var tone := _rng.randf()
+			var c := Color("7f86a8").lerp(Color("aaa4b8"), tone) if not thin else Color("c9b48a").darkened(0.18 * tone)
+			var y := 0.045 + 0.012 * _rng.randf()
+			var from := TAU * (j + 0.5 * (i % 2)) / many
+			var wide := TAU / many
+			var steps := 4
+			k.paint(c, 0.62 + 0.18 * tone)
+			for s in steps:
+				var t0 := from + wide * s / steps + (0.035 / maxf(a0, 0.6) if s == 0 else 0.0)
+				var t1 := from + wide * (s + 1) / steps - (0.035 / maxf(a0, 0.6) if s == steps - 1 else 0.0)
+				var o := k.vert(Vector3(cos(t0) * (a0 + 0.05), y, sin(t0) * (a0 + 0.05)), Vector3.UP)
+				k.vert(Vector3(cos(t1) * (a0 + 0.05), y, sin(t1) * (a0 + 0.05)), Vector3.UP)
+				k.vert(Vector3(cos(t1) * (a1 - 0.05), y, sin(t1) * (a1 - 0.05)), Vector3.UP)
+				k.vert(Vector3(cos(t0) * (a1 - 0.05), y, sin(t0) * (a1 - 0.05)), Vector3.UP)
+				k.idx.append_array([o, o + 2, o + 1, o, o + 3, o + 2])
 
 ## El cristal que se recupera al ganar el capítulo.
 func _prize(c: Color, at: Vector3) -> void:
@@ -652,6 +708,8 @@ static func spire(v: int) -> Mesh:
 func update(dt: float, cam: Vector3, focus: float) -> void:
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("bloom_x", bloom)
+		m.set_shader_parameter("moonlit", moonlit)
+	_thin_grass(cam)
 	_living.set_shader_parameter("focus_depth", focus)
 	_leaf.set_shader_parameter("focus_depth", focus)
 	for i in _gates.size():
@@ -664,6 +722,14 @@ func update(dt: float, cam: Vector3, focus: float) -> void:
 		_volume.position = Vector3(FLIGHT.x, FLIGHT.y - 18.0, cam.z) if cam.x > 2500.0 else Vector3(ValleyMap.ARENA.x, 8.0, 0.0)
 	if _clouds.visible:
 		_clouds.position = Vector3(FLIGHT.x, FLIGHT.y - 46.0, cam.z - 500.0) if cam.x > 2500.0 else Vector3(ValleyMap.ARENA.x, -24.0, -400.0)
+
+## Lejos hacen falta menos matas: no se nota y alcanza para que cerca sea tupido.
+func _thin_grass(cam: Vector3) -> void:
+	for q in _grass:
+		var d := Vector2(q[1].x - cam.x, q[1].z - cam.z).length()
+		var n := int(q[0].instance_count * DENSE[_level] * lerpf(1.0, 0.35, smoothstep(34.0, 72.0, d)))
+		if q[0].visible_instance_count != n:
+			q[0].visible_instance_count = n
 
 func open_gate(i: int, now := false) -> void:
 	_gate_open[i] = 2.0 if now else maxf(_gate_open[i], 1.0)
@@ -714,8 +780,7 @@ func set_quality(level: int) -> void:
 	_lake.set_shader_parameter("ultra", 1.0 if _ultra else 0.0)
 	_eye.dof_blur_far_enabled = _ultra
 	sun.shadow_enabled = level >= 1
-	for mm: MultiMesh in _grass:
-		mm.visible_instance_count = int(mm.instance_count * [0.15, 0.3, 0.5, 1.0][level])
+	_level = level
 
 ## Qué tan lejos queda nítido: el grupo siempre, el horizonte apenas suave.
 func set_focus(distance: float) -> void:

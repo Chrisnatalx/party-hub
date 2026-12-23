@@ -117,3 +117,11 @@ Acertijos, con cualquier cantidad de gente y sorteados en cada partida:
 - En todas las calidades: copas con hojas, relieve y musgo, agua que deforma el fondo, cristales con facetas, guardián nuevo.
 - Sólo en Ultra: luz que rebota (SDFGI y SSIL), reflejos de objetos en el agua, nubes con volumen, pelo y fondo desenfocado.
 - En el vuelo y con el guardián se apaga la luz que rebota: no hay suelo cerca y ahorra trabajo.
+
+## Segunda mejora gráfica del capítulo 1 (23/12)
+- Lo dormido deja de ser gris: noche de luna con escarcha que chispea (`moonlit` en `vida.gdshaderinc`, sólo capítulo 1).
+- Pasto más fino y tupido, con flores de pétalos; lejos se dibuja menos cantidad para compensar.
+- Sendero empedrado, plaza del guardián con baldosas, espinas nuevas, cascadas con movimiento y roca con grietas a escala.
+- La laguna deforma menos: antes despedazaba a los personajes.
+- Costo: entre 20 y 35 % más de triángulos en el prado y el bosque en Ultra. Los FPS reales no se midieron.
+- Windows sigue siendo un solo `.exe` con el ícono de Pantomik, por pedido. Defender puede marcarlo con una detección heurística (`!ml`); la variante con el exe oficial sin tocar quedó en la rama `fix/windows-antivirus`.

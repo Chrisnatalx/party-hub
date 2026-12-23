@@ -28,7 +28,8 @@ void fragment() {
 	vec2 q = a * 0.13 + b * 0.10 + c * 0.055 * far;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(q.x, 1.0, q.y)), 0.0)).xyz);
 	// refracción: si el punto corrido queda delante del agua, no se corre
-	vec2 uv = SCREEN_UV + q * 0.16 * smoothstep(0.0, 0.2, d) / max(1.0, -VERTEX.z * 0.07);
+	vec2 soft = a * 0.10 + b * 0.045; // sólo olas anchas: las finas despedazan lo que hay abajo
+	vec2 uv = SCREEN_UV + soft * 0.13 * smoothstep(0.0, 0.2, d) / max(1.0, -VERTEX.z * 0.07);
 	vec3 bed = view_at(uv, INV_PROJECTION_MATRIX);
 	if (bed.z > VERTEX.z) {
 		uv = SCREEN_UV;
@@ -37,8 +38,8 @@ void fragment() {
 	float path = clamp(length(bed - VERTEX), 0.0, 30.0);
 	vec3 under = textureLod(screen_tex, uv, 0.0).rgb;
 	float life = life_at(wpos);
-	vec3 keep = exp(-path * mix(vec3(0.16, 0.13, 0.11), vec3(0.34, 0.070, 0.055), life));
-	vec3 deep = mix(vec3(0.045, 0.055, 0.095), vec3(0.004, 0.115, 0.165), life);
+	vec3 keep = exp(-path * mix(mix(vec3(0.16, 0.13, 0.11), vec3(0.17, 0.085, 0.045), moonlit), vec3(0.34, 0.070, 0.055), life));
+	vec3 deep = mix(mix(vec3(0.045, 0.055, 0.095), vec3(0.008, 0.045, 0.150), moonlit), vec3(0.004, 0.115, 0.165), life);
 	vec3 col = under * keep + deep * (1.0 - keep);
 	// reflejo
 	float fres = 0.025 + 0.975 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
@@ -71,6 +72,9 @@ void fragment() {
 	float edge = path * 0.35 + (n - 0.5) * 0.35 + sin(TIME * 0.9 + wpos.x * 0.3) * 0.05;
 	float foam = smoothstep(0.20, 0.02, edge) * smoothstep(0.30, 0.62, lace) * 0.75;
 	col = mix(col, seen, hit * clamp(fres * 1.6 + 0.10, 0.0, 1.0));
+	// camino de plata: brillitos que titilan sobre las crestas
+	float crest = smoothstep(0.30, 0.62, dot(c, vec2(0.7, 0.7)) + dot(b, vec2(0.5)));
+	col += mix(vec3(0.45, 0.65, 1.0), vec3(1.0, 0.85, 0.55), life) * pow(crest, 4.0) * fres * 2.2 * far;
 	ALBEDO = vec3(foam * mix(0.55, 0.9, life));
 	EMISSION = col * (1.0 - foam) + wave_light(life) * 0.6;
 	SPECULAR = mix(0.5, 0.0, hit);

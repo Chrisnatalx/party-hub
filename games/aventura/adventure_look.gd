@@ -11,7 +11,7 @@ static func shader(file: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(AdventureModels.DIR + file + ".gdshader")
 	m.set_shader_parameter("noise_tex", RaceLook.noise())
-	if file != "cloudvol" and file != "grass" and file != "fur":
+	if file != "cloudvol" and file != "grass" and file != "fur" and file != "fall":
 		m.set_shader_parameter("nrm_tex", RaceLook.normals())
 	for k in params:
 		m.set_shader_parameter(k, params[k])
@@ -19,6 +19,9 @@ static func shader(file: String, params := {}) -> ShaderMaterial:
 
 static func leaf() -> ShaderMaterial:
 	return _once("leaf", func(): return shader("leaf", {"leaf_tex": leaf_sheet()}))
+
+static func waterfall() -> ShaderMaterial:
+	return _once("waterfall", func(): return shader("fall"))
 
 ## Las mismas hojas para lo que no es del valle (guardián, islas): no hace falta otro material.
 static func scaly() -> ShaderMaterial:
