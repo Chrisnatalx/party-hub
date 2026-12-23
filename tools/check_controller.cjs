@@ -4,8 +4,8 @@
 const { chromium, devices } = require('playwright');
 const BASE = 'http://127.0.0.1:8080/';
 const GAME = process.env.GAME || 'arena';
-const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol', carreras: 'Carreras', bosque: 'Bosque encantado' }[GAME];
-if (!GAME_NAME) throw new Error('GAME debe ser arena, futbol, carreras o bosque');
+const GAME_NAME = { arena: 'Arena', futbol: 'Fútbol', carreras: 'Carreras', bosque: 'Bosque encantado', aventura: 'La magia dormida' }[GAME];
+if (!GAME_NAME) throw new Error('GAME debe ser arena, futbol, carreras, bosque o aventura');
 const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
 
 (async () => {
@@ -107,6 +107,20 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Esquivar' && document.querySelector('#btn-b').textContent === 'Poder' && !document.querySelector('#team-bar').hidden, null, { timeout: 8000 });
     await a.screenshot({ path: `${OUT}/bosque-pad-iphone.png` });
     console.log('  ok  bosque: Elegir -> Esquivar / Poder y barra con el color de la persona');
+  } else if (GAME === 'aventura') {
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Elegir', null, { timeout: 5000 });
+    const press = async (pages) => {
+      for (const p of pages) await p.dispatchEvent('#btn-a', 'pointerdown', { pointerId: 9, isPrimary: true, bubbles: true });
+      await a.waitForTimeout(300);
+      for (const p of pages) await p.dispatchEvent('#btn-a', 'pointerup', { pointerId: 9, isPrimary: true, bubbles: true });
+    };
+    await press([a, b]);
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Saltear', null, { timeout: 9000 });
+    await a.waitForTimeout(1800);
+    await press([a]);
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Saltar' && document.querySelector('#btn-b').textContent === 'Magia' && !document.querySelector('#team-bar').hidden, null, { timeout: 9000 });
+    await a.screenshot({ path: `${OUT}/aventura-pad-iphone.png` });
+    console.log('  ok  aventura: Elegir -> Saltear -> Saltar / Magia y barra con el color de la persona');
   } else if (GAME === 'carreras') {
     // Primero se vota la pista con A.
     await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Votar', null, { timeout: 5000 });

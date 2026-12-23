@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, skip_vertex_transform;
 
 uniform float now = 0.0;
+uniform float floor_y = 0.05; // no bajan de acá
 varying float age;
 varying vec4 tint;
 varying float shape;
@@ -15,7 +16,7 @@ void vertex() {
 	vec3 p = MODEL_MATRIX[3].xyz;
 	float drag = MODEL_MATRIX[1].z;
 	p += MODEL_MATRIX[0].xyz * (1.0 - exp(-drag * t)) / max(0.01, drag);
-	p.y = max(0.05, p.y - 0.5 * MODEL_MATRIX[1].y * t * t);
+	p.y = max(floor_y, p.y - 0.5 * MODEL_MATRIX[1].y * t * t);
 	float size = MODEL_MATRIX[1].x * (1.0 + INSTANCE_CUSTOM.z * age) * (1.0 - age * age);
 	if (t < 0.0 || age > 1.0) {
 		size = 0.0;

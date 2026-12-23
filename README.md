@@ -32,9 +32,10 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 | 2 | Elegir Fútbol |
 | 3 | Elegir Carreras |
 | 4 | Elegir Bosque encantado |
-| G | En Carreras y Bosque: cambiar la calidad gráfica (Alta, Media, Baja) |
-| F | En Carreras y Bosque: mostrar u ocultar los FPS |
-| Enter | Empezar el último juego elegido, con 1/2/3/4 o desde el celular del anfitrión (al abrir, Arena) |
+| 5 | Elegir La magia dormida |
+| G | En Carreras, Bosque y La magia dormida: cambiar la calidad gráfica (Alta, Media, Baja) |
+| F | En Carreras, Bosque y La magia dormida: mostrar u ocultar los FPS |
+| Enter | Empezar el último juego elegido, con 1/2/3/4/5 o desde el celular del anfitrión (al abrir, Arena) |
 | Esc | Cortar la partida y volver al lobby |
 | Tab | Probar otra dirección IP (si el QR no conecta) |
 | F11 o Alt+Enter | Pantalla completa (entrar y salir) |
@@ -64,6 +65,16 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
   | **B** (Freno) | Frenar |
 
   Arranca en calidad **Alta** y baja sola si no llega a 48 FPS. Todavía no tiene poderes ni elección de personaje.
+
+- **La magia dormida**: aventura en equipo, de 1 a 8, por capítulos. El mundo quedó gris porque se apagaron sus seis cristales; cada cosa que logran le devuelve el color. Todos comparten la cámara: quien se aleja o se queda sin corazones vuelve en una burbuja. Está listo el **capítulo 1, El Valle Dormido**: despertar el prado, prender los faroles del bosque, repetir la canción del árbol, bucear por perlas, cruzar en tortuga, alimentar dragones, volar y vencer al guardián de piedra.
+
+  | Control | Caminando | En el agua | En el dragón |
+  |---|---|---|---|
+  | Joystick | Moverte | Nadar | Volar |
+  | **A** | Saltar; mantenido, planear | Subir | Pirueta |
+  | **B** | Magia | Bucear | Fuego |
+
+  Guarda solo al terminar cada misión (en la PC, para todo el grupo): otro día se elige **Continuar**, aunque jueguen otras personas. Cortar con Esc no borra lo guardado. Las teclas G y F también funcionan acá.
 
 - **Bosque encantado**: supervivencia en equipo, de 1 a 8. Un círculo de luz cruza el bosque y hay que moverse con él: afuera se pierde vida. Vienen cada vez más bichos, la luz frena en 3 oleadas y al final espera el **Rey Tronco**. Una partida entera dura unos 6 minutos.
 
@@ -142,8 +153,10 @@ GAME=carreras node tools/sim_phones.mjs
 GAME=carreras node tools/check_controller.cjs
 GAME=bosque node tools/sim_phones.mjs
 GAME=bosque node tools/check_controller.cjs
+GAME=aventura node tools/sim_phones.mjs
+GAME=aventura node tools/check_controller.cjs
 ```
-`GAME` es `arena` (por defecto), `futbol`, `carreras` o `bosque`. Si Playwright está instalado global y Node no lo encuentra, agregá `NODE_PATH=<carpeta global de node_modules>` antes del comando.
+`GAME` es `arena` (por defecto), `futbol`, `carreras`, `bosque` o `aventura`. Si Playwright está instalado global y Node no lo encuentra, agregá `NODE_PATH=<carpeta global de node_modules>` antes del comando.
 
 Capturas del Fútbol en la tele (necesita pantalla o `xvfb`; guarda lobby, saque, juego, gol, saque de banda/córner y final en la carpeta indicada):
 ```bash

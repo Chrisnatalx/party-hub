@@ -10,6 +10,7 @@ const GAMES := [
 	{"name": "Fútbol", "art": "res://ui/art/futbol.jpg", "color": Color("7dff9a")},
 	{"name": "Carreras", "art": "res://games/carreras/fotos/village.jpg", "color": Color("ffd04a")},
 	{"name": "Bosque encantado", "art": "res://ui/art/bosque.jpg", "color": Color("8dffd0")},
+	{"name": "La magia dormida", "art": "res://ui/art/aventura.jpg", "color": Color("ffb0e0")},
 ]
 
 var _back := Backdrop.new()
@@ -85,12 +86,13 @@ func _layout() -> void:
 	_put(_qr, 170, 244, 440, 440)  # la imagen ya trae el margen blanco que pide el QR
 	_put(_url, 60, 702, 660, 50, 40)
 	_put(_ip_hint, 60, 750, 660, 32, 23)
-	_put(_help, 60, 1026, 1800, 36, 25)
+	_put(_help, 60, 1026, 1800, 36, 23)
 	_put(_error, 160, 180, 1600, 70, 34)
 	var n := _cards.size()
-	var w := 356.0
+	var gap := 34.0 if n < 5 else 24.0
+	var w := minf(356.0, (1860.0 - gap * (n - 1)) / n)
 	for i in n:
-		_put(_cards[i], 960 + (i - (n - 1) * 0.5) * (w + 34) - w * 0.5, 806, w, 200)
+		_put(_cards[i], 960 + (i - (n - 1) * 0.5) * (w + gap) - w * 0.5, 806, w, 200)
 		_cards[i].selected = _cards[i].title == _selected_name
 
 func _draw_art() -> void:
@@ -190,7 +192,7 @@ func _update_help() -> void:
 	for i in GAMES.size():
 		keys.append("%d = %s" % [i + 1, GAMES[i].name])
 	var enter := "Enter = empezar (%s)" % _selected_name if _selected_name != "" else "Enter = empezar"
-	_help.text = "★ = anfitrión elige desde el celular  ·  %s  ·  %s" % ["  ".join(keys), enter]
+	_help.text = "★ elige desde el celular  ·  %s  ·  %s" % ["  ".join(keys), enter]
 
 func show_error(text: String) -> void:
 	_error.text = text
