@@ -1,11 +1,11 @@
 // Simula 9 celulares contra el juego corriendo (godot --headless --path .).
-// Uso: [GAME=arena|futbol|carreras|bosque|aventura] node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
+// Uso: [GAME=arena|futbol|carreras|bosque|aventura|cine] node tools/sim_phones.mjs [host]   (Node 22+, sin dependencias)
 // Necesita una instancia de Godot recién arrancada: la sala debe estar vacía (lobby, sin partida).
 const host = process.argv[2] ?? '127.0.0.1';
 const URL = `ws://${host}:8081`;
 const GAME = process.env.GAME || 'arena';
-const LAYOUT = { arena: 'joystick_button', futbol: 'joystick_2buttons', carreras: 'joystick_2buttons', bosque: 'joystick_2buttons', aventura: 'joystick_2buttons' }[GAME];
-if (!LAYOUT) throw new Error('GAME debe ser arena, futbol, carreras, bosque o aventura');
+const LAYOUT = { arena: 'joystick_button', futbol: 'joystick_2buttons', carreras: 'joystick_2buttons', bosque: 'joystick_2buttons', aventura: 'joystick_2buttons', cine: 'joystick_2buttons' }[GAME];
+if (!LAYOUT) throw new Error('GAME debe ser arena, futbol, carreras, bosque, aventura o cine');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function phone(name, token = '') {
@@ -94,6 +94,16 @@ if (GAME === 'aventura') {
   for (const a of [true, false]) { phones[0].send({ t: 'input', x: 0, y: 0, a, b: false }); await sleep(120); }
   labels = await Promise.all(phones.map((p) => p.waitFor('labels', 9000)));
   check(labels.every((l) => ['Saltar', 'Subir'].includes(l.a) && l.b === 'Magia'), 'los 8 entran al capítulo con sus botones');
+}
+if (GAME === 'cine') {
+  // Prueba para cuatro: eligen personaje, entran, y los otros cuatro celulares dicen que miran.
+  let labels = await Promise.all(phones.map((p) => p.waitFor('labels', 9000)));
+  check(labels.filter((l) => l.a === 'Mirás').length === 4, 'juegan 4 y los otros 4 miran');
+  const four = phones.slice(0, 4);
+  await sleep(1000);
+  for (const a of [true, false]) { for (const p of four) p.send({ t: 'input', x: 0, y: 0, a, b: false }); await sleep(150); }
+  labels = await Promise.all(four.map((p) => p.waitFor('labels', 9000)));
+  check(labels.every((l) => l.a === 'Saltar' && l.b === 'Magia'), 'los 4 entran al bosque con sus botones');
 }
 if (GAME === 'carreras') {
   // Votan la pista; después corren 4 y los otros 4 miran, y su celular lo dice.
