@@ -140,6 +140,7 @@ func _ground(_a: float, _b: float, _c: float, _d: float, _e: float) -> void:
 
 func _water() -> void:
 	_pond_mat = GroveModels.mat("grove_pond")
+	_pond_mat.render_priority = -20  # antes que avisos y chispas: si no, el agua los tapa
 	var p := PlaneMesh.new()
 	p.size = Vector2(110, 90)
 	_put(p, Transform3D(Basis(), Vector3(391, GroveMap.WATER, -14))).material_override = _pond_mat

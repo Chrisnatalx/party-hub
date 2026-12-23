@@ -558,7 +558,7 @@ static func lamp(lit: bool) -> Mesh:  # nenúfar chiquito que se enciende
 				var a := TAU * i / (8.0 - ring) + ring * 0.4
 				var d := Vector3(cos(a), 0, sin(a))
 				var up := 0.35 + 0.55 * ring
-				k.paint(Color("ffd9ec").lerp(Color("ff9ac8"), 0.35 * (2 - ring)) if lit else Color("8a8f9c"), 0.45, -1.0, 0.12 if lit else 0.0).lathe_at(d * 0.25 + Vector3(0, 0.1, 0), d + Vector3(0, up, 0), [Vector2(0.10, 0), Vector2(0.36, 0.8), Vector2(0.24, 1.4), Vector2(0, 1.75 - 0.2 * ring)], 7)
+				k.paint(Color("ffd9ec").lerp(Color("ff9ac8"), 0.35 * (2 - ring)) if lit else Color("8a8f9c"), 0.45, -1.0, 0.04 if lit else 0.0).lathe_at(d * 0.25 + Vector3(0, 0.1, 0), d + Vector3(0, up, 0), [Vector2(0.10, 0), Vector2(0.36, 0.8), Vector2(0.24, 1.4), Vector2(0, 1.75 - 0.2 * ring)], 7)
 		k.paint(Color("ffcf4a") if lit else Color("6a6a60"), 0.4, 0.0, 1.0 if lit else 0.0).ball(Vector3(0, 0.7, 0), Vector3(0.42, 0.42, 0.42), 12, 8)
 		return k.commit(toy()))
 

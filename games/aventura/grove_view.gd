@@ -674,7 +674,7 @@ func _draw_pond(dt: float) -> void:
 			q[j].position.y = GroveMap.WATER + 0.06 * sin(now * 1.5 + i)
 			q[j].rotation = Vector3(0.05 * sin(now * 1.2 + i), i * 1.1, 0.05 * sin(now * 1.6 + i))
 		if lit and q[2] == null:
-			q[2] = world._glow(q[0].position + Vector3(0, 1.8, 0), Color("ffb8d8"), 3.0, 10.0)
+			q[2] = world._glow(q[0].position + Vector3(0, 1.8, 0), Color("ffb8d8"), 1.4, 10.0)
 		elif on and not lit and _rng.randf() < dt * 6.0:
 			spark(q[0].position + Vector3(_rng.randf_range(-1, 1), 0.8, _rng.randf_range(-1, 1)), Vector3(0, 1.8, 0), 0.16, 1.2, Color("ffc8e6"), 0.0, 0.4)
 	for i in _striders.size():
@@ -825,7 +825,7 @@ func _draw_queen(dt: float) -> void:
 		for j in 5:
 			var a := TAU * j / 5.0 + i
 			var rim := Vector3(q[0].x + cos(a) * 2.75 * fresh, GroveSim.WEB_Y, q[0].y + sin(a) * 2.75 * fresh)
-			_thread(rim, Vector3(rim.x + cos(a) * 0.7, 0.0, rim.z + sin(a) * 0.7), 0.035)
+			_thread(rim, Vector3(rim.x + cos(a) * 0.7, 0.0, rim.z + sin(a) * 0.7), 0.035 * fade)
 	for i in _falls.size():
 		_falls[i].visible = i < sim.slams.size() and sim.slams[i][1] < 0.8
 		if _falls[i].visible:

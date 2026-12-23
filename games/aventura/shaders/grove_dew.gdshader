@@ -32,8 +32,8 @@ void fragment() {
 	c = c * mix(vec3(0.90, 1.0, 0.98), vec3(0.42, 0.60, 0.62), smoothstep(0.55, 0.92, f));
 	c += vec3(1.0, 0.86, 0.55) * low * smoothstep(0.75, 0.2, f) * 0.22;
 	ALBEDO = vec3(0.01);
-	EMISSION = c * (1.0 - 0.5 * pow(f, 5.0)) + vec3(0.75, 0.95, 1.0) * pow(f, 6.0) * 0.55;
-	ROUGHNESS = 0.03;
+	EMISSION = min(c, vec3(3.0)) * (1.0 - 0.5 * pow(f, 5.0)) + vec3(0.75, 0.95, 1.0) * pow(f, 6.0) * 0.55;
+	ROUGHNESS = 0.09; // más liso, el sol dejaba un punto quemado que el desenfoque agrandaba
 	SPECULAR = 0.6;
 	METALLIC = 0.0;
 }
