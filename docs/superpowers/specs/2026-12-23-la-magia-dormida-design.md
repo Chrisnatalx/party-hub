@@ -107,6 +107,34 @@ Qué cambia según cuántas personas juegan:
 - A quien el coloso congela lo libera otra persona con B; a solas, el hielo se rompe solo.
 - Medido con bots: tres partidas con cada cantidad (1, 2, 4 y 8), de 7 min 56 s (cuatro) a 10 min 12 s (uno); la bajada sola dura 3 min 27 s. Con personas, los 20 min son una **estimación**.
 
+### Capítulo 5: Bosque Gigante
+**Pedido:** personajes chiquitos como insectos; libélulas, hojas trampolín, hongos y una guardiana reina araña. El resto lo decidí yo, a confirmar jugando.
+
+| # | Misión | Qué suma |
+|---|---|---|
+| 1 | La mudanza de las hormigas: 5 o 6 cargas | Despertar hormigas y tirar todos para el mismo lado; los escarabajos estorban |
+| 2 | Hojas que rebotan: 8 campanillas | A justo al caer rebota más alto; dos balancines lanzan a la otra punta |
+| 3 | La ruta del rocío: 5 o 6 brotes | Empujar gotas y juntarlas; el musgo seco se las toma |
+| 4 | Alas en espejo: 3 mariposas | Copiar un ala en la otra; la última se ve sólo a la luz de las luciérnagas |
+| 5 | La hoja en el charco: 5 nenúfares | La hoja va hacia donde está el peso; en un solo borde, se da vuelta |
+| 6 | Las libélulas tímidas | Esperarse; bajan antes si hay calma (13 s como máximo) |
+| 7 | ¡A ras del pasto! | Vuelo con aros, telas que se rompen con B y lluvia de gotas gigantes |
+| 8 | La reina tejedora: 3 etapas | Rebotar en su propia tela, cada vez más alto, y cortar los nudos que la atan |
+
+La reina no es mala: está atada y pide ayuda. Es peluda, con corona, pestañas y pulseras, para que no dé impresión.
+
+Qué cambia según cuántas personas juegan:
+
+| Personas | Cargas (de a dos) | Brotes | Manchas por mariposa (de a dos) | Cuánto aguanta la hoja | Nudos por etapa (de a dos) |
+|---|---|---|---|---|---|
+| 1 | 5 (0) | 5 | 3, 4, 5 (0) | no se da vuelta | 2, 3, 4 (0) |
+| 2 a 4 | 5 (2) | 5 | 3, 4, 5 (0, 1, 2) | de 0,80 a 0,75 | 2, 3, 4 (1) |
+| 5 a 8 | 6 (3) | 6 | 4, 5, 6 (1.ª: 0; 2.ª: 2; 3.ª: 3) | de 0,72 a 0,64 | 3, 4, 5 (2) |
+
+- Nadie queda trabado: las cargas de a dos y las manchas violetas ceden si se insiste, las campanillas bajan hasta la mano, una brisa lleva la hoja, los brotes grandes aceptan gotas chicas y los nudos descienden.
+- De a uno, en el balancín ayuda una vaquita de San Antonio.
+- Medido con bots, con tres sorteos distintos: entre 7 min 33 s y 9 min 9 s. Con personas, los 20 min son una **estimación**.
+
 ### Puzzles y coordinación en los capítulos 1 y 2
 **Pedido:** sumar puzzles, acertijos y desafíos de coordinación. Cuáles y cómo lo decidí yo, a confirmar jugando. Violeta significa siempre "de a dos".
 
@@ -134,6 +162,8 @@ Acertijos, con cualquier cantidad de gente y sorteados en cada partida:
 - `reef_map.gd`, `reef_sim.gd`, `reef_world.gd`, `reef_models.gd`, `reef_view.gd`: capítulo 2.
 - `dunes_map.gd`, `dunes_sim.gd`, `dunes_world.gd`, `dunes_models.gd`, `dunes_view.gd`, `shaders/sand.gdshader`, `shaders/dust.gdshader`: capítulo 3.
 - `aurora_chapter.gd`, `aurora_map.gd`, `aurora_sim.gd`, `aurora_world.gd`, `aurora_models.gd`, `aurora_view.gd`, `shaders/aurora/`: capítulo 4.
+
+- `grove_map.gd`, `grove_sim.gd`, `grove_world.gd`, `grove_models.gd`, `grove_view.gd`, `grove_chapter.gd`, `shaders/grove_*.gdshader`: capítulo 5. Materiales: `CREDITOS_grove.md`.
 - `adventure_save.gd`, `adventure_menu.gd`: guardado y pantalla para continuar o elegir capítulo.
 - `aventura.gd`: etapas y contrato con el lobby.
 - `shaders/vida.gdshaderinc`: la ola de color, compartida por suelo, pasto, plantas y agua.
