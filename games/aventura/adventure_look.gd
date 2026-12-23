@@ -2,7 +2,7 @@
 class_name AdventureLook
 extends RefCounted
 
-const FUR_LAYERS := 7
+const FUR_LAYERS := 9
 
 static func _once(key: String, make: Callable) -> Variant:
 	return RaceLook._once("aventura_" + key, make)
@@ -11,7 +11,7 @@ static func shader(file: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(AdventureModels.DIR + file + ".gdshader")
 	m.set_shader_parameter("noise_tex", RaceLook.noise())
-	if file != "cloudvol" and file != "grass" and file != "fur" and file != "fall":
+	if file != "cloudvol" and file != "grass" and file != "fur" and file != "fall" and file != "toy":
 		m.set_shader_parameter("nrm_tex", RaceLook.normals())
 	for k in params:
 		m.set_shader_parameter(k, params[k])
@@ -25,18 +25,22 @@ static func waterfall() -> ShaderMaterial:
 
 ## Las mismas hojas para lo que no es del valle (guardián, islas): no hace falta otro material.
 static func scaly() -> ShaderMaterial:
-	return _once("scaly", func(): return shader("beast", {"scales": 1.0}))
+	return _once("scaly", func(): return shader("beast", {"scales": 1.0, "limb": 2}))
 
 static func rocky() -> ShaderMaterial:
 	return _once("rocky", func(): return shader("beast", {"stone": 1.0}))
 
+## Criaturas blandas y brillantes: `limb` elige cómo se doblan (ver flexion.gdshaderinc).
+static func toy(limb: int, coat := 0.0) -> ShaderMaterial:
+	return _once("toy%d_%s" % [limb, coat], func(): return shader("toy", {"limb": limb, "coat": coat}))
+
 ## Felpa para los personajes. Con `fur` se suman las capas de pelo (calidad Ultra).
 static func plush(fur: bool) -> ShaderMaterial:
 	return _once("plush%s" % fur, func():
-		var m := shader("beast", {"plush": 1.0})
+		var m := shader("beast", {"plush": 1.0, "limb": 1})
 		var last := m
 		for i in FUR_LAYERS if fur else 0:
-			var f := shader("fur", {"shell": (i + 1.0) / FUR_LAYERS})
+			var f := shader("fur", {"shell": (i + 1.0) / FUR_LAYERS, "limb": 1})
 			last.next_pass = f
 			last = f
 		return m)

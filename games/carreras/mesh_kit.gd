@@ -66,6 +66,20 @@ func box(center: Vector3, size: Vector3) -> void:
 			var o := center + nor * h[ax]
 			quad(o - u - w, o + u - w, o + u + w, o - u + w, nor)
 
+## Tubo que pasa por los mismos puntos pero en curva, con `cuts` tramos entre cada par: para
+## colas y tentáculos que después se doblan.
+func smooth_tube(path: Array, rad: Array, sides := 10, cuts := 4) -> void:
+	var p := []
+	var r := []
+	for i in path.size() - 1:
+		for q in cuts:
+			var t := q / float(cuts)
+			p.append(path[i].cubic_interpolate(path[i + 1], path[maxi(i - 1, 0)], path[mini(i + 2, path.size() - 1)], t))
+			r.append(maxf(0.0, cubic_interpolate(rad[i], rad[i + 1], rad[maxi(i - 1, 0)], rad[mini(i + 2, rad.size() - 1)], t)))
+	p.append(path[-1])
+	r.append(rad[-1])
+	tube(p, r, sides)
+
 ## Grilla de anillos cerrados: rings[i] tiene la misma cantidad de puntos. Normales suaves.
 func rings(rs: Array, closed := true) -> void:
 	var m: int = rs[0].size()

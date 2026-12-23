@@ -11,6 +11,7 @@ var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var bloom := -30.0
 var _mats: Array = []
+var _lawns: Array = []
 var _living := AdventureModels.living()
 var _leaf := AdventureLook.leaf()
 var _lake: ShaderMaterial
@@ -18,6 +19,8 @@ var _volume := MeshInstance3D.new()  # nubes con volumen (Ultra)
 var _ultra := false
 var moonlit := 1.0  # lo dormido es noche de luna; los otros capítulos tienen su propio sueño
 var _level := 3
+var breeze := Vector2(1.0, 0.28)  # hacia dónde sopla
+var gale := 1.0
 var _place := ""
 var _eye := CameraAttributesPractical.new()
 var _grass: Array = []
@@ -61,6 +64,8 @@ static func _turn(yaw: float, s := 1.0) -> Basis:
 func _shade(file: String) -> ShaderMaterial:
 	var m := AdventureLook.shader(file)
 	_mats.append(m)
+	if file == "grass":
+		_lawns.append(m)
 	return m
 
 func _sky() -> void:
@@ -709,6 +714,8 @@ func update(dt: float, cam: Vector3, focus: float) -> void:
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("bloom_x", bloom)
 		m.set_shader_parameter("moonlit", moonlit)
+		m.set_shader_parameter("breeze", breeze)
+		m.set_shader_parameter("gale", gale)
 	_thin_grass(cam)
 	_living.set_shader_parameter("focus_depth", focus)
 	_leaf.set_shader_parameter("focus_depth", focus)
@@ -722,6 +729,14 @@ func update(dt: float, cam: Vector3, focus: float) -> void:
 		_volume.position = Vector3(FLIGHT.x, FLIGHT.y - 18.0, cam.z) if cam.x > 2500.0 else Vector3(ValleyMap.ARENA.x, 8.0, 0.0)
 	if _clouds.visible:
 		_clouds.position = Vector3(FLIGHT.x, FLIGHT.y - 46.0, cam.z - 500.0) if cam.x > 2500.0 else Vector3(ValleyMap.ARENA.x, -24.0, -400.0)
+
+## El pasto se aparta donde hay alguien y vuelve solo.
+func trample(heroes: Array) -> void:
+	var feet := PackedVector4Array()
+	for i in 8:
+		feet.append(Vector4(heroes[i].p.x, heroes[i].p.z, heroes[i].p.y, 1.0) if i < heroes.size() and heroes[i].bubble <= 0.0 else Vector4.ZERO)
+	for m: ShaderMaterial in _lawns:
+		m.set_shader_parameter("feet", feet)
 
 ## Lejos hacen falta menos matas: no se nota y alcanza para que cerca sea tupido.
 func _thin_grass(cam: Vector3) -> void:

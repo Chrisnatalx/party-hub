@@ -150,7 +150,7 @@ func draw(dt: float) -> void:
 	for e in sim.events:
 		_event(e)
 	sim.events.clear()
-	var ahead := Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second if is_inside_tree() else 0.0
+	var ahead := _ahead()
 	var goal := bloom_goal()
 	if sim.step == AdventureSim.Step.DONE:
 		_end += dt
@@ -168,6 +168,7 @@ func draw(dt: float) -> void:
 		place = "forest"
 	world.mood(place, 1.0 if now < 0.2 else 1.0 - exp(-1.2 * dt))
 	world.update(dt, camera.position, reach if sim.step < AdventureSim.Step.FLIGHT and tour < 0.0 else 0.0)
+	world.trample(sim.heroes)
 	world.show_crystal(_end)
 	for h in sim.heroes:
 		if sim.flying():
@@ -279,7 +280,8 @@ func _draw_life(dt: float) -> void:
 		if lake:
 			var beat := sin(now * 2.4 + i * 1.7)
 			_jellies[i].position = sim.jelly(i)
-			_jellies[i].scale = Vector3(1.0 + 0.10 * beat, 1.0 - 0.13 * beat, 1.0 + 0.10 * beat)
+			_jellies[i].scale = Vector3(1.0, 1.0 - 0.10 * beat, 1.0)
+			_jellies[i].set_instance_shader_parameter("beat", Vector3(now * 2.4 + i * 1.7 + 0.001, 0, 0))
 	_turtle.visible = sim.step >= AdventureSim.Step.PEARLS and sim.step <= AdventureSim.Step.FRUITS
 	if sim.step == AdventureSim.Step.PEARLS:  # duerme en el fondo; se le ve el jardín
 		_turtle.position = Vector3(sim.turtle.x + 6.0, -5.2, sim.turtle.y - 1.0)
@@ -292,6 +294,8 @@ func _draw_life(dt: float) -> void:
 		var up := fed >= (i + 1) * 2
 		var d: Dictionary = _nest[i]
 		d.root.visible = sim.step < AdventureSim.Step.FLIGHT
+		d.body.set_instance_shader_parameter("beat", Vector3(now * (3.2 if up else 1.1) + i, 0, 0))  # respira y mueve la cola
+		d.body.set_instance_shader_parameter("hang", Vector3(0.10 * sin(now * 0.6 + i), 0, 0))
 		for w in d.wings:
 			w.rotation.z = lerpf(w.rotation.z, 0.35 + 0.35 * sin(now * 5.0 + i) if up else -0.35 + 0.03 * sin(now * 1.2 + i), 1.0 - exp(-4.0 * dt))
 		if not up and _rng.randf() < dt * 1.2:
@@ -350,7 +354,7 @@ func _ambient(dt: float) -> void:
 		var p := Vector2(sim.center.x + _rng.randf_range(-24, 24), sim.center.z + _rng.randf_range(-16, 10))
 		var lit := p.x < world.bloom
 		var y := maxf(ValleyMap.height(p.x, p.y), 0.0) + _rng.randf_range(0.5, 4.0)
-		spark(Vector3(p.x, y, p.y), _jit(0.6), 0.09, 3.0, [Color("fff09a"), Color("ffb0dc"), Color("9affd0")][_rng.randi() % 3] if lit else Color(0.5, 0.55, 0.75, 0.6))
+		spark(Vector3(p.x, y, p.y), Vector3(1.3, 0.25, 0.3) + _jit(0.6), 0.09, 3.6, [Color("fff09a"), Color("ffb0dc"), Color("9affd0")][_rng.randi() % 3] if lit else Color(0.5, 0.55, 0.75, 0.6))
 	if absf(sim.center.x - ValleyMap.FIRE.x) < 45.0:
 		for i in 2:
 			if _rng.randf() < dt * 45.0:

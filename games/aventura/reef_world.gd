@@ -10,7 +10,7 @@ var _abyss := ShaderMaterial.new()
 var _gloom := 0.0
 
 func build() -> void:
-	moonlit = 0.0
+	moonlit = 2.0
 	_rng.seed = 33
 	_mats = [_living, _leaf]
 	_water_look()
@@ -139,18 +139,24 @@ func _carpet() -> void:
 		var k := MeshKit.new()
 		var r := RandomNumberGenerator.new()
 		r.seed = q
-		for i in 7:
+		for i in 10:
 			var d := Vector3(cos(i * 2.4), 0, sin(i * 2.4))
-			var s := Vector3(-d.z, 0, d.x) * 0.05
-			var tall := r.randf_range(0.5, 1.1)
-			var bend := d * r.randf_range(0.1, 0.3)
-			k.paint([Color("3fae7a"), Color("7fc05a"), Color("2f8fa0")][q].lightened(0.1 * r.randf()))
-			var o := k.vert(d * 0.1 - s, Vector3.UP, Vector2(0, 0))
-			k.vert(d * 0.1 + s, Vector3.UP, Vector2(1, 0))
-			k.vert(d * 0.1 + bend * 0.4 + s + Vector3.UP * tall * 0.6, Vector3.UP, Vector2(1, 0.6))
-			k.vert(d * 0.1 + bend * 0.4 - s + Vector3.UP * tall * 0.6, Vector3.UP, Vector2(0, 0.6))
-			k.vert(d * 0.1 + bend + Vector3.UP * tall, Vector3.UP, Vector2(0.5, 1))
-			k.idx.append_array([o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 4])
+			var s := Vector3(-d.z, 0, d.x) * r.randf_range(0.028, 0.045)
+			var tall := r.randf_range(0.5, 1.35)
+			var bend := d * r.randf_range(0.08, 0.26)
+			var root := d * (0.05 + 0.24 * sqrt(r.randf()))
+			var tone: Color = [Color("3fae7a"), Color("8fc850"), Color("2f9fb0")][q].lightened(0.14 * r.randf())
+			var from := k.v.size()
+			for j in 4:  # cinta en tramos, para que ondule
+				var t := j / 3.0
+				k.paint(tone.lerp(Color("e8ffb0"), 0.35 * t * t))
+				var p := root + bend * t * t + Vector3.UP * tall * t
+				var w := s * (1.0 - 0.85 * t * t)
+				k.vert(p - w, Vector3.UP, Vector2(0, t))
+				k.vert(p + w, Vector3.UP, Vector2(1, t))
+			for j in 3:
+				var o := from + j * 2
+				k.idx.append_array([o, o + 1, o + 3, o, o + 3, o + 2])
 		kinds.append(k.commit(mat))
 	for q in 5:
 		var k := MeshKit.new()
@@ -175,7 +181,7 @@ func _carpet() -> void:
 					k.paint(c, 0.7).lathe_at(Vector3(cos(i * 1.3) * 0.13, -0.03, sin(i * 1.3) * 0.13), Vector3(cos(i * 1.3) * 0.3, 1, sin(i * 1.3) * 0.3), [Vector2(0.05, 0), Vector2(0.085, 0.3 + 0.1 * (i % 3)), Vector2(0.03, 0.31 + 0.1 * (i % 3))], 7)
 		kinds.append(k.commit(AdventureModels.living()))
 	var tiles := {}
-	for i in 52000:
+	for i in 56000:
 		var p := Vector2(_rng.randf_range(-40, 468), _rng.randf_range(-34, 27))
 		var city := p.x > 180.0 and p.x < 244.0
 		if absf(p.y - ReefMap.path_z(p.x)) < 1.8 + _rng.randf() or (city and i % 9 > 0) or (p.x > 322.0 and p.x < 420.0 and i % 4 > 0):

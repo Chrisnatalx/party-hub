@@ -436,7 +436,7 @@ static func fish(v: int) -> Mesh:
 		for sg in [-1.0, 1.0]:
 			k.paint(Color.WHITE, 0.1).ball(Vector3(sg * 0.13, 0.08, 0.34), Vector3(0.05, 0.085, 0.085), 10, 7)
 			k.paint(Color("101020"), 0.05).ball(Vector3(sg * 0.165, 0.08, 0.36), Vector3(0.03, 0.05, 0.05), 8, 6)
-		return k.commit(AdventureModels.mat(0.8)))
+		return k.commit(AdventureLook.toy(4, 0.8)))
 
 ## Anguila eléctrica, por tramos: la cabeza y un eslabón que se repite.
 static func eel_head() -> Mesh:
@@ -491,12 +491,12 @@ static func lamp_jelly() -> Mesh:
 			var a := TAU * i / 16.0
 			var d := Vector3(cos(a), 0, sin(a))
 			var long := 2.6 + 0.9 * sin(i * 1.9)
-			k.paint(c.lerp(Color("ffb0f0"), 0.4 * (i % 2)), 0.3, 0.0, 0.5).tube([d * 1.6, d * 1.75 + Vector3(0, -long * 0.33, 0), d * 1.4 + Vector3(0, -long * 0.66, 0), d * 1.6 + Vector3(0, -long, 0)], [0.09, 0.075, 0.05, 0.0], 6)
+			k.paint(c.lerp(Color("ffb0f0"), 0.4 * (i % 2)), 0.3, 0.0, 0.5).smooth_tube([d * 1.6, d * 1.75 + Vector3(0, -long * 0.33, 0), d * 1.4 + Vector3(0, -long * 0.66, 0), d * 1.6 + Vector3(0, -long, 0)], [0.09, 0.075, 0.05, 0.0], 6)
 		for sg in [-1.0, 1.0]:  # carita
 			k.paint(Color("1c2a50"), 0.1).ball(Vector3(sg * 0.5, 0.62, 1.66), Vector3(0.13, 0.19, 0.09), 10, 7)
 			k.paint(Color.WHITE, 0.1, 0.0, 0.8).ball(Vector3(sg * 0.5 + 0.04, 0.70, 1.74), Vector3.ONE * 0.05, 6, 5)
 		k.paint(Color("1c2a50"), 0.2).tube([Vector3(-0.2, 0.40, 1.83), Vector3(0, 0.33, 1.86), Vector3(0.2, 0.40, 1.83)], 0.04, 5)
-		return k.commit(AdventureModels.mat(1.0)))
+		return k.commit(AdventureLook.toy(8, 1.0)))
 
 static func eyes() -> Mesh:
 	return _once("eyes", func():
@@ -514,7 +514,7 @@ static func manta_body(c: Color) -> Mesh:
 		var dark := c.darkened(0.25)
 		k.paint(dark, 0.4).loft([[-2.4, 0.10, -0.06, 0.12, 2.0], [-1.6, 0.6, -0.16, 0.34, 2.0], [-0.4, 1.0, -0.26, 0.56, 2.2], [0.9, 1.05, -0.28, 0.58, 2.4], [1.8, 0.85, -0.22, 0.42, 2.6], [2.15, 0.62, -0.12, 0.24, 2.6]], 30)
 		k.paint(Color("eef4ff"), 0.5).loft([[-1.8, 0.4, -0.22, 0.05, 2.0], [-0.4, 0.85, -0.34, 0.05, 2.2], [0.9, 0.9, -0.36, 0.05, 2.4], [2.0, 0.6, -0.2, 0.05, 2.4]], 22)
-		k.paint(dark, 0.4).tube([Vector3(0, 0.05, -2.2), Vector3(0, 0.10, -3.6), Vector3(0, 0.0, -5.2), Vector3(0, 0.15, -6.6)], [0.13, 0.08, 0.05, 0.0], 8)
+		k.paint(dark, 0.4).smooth_tube([Vector3(0, 0.05, -2.2), Vector3(0, 0.10, -3.6), Vector3(0, 0.0, -5.2), Vector3(0, 0.15, -6.6)], [0.13, 0.08, 0.05, 0.0], 8)
 		for sg in [-1.0, 1.0]:
 			k.paint(dark, 0.4).tube([Vector3(sg * 0.68, 0.05, 1.9), Vector3(sg * 0.82, 0.0, 2.5), Vector3(sg * 0.62, -0.1, 3.05)], [0.24, 0.2, 0.05], 10)
 			k.paint(Color.WHITE, 0.12).ball(Vector3(sg * 0.90, 0.22, 1.70), Vector3(0.14, 0.19, 0.19), 12, 8)
@@ -522,7 +522,7 @@ static func manta_body(c: Color) -> Mesh:
 			for i in 5:  # dibujos de luz en el lomo
 				k.paint(c.lightened(0.5), 0.3, 0.0, 0.8).ball(Vector3(sg * (0.42 + 0.07 * i), 0.50 - 0.05 * i - 0.03 * absf(i - 2.0), 1.2 - i * 0.55), Vector3(0.11 - 0.01 * i, 0.04, 0.16), 10, 6)
 		k.paint(Color("7a4a2c"), 0.6).loft([[-0.75, 0.5, 0.45, 0.72, 2.6], [0.0, 0.6, 0.5, 0.74, 2.8], [0.6, 0.5, 0.48, 0.78, 2.6]], 14)
-		return k.commit(AdventureModels.mat(0.7)))
+		return k.commit(AdventureLook.toy(5, 0.7)))
 
 ## Aleta derecha (+X), de las dos caras.
 static func manta_wing(c: Color) -> Mesh:
@@ -552,7 +552,7 @@ static func manta_wing(c: Color) -> Mesh:
 		_fix(k)
 		for i in 6:
 			k.paint(c.lightened(0.5), 0.3, 0.0, 0.8).ball(Vector3(0.8 + i * 0.48, 0.26 - 0.02 * i + 0.012 * i * i, 0.55 - 0.17 * i), Vector3(0.16 - 0.012 * i, 0.03, 0.10), 10, 5)
-		return k.commit(AdventureModels.mat(0.7)))
+		return k.commit(AdventureLook.toy(6, 0.7)))
 
 ## Pez globo enojado (en el viaje en manta).
 static func puffer() -> Mesh:

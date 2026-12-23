@@ -114,7 +114,7 @@ func _mount(c: Color) -> Dictionary:
 	n.mesh = DunesModels.board(c)
 	n.scale = Vector3.ONE * 1.5
 	root.add_child(n)
-	return {"root": root, "wings": []}
+	return {"root": root, "body": n, "wings": []}
 
 # ---------------------------------------------------------------- estado de la misión
 
@@ -154,7 +154,7 @@ func draw(dt: float) -> void:
 	for e in sim.events:
 		_event(e)
 	sim.events.clear()
-	var ahead := Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second if is_inside_tree() else 0.0
+	var ahead := _ahead()
 	var want := bloom_goal()
 	if sim.won():
 		_end += dt
@@ -165,6 +165,7 @@ func draw(dt: float) -> void:
 		world.bloom = lerpf(world.bloom, want, 1.0 - exp(-0.9 * dt)) if now > 0.2 else want
 	world.mood(place(), 1.0 if now < 0.2 else 1.0 - exp(-1.1 * dt))
 	world.update(dt, camera.position, reach if sim.step < DunesSim.Step.RIDE and tour < 0.0 else 0.0)
+	world.trample(sim.heroes)
 	world.show_crystal(_end)
 	for h in sim.heroes:
 		if sim.flying():
@@ -208,7 +209,7 @@ func _bolt(i: int, x: float, d: float, dt: float) -> void:
 func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	var b: Dictionary = _bodies[h]
 	var d: Node3D = b.dragon.root
-	d.visible = h.safe <= 0.0 or fmod(now * 12.0, 1.0) < 0.75
+	d.visible = h.safe <= 0.0 or fmod(now * 12.0 + h.id * 0.37, 1.0) < 0.75
 	var f := h.f + h.fv * ahead
 	var at := sim.dist + AdventureBase.FLY_SPEED * ahead
 	d.position = _sky(Vector2(f.x, maxf(0.0, f.y) + 0.12), at)
@@ -224,6 +225,8 @@ func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	b.body.position = Vector3.ZERO
 	b.body.rotation = Vector3(0.16 + 0.10 * air, 0, 0.06 * sin(now * 6.0 + h.id))
 	b.body.scale = Vector3(2.0 - tall, tall, 2.0 - tall)
+	spring(b.hang, Vector3(h.fv.x * 0.03, clampf(-h.fv.y * 0.03, -0.3, 0.3), -0.26), 60.0, 7.0, dt)
+	_pose(b, h, 0.3 + clampf(h.fv.x * -0.03, -0.4, 0.4), 0.1 * air, 1.0, 0.0)
 	for i in 2:
 		b.feet[i].position = Vector3((i * 2 - 1) * 0.36, 0.0, 0.1)
 	b.arm.rotation.x = 0.4 + 0.3 * sin(now * 4.0 + h.id)
@@ -236,6 +239,7 @@ func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 
 func _follow_ride(j: Vector3, slow: float) -> void:
 	var mid := 0.0
+	var at := sim.dist + AdventureBase.FLY_SPEED * _ahead()
 	var high := 0.0
 	var wide := 0.0
 	for h in sim.heroes:
@@ -245,8 +249,8 @@ func _follow_ride(j: Vector3, slow: float) -> void:
 		wide = maxf(wide, absf(h.f.x - mid))
 	reach = lerpf(reach, 14.0 + maxf(0.0, wide - 5.0) * 0.9, slow)
 	focus.y = lerpf(focus.y, high * 0.45, slow)  # acompaña los saltos sin copiarlos
-	camera.position = _sky(Vector2(mid * 0.8, 5.0 + focus.y), sim.dist - reach) + j
-	camera.look_at(_sky(Vector2(mid * 0.85, 1.4 + focus.y * 0.7), sim.dist + 20.0) + j)
+	camera.position = _sky(Vector2(mid * 0.8, 5.0 + focus.y), at - reach) + j
+	camera.look_at(_sky(Vector2(mid * 0.85, 1.4 + focus.y * 0.7), at + 20.0) + j)
 	world.set_focus(420.0)
 
 func _move_camera(dt: float) -> void:
@@ -614,7 +618,7 @@ func _ambient(dt: float) -> void:
 		for i in 9 if gust else (5 if sim.wind == "warn" else 3):
 			if _rng.randf() < dt * 55.0:
 				var p := Vector2(c.x + _rng.randf_range(-6, 34), c.z + _rng.randf_range(-20, 14))
-				dust(DunesMap.ground(p, _rng.randf_range(0.2, 6.0)), Vector3(-38.0 if gust else -15.0, _rng.randf_range(-0.6, 1.0), _rng.randf_range(-2, 2)), 0.75 if gust else 0.5, 0.9, Color(SAND, 0.5 if gust else 0.32), 0.0, 0.1, 1.2, 4.0 if gust else 2.0)
+				dust(DunesMap.ground(p, _rng.randf_range(0.2, 6.0)), Vector3(-38.0 if gust else -15.0, _rng.randf_range(-0.6, 1.0), _rng.randf_range(-2, 2)), 0.75 if gust else 0.5, 0.9, Color(SAND, 0.24 if gust else 0.22), 0.0, 0.1, 1.2, 4.0 if gust else 2.0)
 		if gust:
 			_shake = maxf(_shake, 0.22)
 		return

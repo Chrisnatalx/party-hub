@@ -131,7 +131,7 @@ func _mount(c: Color) -> Dictionary:
 		w.mesh = ReefModels.manta_wing(c)
 		pivot.add_child(w)
 		wings.append(w)
-	return {"root": root, "wings": wings}
+	return {"root": root, "body": body, "wings": wings}
 
 ## La burbuja de luna: casco transparente para respirar.
 func _helmet(body: Node3D) -> MeshInstance3D:
@@ -213,7 +213,7 @@ func draw(dt: float) -> void:
 	for e in sim.events:
 		_event(e)
 	sim.events.clear()
-	var ahead := Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second if is_inside_tree() else 0.0
+	var ahead := _ahead()
 	var want := bloom_goal()
 	if sim.won():
 		_end += dt
@@ -224,6 +224,7 @@ func draw(dt: float) -> void:
 		world.bloom = lerpf(world.bloom, want, 1.0 - exp(-0.9 * dt)) if now > 0.2 else want
 	world.mood(place(), 1.0 if now < 0.2 else 1.0 - exp(-1.1 * dt))
 	world.update(dt, camera.position, reach if sim.step < ReefSim.Step.FLIGHT and tour < 0.0 else 0.0)
+	world.trample(sim.heroes)
 	world.show_crystal(_end)
 	for h in sim.heroes:
 		_helmets[h].visible = h.bubble <= 0.0 and h.kind >= 0
@@ -347,7 +348,8 @@ func _draw_missions(dt: float) -> void:
 		_beat += dt * (3.4 if sim.lamp_on else 1.6)
 		var beat := sin(_beat)
 		_jelly.position = to + Vector3(0, 0.25 * beat, 0)
-		_bell.scale = Vector3(1.0 + 0.07 * beat, 1.0 - 0.09 * beat, 1.0 + 0.07 * beat)
+		_bell.scale = Vector3(1.0, 1.0 - 0.07 * beat, 1.0)
+		_bell.set_instance_shader_parameter("beat", Vector3(_beat + 0.001, 0, 0))
 		_jelly_light.light_energy = (15.0 + beat) if sim.step == ReefSim.Step.LAMP else 3.0
 		if _rng.randf() < dt * 10.0:
 			spark(to + _jit(1.8), Vector3(0, -0.5, 0), 0.10, 2.0, Color("bfeaff"), 0.0, 0.3)
@@ -365,8 +367,9 @@ func _draw_missions(dt: float) -> void:
 		var near := smoothstep(0.0, 3.0, sim.step_time) if sim.step == ReefSim.Step.MANTA else 0.0
 		m.root.position = ReefMap.ground(ReefMap.MANTA, lerpf(7.5, [4.6, 6.2, 7.4][i], near) + 0.4 * sin(now * 0.8 + i)) + Vector3(cos(a), 0, sin(a)) * ([1.0, 6.5, 8.0][i]) + Vector3(0, 0, -5.0 if i == 0 else 0.0)
 		m.root.rotation = Vector3(0, -a, 0.12 * sin(now * 0.7 + i))
-		for w in m.wings:
-			w.rotation.z = 0.10 + 0.42 * sin(now * 2.1 + i)
+		for w in [m.body] + m.wings:
+			w.set_instance_shader_parameter("beat", Vector3(now * 2.1 + i, 0, 0))
+			w.set_instance_shader_parameter("pose", Vector4(0.55, 0, 0, 0))
 
 ## Cuerpo que sigue el rastro de la cabeza.
 func _draw_eel(i: int, dt: float) -> void:
@@ -477,7 +480,7 @@ func _draw_schools() -> void:
 			var r := 0.5 * sqrt(i)
 			var p := basis * Vector3(cos(a) * r, sin(a) * r * 0.6, 0.7 * sin(i * 1.7) * r)
 			p += Vector3(sin(now * 1.3 + i), cos(now * 1.1 + i * 2.0), sin(now * 0.9 + i * 3.0)) * 0.16
-			var wag := Basis(Vector3.UP, 0.22 * sin(now * 13.0 + i * 1.9))
+			var wag := Basis(Vector3.UP, 0.06 * sin(now * 3.0 + i * 1.9))
 			mm.set_instance_transform(i, Transform3D((basis * wag).scaled(Vector3.ONE * (0.55 + 0.2 * sin(i * 2.3))), p))
 
 func _ambient(dt: float) -> void:

@@ -25,7 +25,7 @@ static func dragon_body(c: Color) -> Mesh:
 	return _once("dragon" + c.to_html(), func():
 		var k := MeshKit.new()
 		k.paint(c, 0.45)
-		k.tube([Vector3(0, 0.35, -4.6), Vector3(0, 0.15, -3.6), Vector3(0, 0.0, -2.4), Vector3(0, 0.05, -1.2), Vector3(0, 0.1, 0), Vector3(0, 0.25, 1.1), Vector3(0, 0.75, 2.0), Vector3(0, 1.3, 2.7)], [0.05, 0.2, 0.42, 0.78, 0.98, 0.82, 0.5, 0.42], 26)
+		k.smooth_tube([Vector3(0, 0.35, -4.6), Vector3(0, 0.15, -3.6), Vector3(0, 0.0, -2.4), Vector3(0, 0.05, -1.2), Vector3(0, 0.1, 0), Vector3(0, 0.25, 1.1), Vector3(0, 0.75, 2.0), Vector3(0, 1.3, 2.7)], [0.05, 0.2, 0.42, 0.78, 0.98, 0.82, 0.5, 0.42], 26)
 		k.paint(_belly(c), 0.6).tube([Vector3(0, -0.2, -2.6), Vector3(0, -0.3, -1.2), Vector3(0, -0.32, 0), Vector3(0, -0.12, 1.1), Vector3(0, 0.45, 2.05), Vector3(0, 1.05, 2.72)], [0.2, 0.56, 0.7, 0.6, 0.36, 0.3], 12)
 		# cabeza
 		var h := Vector3(0, 1.62, 3.15)
@@ -68,12 +68,23 @@ static func dragon_wing(c: Color) -> Mesh:
 				if q > 1:  # borde festoneado entre dedos
 					rim.append(((bones[q - 1] + bones[q]) * 0.5).lerp(bones[0], 0.16))
 				rim.append(bones[q])
-			var o := k.vert(bones[0] + Vector3(0, 0.02 * up, 0), Vector3.UP * up)
-			for p in rim:
-				k.vert(p + Vector3(0, 0.02 * up, 0), Vector3.UP * up)
-			for i in rim.size() - 1:
-				k.tri(o, o + 1 + i, o + 2 + i)
-		return k.commit(AdventureModels.mat(0.2)))
+			for i in rim.size() - 1:  # gajos partidos en tramos: así el ala se curva
+				var rs := []
+				for q in 7:
+					var ring := PackedVector3Array()
+					for j in 5:
+						ring.append(bones[0].lerp(rim[i].lerp(rim[i + 1], j / 4.0), q / 6.0) + Vector3(0, 0.02 * up, 0))
+					rs.append(ring)
+				var from := k.v.size()
+				for ring in rs:
+					for p in ring:
+						k.vert(p, Vector3.UP * up)
+				for q in 6:
+					for j in 4:
+						var o := from + q * 5 + j
+						k.tri(o, o + 1, o + 5)
+						k.tri(o + 1, o + 6, o + 5)
+		return k.commit(AdventureLook.toy(3, 0.2)))
 
 # ---------------------------------------------------------------- otras criaturas
 
@@ -115,8 +126,8 @@ static func jelly(tone: int) -> Mesh:
 		for i in 7:
 			var a := TAU * i / 7.0
 			var d := Vector3(cos(a), 0, sin(a))
-			k.paint(c, 0.3, 0.0, 0.5).tube([d * 0.55, d * 0.7 + Vector3(0, -0.6, 0), d * 0.45 + Vector3(0, -1.2, 0), d * 0.65 + Vector3(0, -1.9, 0)], [0.07, 0.06, 0.045, 0.0], 5)
-		return k.commit(AdventureModels.mat()))
+			k.paint(c, 0.3, 0.0, 0.5).smooth_tube([d * 0.55, d * 0.7 + Vector3(0, -0.6, 0), d * 0.45 + Vector3(0, -1.2, 0), d * 0.65 + Vector3(0, -1.9, 0)], [0.07, 0.06, 0.045, 0.0], 5, 3)
+		return k.commit(AdventureLook.toy(7)))
 
 ## Sombra traviesa: una gota de noche con ojos.
 static func shadow() -> Mesh:

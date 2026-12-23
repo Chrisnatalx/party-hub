@@ -9,7 +9,8 @@ var _sand: ShaderMaterial
 var _blow := 0.0
 
 func build() -> void:
-	moonlit = 0.0
+	moonlit = 3.0
+	breeze = Vector2(-1.0, -0.2)
 	_rng.seed = 47
 	_mats = [_living, _leaf]
 	_living.set_shader_parameter("dry", 1.0)
@@ -118,10 +119,10 @@ func _carpet() -> void:
 		var k := MeshKit.new()
 		var r := RandomNumberGenerator.new()
 		r.seed = q
-		for i in 9:
+		for i in 16:
 			var d := Vector3(cos(i * 2.4), 0, sin(i * 2.4))
-			var s := Vector3(-d.z, 0, d.x) * 0.028
-			var tall := r.randf_range(0.35, 0.8)
+			var s := Vector3(-d.z, 0, d.x) * 0.020
+			var tall := r.randf_range(0.35, 0.95)
 			var bend := d * r.randf_range(0.15, 0.42)
 			k.paint([Color("c8a860"), Color("8fa468")][q].lightened(0.12 * r.randf()))
 			var o := k.vert(d * 0.05 - s, Vector3.UP, Vector2(0, 0))
@@ -130,6 +131,14 @@ func _carpet() -> void:
 			k.vert(d * 0.05 + bend * 0.4 - s * 0.8 + Vector3.UP * tall * 0.6, Vector3.UP, Vector2(0, 0.6))
 			k.vert(d * 0.05 + bend + Vector3.UP * tall, Vector3.UP, Vector2(0.5, 1))
 			k.idx.append_array([o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 4])
+			if i % 4 == 0:  # penacho: la espiga atrapa la luz y muestra el viento
+				for e in 5:
+					var p := d * 0.05 + bend * (1.0 + 0.06 * e) + Vector3.UP * (tall * 0.92 + 0.07 * e)
+					k.paint(Color("ffe6b0").darkened(0.05 * e), 0.8, 0.0, 0.06)
+					var w := k.vert(p - s * (2.2 - 0.35 * e), Vector3.UP, Vector2(0, 1))
+					k.vert(p + s * (2.2 - 0.35 * e), Vector3.UP, Vector2(1, 1))
+					k.vert(p + Vector3.UP * 0.12 + bend * 0.08, Vector3.UP, Vector2(0.5, 1))
+					k.idx.append_array([w, w + 1, w + 2])
 		kinds.append(k.commit(mat))
 	for q in 3:
 		var k := MeshKit.new()
@@ -143,7 +152,7 @@ func _carpet() -> void:
 				k.paint(DunesModels.GLASS[(q * 2 + i) % 4], 0.10, 0.12, 0.18).lathe_at(p, Vector3(r.randf_range(-0.6, 0.6), 1, r.randf_range(-0.6, 0.6)), [Vector2(0.04, -0.05), Vector2(0.055, r.randf_range(0.1, 0.3)), Vector2(0, 0.38)], 5)
 		kinds.append(k.commit(AdventureModels.living()))
 	var tiles := {}
-	for i in 26000:
+	for i in 34000:
 		var p := Vector2(_rng.randf_range(-40, 466), _rng.randf_range(-34, 24))
 		var stone := p.x > 176.0 and p.x < 328.0 and p.y > -26.0
 		if absf(p.y - DunesMap.path_z(p.x)) < 1.8 + _rng.randf() or (stone and i % 12 > 0):
@@ -313,6 +322,7 @@ func mood(name: String, k: float) -> void:
 	env.ambient_light_energy = lerpf(env.ambient_light_energy, m[5], k)
 	env.fog_sky_affect = lerpf(env.fog_sky_affect, 0.85 if name == "storm" else 0.0, k)
 	_blow = lerpf(_blow, m[6], k)
+	gale = 1.0 + 1.1 * _blow
 	_sand.set_shader_parameter("blow", _blow)
 	for i in 3:
 		var key: String = ["low", "high", "night"][i]

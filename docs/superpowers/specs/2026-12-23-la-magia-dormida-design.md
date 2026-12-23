@@ -125,3 +125,12 @@ Acertijos, con cualquier cantidad de gente y sorteados en cada partida:
 - La laguna deforma menos: antes despedazaba a los personajes.
 - Costo: entre 20 y 35 % más de triángulos en el prado y el bosque en Ultra. Los FPS reales no se midieron.
 - Windows sigue siendo un solo `.exe` con el ícono de Pantomik, por pedido. Defender puede marcarlo con una detección heurística (`!ml`); la variante con el exe oficial sin tocar quedó en la rama `fix/windows-antivirus`.
+
+## Movimiento y texturas (23/12)
+- Personajes con resortes (`AdventureStage.spring`): se inclinan al acelerar y doblar, rebotan al caer, y la cabeza mira hacia donde van. Pestañean.
+- `flexion.gdshaderinc` dobla en la placa colas, orejas, capas, alas, peces, mantas y medusas. `limb` elige el tipo de cuerpo.
+- Una sola ráfaga (`gust` en `vida.gdshaderinc`) mueve pasto, arbustos y árboles; bajo el mar es la marea. El pasto se aparta al pasar.
+- Corregido: la cámara del viaje avanzaba a paso fijo y las monturas no (temblor de hasta 45 cm). El aleteo saltaba al cambiar de ritmo.
+- Lo dormido tiene un sueño por capítulo: luna con escarcha, mar con plancton, desierto violeta con estrellas.
+- Texturas: capas tejidas, pelo más fino, losas con canto y rajaduras, ondas de arena filosas, velos de arena que corren, red de luz más nítida, burbujas nacaradas.
+- La ráfaga de la tormenta tapa menos: no se veía a nadie.

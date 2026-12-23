@@ -121,7 +121,7 @@ static func _face(k: MeshKit, kind: int, head: Vector3, fur: Color, pale: Color)
 			k.paint(Color("3a2018"), 0.3).ball(head + Vector3(0, -0.05, 0.63), Vector3(0.08, 0.06, 0.05), 8, 6)
 
 static func _tail(k: MeshKit, path: Array, rad: Array, c: Color) -> void:
-	k.paint(c, 0.95).tube(path, rad, 10)
+	k.paint(c, 0.95).smooth_tube(path, rad, 14)
 
 static func foot(color: Color) -> Mesh:
 	return _once("foot" + color.to_html(), func():

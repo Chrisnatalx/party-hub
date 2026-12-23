@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "detalle.gdshaderinc"
+#include "flexion.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float scales = 0.0;
 uniform float stone = 0.0;
@@ -10,10 +11,13 @@ uniform float plush = 0.0;
 uniform vec3 rim_tint = vec3(1.0, 0.86, 0.66);
 varying vec3 opos;
 varying vec3 onor;
+varying vec3 bent;
 
 void vertex() {
 	opos = VERTEX;
 	onor = NORMAL;
+	flex(VERTEX, NORMAL, UV2.x, 0.0);
+	bent = NORMAL - onor; // el relieve se calcula sin doblar y después acompaña
 }
 
 // Hileras de escamas en "teja": x = borde, y = altura dentro de la escama.
@@ -68,8 +72,16 @@ void fragment() {
 		float soft = plush * quiet * smoothstep(0.55, 0.7, UV2.x);
 		col *= mix(1.0, mix(0.74, 1.22, tri_noise(noise_tex, opos * 0.9, w) * 0.5 + tri_noise(noise_tex, opos * 3.1, w) * 0.5), soft);
 		nn = tri_normal(opos * 1.7, n, soft * 0.35);
+		// capa tejida: hilos cruzados que se ven de cerca, y sombra en los pliegues
+		float cloth = plush * quiet * smoothstep(0.71, 0.74, UV2.x) * smoothstep(0.87, 0.84, UV2.x) * step(opos.y, 1.2);
+		vec2 q = vec2(atan(opos.x, opos.z) * 11.0, opos.y * 19.0);
+		float knit = sin(q.x * 3.1416 + sin(q.y * 6.2832) * 0.9) * cos(q.y * 6.2832);
+		float close = smoothstep(20.0, 7.0, -VERTEX.z);
+		col *= mix(1.0, 0.86 + 0.24 * knit, cloth * close);
+		col *= mix(1.0, 0.74 + 0.36 * (0.5 + 0.5 * sin(atan(opos.x, opos.z) * 9.0)), cloth * smoothstep(1.0, 0.3, opos.y));
+		rough = mix(rough, 0.92, cloth);
 	}
-	NORMAL = normalize((VIEW_MATRIX * vec4(mat3(MODEL_MATRIX) * nn, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(mat3(MODEL_MATRIX) * normalize(nn + bent), 0.0)).xyz);
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	METALLIC = UV2.y;

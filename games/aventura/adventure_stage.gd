@@ -29,6 +29,8 @@ var _mark_mat: ShaderMaterial
 var _spark_i := 0
 var _mark_i := 0
 var _shake := 0.0
+var _glide := Vector2.ZERO  # centro suavizado del grupo en el viaje
+var _bank := 0.0
 var _fire := Color("ff9a3a")  # color de los disparos en el viaje
 var _rng := RandomNumberGenerator.new()
 var _lean_idle := 1.0  # cuánto se acuesta al nadar quien está quieto
@@ -66,7 +68,7 @@ func _dragon(c: Color) -> Dictionary:
 		w.mesh = AdventureModels.dragon_wing(c)
 		pivot.add_child(w)
 		wings.append(w)
-	return {"root": root, "wings": wings}
+	return {"root": root, "body": body, "wings": wings}
 
 func _add_body(h: AdventureBase.Hero) -> void:
 	var root := Node3D.new()
@@ -111,19 +113,14 @@ func _add_body(h: AdventureBase.Hero) -> void:
 	root.add_child(bubble)
 	var dragon := _mount(h.color)
 	dragon.root.scale = Vector3.ONE * DRAGON_SCALE
-	_bodies[h] = {"root": root, "body": body, "arm": arm, "feet": feet, "leaf": leaf, "fruit": fruit, "flame": flame, "bubble": bubble, "dragon": dragon, "walk": 0.0, "yaw": 0.0, "lean": 0.0, "open": 0.0, "cast": 0.0, "squash": 0.0}
+	_bodies[h] = {"root": root, "body": body, "arm": arm, "feet": feet, "leaf": leaf, "fruit": fruit, "flame": flame, "bubble": bubble, "dragon": dragon, "walk": 0.0, "yaw": 0.0, "lean": 0.0, "open": 0.0, "cast": 0.0, "squash": 0.0, "foot": 0.0, "own": Vector3.ZERO, "beat": h.id * 1.3,
+		"hang": [Vector3.ZERO, Vector3.ZERO], "tilt": [Vector2.ZERO, Vector2.ZERO], "hop": [0.0, 0.0], "look": [Vector2.ZERO, Vector2.ZERO]}
 
-static var _bub: StandardMaterial3D
-static func _bubble_mat() -> StandardMaterial3D:
+static var _bub: ShaderMaterial
+static func _bubble_mat() -> ShaderMaterial:
 	if _bub == null:
-		_bub = StandardMaterial3D.new()
-		_bub.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_bub.albedo_color = Color(0.75, 0.92, 1.0, 0.20)
-		_bub.roughness = 0.03
-		_bub.rim_enabled = true
-		_bub.rim = 1.0
-		_bub.emission_enabled = true
-		_bub.emission = Color(0.12, 0.22, 0.30)
+		_bub = ShaderMaterial.new()
+		_bub.shader = load(AdventureModels.DIR + "bubble.gdshader")
 	return _bub
 
 func _effects() -> void:
@@ -164,33 +161,73 @@ func _multi(m: Mesh, count: int, mat: Material, custom: bool) -> MultiMesh:
 	add_child(mi)
 	return mm
 
+## Resorte: `s` = [valor, velocidad]. Sigue a `to` con inercia y un poco de rebote.
+static func spring(s: Array, to: Variant, stiff: float, damp: float, dt: float) -> Variant:
+	var left := minf(dt, 0.12)
+	while left > 0.0001:  # pasos cortos: no explota aunque un cuadro tarde
+		var h := minf(left, 0.0125)
+		s[1] += ((to - s[0]) * stiff - s[1] * damp) * h
+		s[0] += s[1] * h
+		left -= h
+	return s[0]
+
+func _pose(b: Dictionary, h: AdventureBase.Hero, look: float, nod: float, run: float, swim: float) -> void:
+	var t := fmod(now + h.id * 1.37, 2.9 + 0.31 * (h.id % 5))
+	var shut := 1.0 - smoothstep(0.03, 0.09, absf(t - 0.1))
+	var body: MeshInstance3D = b.body
+	body.set_instance_shader_parameter("hang", b.hang[0])
+	body.set_instance_shader_parameter("pose", Vector4(look, nod, shut, 2.05 if h.kind == 6 else 1.68))
+	body.set_instance_shader_parameter("beat", Vector3(h.id * 1.7, run, swim))
+
 func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	var b: Dictionary = _bodies[h]
 	b.dragon.root.visible = false
 	var root: Node3D = b.root
 	var flat := Vector2(h.v.x, h.v.z).length()
 	var run := clampf(flat / AdventureBase.SPEED, 0.0, 1.0)
-	var foot := run if h.ground else 0.0
-	b.walk += dt * flat * 2.1
-	b.yaw = lerp_angle(b.yaw, atan2(h.face.x, h.face.y), 1.0 - exp(-13.0 * dt))
+	b.foot = lerpf(b.foot, run if h.ground else 0.0, 1.0 - exp(-14.0 * dt))
+	var foot: float = b.foot
+	b.walk += dt * flat * 1.9
+	var was: float = b.yaw
+	b.yaw = lerp_angle(b.yaw, atan2(h.face.x, h.face.y), 1.0 - exp(-11.0 * dt))
+	var spin := clampf(angle_difference(was, b.yaw) / maxf(dt, 0.001), -9.0, 9.0)
 	b.open = lerpf(b.open, 1.0 if h.glide else 0.0, 1.0 - exp(-14.0 * dt))
-	b.lean = lerpf(b.lean, lerpf(_lean_idle, 1.0, minf(1.0, flat / 4.0)) if h.swim else 0.0, 1.0 - exp(-7.0 * dt))
+	b.lean = lerpf(b.lean, lerpf(_lean_idle, 1.0, minf(1.0, flat / 4.0)) if h.swim else 0.0, 1.0 - exp(-6.0 * dt))
 	b.cast = maxf(0.0, b.cast - dt * 4.0)
-	b.squash = lerpf(b.squash, 0.0, 1.0 - exp(-12.0 * dt))
+	# lo blando se atrasa respecto del cuerpo; el cuerpo se inclina con lo que hace
+	var own := h.v.rotated(Vector3.UP, -b.yaw)
+	if own.distance_to(b.own) > 30.0:
+		b.own = own  # apareció en otro lado
+	var push: Vector3 = (own - b.own) / maxf(dt, 0.004)
+	b.own = b.own.lerp(own, 1.0 - exp(-18.0 * dt))
+	spring(b.hang, Vector3(-own.x - spin * 0.45, -own.y * 0.8, -own.z).limit_length(9.0) * 0.028, 95.0, 8.5, dt)
+	var tilt: Vector2 = spring(b.tilt, Vector2(0.13 * foot + clampf(push.z * 0.0035, -0.22, 0.22), clampf(-spin * 0.045 * run - push.x * 0.002, -0.28, 0.28)), 130.0, 15.0, dt)
+	if b.squash > 0.0:  # golpe contra el piso: rebota como goma
+		b.hop[1] -= b.squash * 20.0
+		b.squash = 0.0
+	var hop: float = clampf(spring(b.hop, 0.0, 230.0, 13.0, dt), -0.34, 0.3)
 	root.position = h.p + h.v * ahead * (1.0 if h.bubble <= 0.0 else 0.0)
 	root.rotation = Vector3(0, b.yaw, 0)
-	root.visible = h.safe <= 0.0 or h.bubble > 0.0 or fmod(now * 12.0, 1.0) < 0.7
+	root.visible = h.safe <= 0.0 or h.bubble > 0.0 or fmod(now * 12.0 + h.id * 0.37, 1.0) < 0.7
 	var body: Node3D = b.body
 	var dive := clampf(-h.v.y * 0.14, -0.7, 0.7)
-	body.position = Vector3(0, absf(sin(b.walk)) * 0.16 * foot + 0.45 * b.lean + sin(now * 2.2 + h.id) * 0.02, -0.9 * b.lean)
-	body.rotation = Vector3(0.14 * foot + (1.15 + dive) * b.lean + 0.2 * b.open, 0, sin(b.walk) * 0.07 * foot + 0.12 * sin(now * 5.0) * b.lean)
-	var tall: float = 1.0 - b.squash + clampf(absf(h.v.y) * 0.008, 0.0, 0.12) * (0.0 if h.ground else 1.0)
-	body.scale = Vector3(2.0 - tall, tall, 2.0 - tall)
+	var idle := 1.0 - run
+	body.position = Vector3(sin(b.walk) * 0.05 * foot, absf(sin(b.walk)) * 0.17 * foot + 0.45 * b.lean + sin(now * 2.2 + h.id) * 0.02, -0.9 * b.lean)
+	body.rotation = Vector3(tilt.x + (1.15 + dive) * b.lean + 0.2 * b.open, cos(b.walk) * 0.13 * foot, sin(b.walk) * 0.08 * foot + tilt.y + 0.12 * sin(now * 5.0) * b.lean + 0.03 * sin(now * 1.1 + h.id) * idle)
+	var tall: float = 1.0 + hop - 0.05 * cos(b.walk * 2.0) * foot + 0.014 * sin(now * 2.4 + h.id) * idle + clampf(absf(h.v.y) * 0.011, 0.0, 0.16) * (0.0 if h.ground else 1.0)
+	body.scale = Vector3(1.0 / sqrt(tall), tall, 1.0 / sqrt(tall))  # al aplastarse se ensancha, no pierde cuerpo
+	# mira para donde dobla; quieto, curiosea
+	var glance: Variant = 0.6 * sin(floorf(now * 0.55 + h.id * 0.37) * 7.1 + h.id) * idle * (1.0 - b.lean)
+	spring(b.look, Vector2(clampf(spin * 0.10, -0.6, 0.6) + glance, clampf(own.y * -0.025, -0.35, 0.35) - 0.45 * b.lean + 0.05 * sin(b.walk * 2.0) * foot), 60.0, 11.0, dt)
+	_pose(b, h, b.look[0].x - cos(b.walk) * 0.10 * foot, b.look[0].y, foot, b.lean)
 	for i in 2:
-		var s := sin(b.walk + PI * i)
-		b.feet[i].position.z = s * 0.26 * foot - (1.0 * b.lean)
-		b.feet[i].position.y = maxf(0.0, cos(b.walk + PI * i)) * 0.14 * foot + b.lean * (0.35 + 0.18 * sin(now * 11.0 + PI * i)) + (0.0 if h.ground else 0.1)
-	b.arm.rotation.x = 0.1 + 1.3 * b.cast
+		var a: float = b.walk + PI * i
+		var up := maxf(0.0, cos(a))
+		var fall := 0.0 if h.ground else 1.0
+		b.feet[i].position.z = sin(a) * 0.34 * foot - 1.0 * b.lean + b.hang[0].z * fall * 1.2
+		b.feet[i].position.y = up * 0.22 * foot + b.lean * (0.35 + 0.20 * sin(now * 9.0 + PI * i)) + 0.1 * fall
+		b.feet[i].rotation.x = (0.55 * up - 0.25 * maxf(0.0, sin(a))) * foot + 0.5 * fall + b.lean * (1.0 + 0.4 * sin(now * 9.0 + PI * i))
+	b.arm.rotation = Vector3(0.1 + sin(b.walk) * 0.45 * foot + 1.3 * smoothstep(0.0, 1.0, b.cast) + b.hang[0].z * 1.4, 0, -b.hang[0].x * 1.2 + 0.05 * sin(now * 1.9 + h.id))
 	b.leaf.visible = b.open > 0.05
 	b.leaf.scale = Vector3.ONE * 1.3 * maxf(0.01, b.open)
 	b.leaf.rotation.z = 0.10 * sin(now * 3.0 + h.id)
@@ -215,20 +252,29 @@ func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 func _draw_rider(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
 	var b: Dictionary = _bodies[h]
 	var d: Node3D = b.dragon.root
-	d.visible = h.safe <= 0.0 or fmod(now * 12.0, 1.0) < 0.75
+	d.visible = h.safe <= 0.0 or fmod(now * 12.0 + h.id * 0.37, 1.0) < 0.75
 	var f := h.f + h.fv * ahead
 	d.position = _sky(f, _sim.dist + AdventureBase.FLY_SPEED * ahead)
 	var roll := TAU * smoothstep(0.7, 0.0, h.roll) if h.roll > 0.0 else 0.0
-	d.rotation = Vector3(-h.fv.y * 0.035, PI, h.fv.x * 0.045 + roll * (1.0 if h.fv.x >= 0 else -1.0))
-	var beat := sin(now * (5.0 + maxf(0.0, h.fv.y) * 0.5) + h.id * 1.3)
+	var tilt: Vector2 = spring(b.tilt, Vector2(-h.fv.y * 0.042, h.fv.x * 0.055), 70.0, 10.0, dt)
+	d.rotation = Vector3(tilt.x, PI - h.fv.x * 0.012, tilt.y + roll * (1.0 if h.fv.x >= 0 else -1.0))
+	b.beat += dt * (4.6 + clampf(h.fv.y * 0.35, -1.6, 3.4))  # la fase se acumula: cambiar el ritmo no pega saltos
+	var beat := sin(b.beat)
+	var hang: Vector3 = spring(b.hang, Vector3(h.fv.x * 0.030, -h.fv.y * 0.030, -0.12), 40.0, 6.0, dt)  # el cuerpo mira hacia atrás del mundo: x invertida
+	b.dragon.body.set_instance_shader_parameter("beat", Vector3(b.beat, 0, 0))
+	b.dragon.body.set_instance_shader_parameter("hang", hang)
 	for w in b.dragon.wings:
-		w.rotation.z = 0.12 + beat * 0.55
+		w.rotation.z = 0.14
+		w.set_instance_shader_parameter("beat", Vector3(b.beat, 0, 0))
+		w.set_instance_shader_parameter("pose", Vector4(0.62, 0, 0, 0))
+	d.position.y -= 0.16 * cos(b.beat - 0.6)  # cada aletazo empuja para arriba
 	var root: Node3D = b.root
 	root.visible = d.visible
 	root.transform = d.transform * Transform3D(Basis(), Vector3(0, 1.0, -0.05)).scaled_local(Vector3.ONE * 1.15)
-	b.body.position = Vector3(0, 0.05 * beat, 0)
-	b.body.rotation = Vector3(0.12, 0, 0)
+	b.body.position = Vector3(0, 0.06 * beat, 0)
+	b.body.rotation = Vector3(0.12 + 0.05 * beat - tilt.x * 0.3, 0, -tilt.y * 0.45)
 	b.body.scale = Vector3.ONE
+	_pose(b, h, clampf(-h.fv.x * 0.05, -0.5, 0.5), tilt.x * 0.3, 0.6, 0.0)
 	for i in 2:
 		b.feet[i].position = Vector3((i * 2 - 1) * 0.42, -0.15, 0.1)
 	for q in ["leaf", "fruit", "flame", "bubble"]:
@@ -378,20 +424,28 @@ func _jolt(dt: float) -> Vector3:
 	_shake = maxf(0.0, _shake - dt * 1.6)
 	return Vector3(sin(now * 61.0), sin(now * 53.0), 0) * _shake * _shake * 0.5
 
+func _ahead() -> float:
+	return Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second if is_inside_tree() else 0.0
+
 func _ease(dt: float) -> float:
 	return 1.0 if now < 0.2 else 1.0 - exp(-3.2 * dt)
 
 func _follow_route(j: Vector3, slow: float) -> void:
 	var mid := Vector2.ZERO
+	var at := _sim.dist + AdventureBase.FLY_SPEED * _ahead()  # igual que las monturas: si no, tiemblan
 	var wide := 0.0
 	for h in _sim.heroes:
 		mid += h.f / _sim.heroes.size()
 	for h in _sim.heroes:
 		wide = maxf(wide, absf(h.f.x - mid.x))
 	reach = lerpf(reach, 15.0 + maxf(0.0, wide - 5.0) * 0.9, slow)
-	focus = _sky(mid * 0.8, _sim.dist)
-	camera.position = _sky(mid * 0.8 + Vector2(0, 3.6), _sim.dist - reach) + j
-	camera.look_at(_sky(mid * 0.85 + Vector2(0, -0.8), _sim.dist + 22.0) + j)
+	_glide = _glide.lerp(mid, 1.0 - pow(1.0 - slow, 2.6)) if now > 0.2 else mid
+	mid = _glide
+	focus = _sky(mid * 0.8, at)
+	camera.position = _sky(mid * 0.8 + Vector2(0, 3.6), at - reach) + j
+	camera.look_at(_sky(mid * 0.85 + Vector2(0, -0.8), at + 22.0) + j)
+	camera.rotate_object_local(Vector3.BACK, clampf((mid.x - _bank) * 0.02, -0.07, 0.07))  # se inclina en las curvas
+	_bank = lerpf(_bank, mid.x, slow)
 	world.set_focus(420.0)
 
 ## La caja que ocupa el grupo, no el promedio: así nadie queda afuera. [centro, medio tamaño]

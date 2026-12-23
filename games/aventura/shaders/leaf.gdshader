@@ -13,8 +13,9 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float slow = sin(TIME * 1.1 + o.x * 0.3 + o.z * 0.2) + 0.5 * sin(TIME * 2.3 + wpos.x * 0.5);
 	float quick = sin(TIME * 4.3 + wpos.x * 2.1 + wpos.y * 1.7) * length(UV - 0.5);
-	VERTEX.x += slow * max(0.0, VERTEX.y - 1.0) * 0.022 * UV2.y;
-	VERTEX += NORMAL * quick * 0.09 * UV2.y;
+	float g = gust(o.xz + wpos.xz * 0.4);
+	VERTEX += to_mesh(MODEL_MATRIX, vec3(breeze.x, 0.0, breeze.y) * (slow * 0.020 + g * 0.060)) * max(0.0, VERTEX.y - 1.0) * UV2.y;
+	VERTEX += NORMAL * quick * (0.07 + 0.16 * g) * UV2.y; // en la ráfaga tiemblan todas las hojas
 }
 
 void fragment() {

@@ -15,8 +15,20 @@ void vertex() {
 	wnor = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	float h = max(0.0, VERTEX.y - 1.0) * UV.y; // UV.y: cuánto se hamaca
 	float w = sin(TIME * 1.2 + o.x * 0.3 + o.z * 0.2) + 0.5 * sin(TIME * 2.7 + wpos.x);
-	VERTEX.x += w * h * 0.03;
-	VERTEX.y += w * h * 0.012;
+	float g = gust(o.xz + wpos.xz * 0.3);
+	if (sea > 0.5) { // cada tallo serpentea de abajo hacia arriba con la corriente
+		float y = max(VERTEX.y, 0.0);
+		float slow = sin(TIME * 0.75 + o.x * 0.13 - y * 0.26);
+		float mid = sin(TIME * 1.6 + o.z * 0.4 - y * 0.62);
+		float small = min(y, 1.6);
+		vec3 d = vec3(slow * 0.075 * y + mid * 0.022 * y, 0.0, sin(TIME * 0.9 + o.z * 0.2 - y * 0.35) * 0.040 * y);
+		d += vec3(sin(TIME * 1.9 + wpos.x * 1.8 + wpos.z), 0.0, cos(TIME * 1.6 + wpos.z * 1.9)) * 0.10 * small;
+		VERTEX += to_mesh(MODEL_MATRIX, d) * UV.y;
+	} else {
+		vec3 d = vec3(breeze.x, 0.0, breeze.y) * (w * 0.022 + g * 0.085) + vec3(0.0, sin(TIME * 4.7 + wpos.x * 1.6 + wpos.z) * 0.030 * g, 0.0);
+		VERTEX += to_mesh(MODEL_MATRIX, d) * h;
+		VERTEX.y += w * h * 0.010;
+	}
 }
 
 void fragment() {
@@ -81,6 +93,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.4;
 	BACKLIGHT = col * 0.25 * UV.y * life;
 	EMISSION = col * clamp(COLOR.a, 0.0, 1.0) * 1.5 * life + wave_light(life) + frost(wpos, n, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, life);
+	EMISSION += moon_fill(ALBEDO, life);
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	float inner = smoothstep(0.25, 0.75, texture(noise_tex, vec2(wpos.x + wpos.z, wpos.y * 0.35) * 0.007).r);
 	ALBEDO *= mix(1.0, mix(0.30, 0.85, inner), gem);
