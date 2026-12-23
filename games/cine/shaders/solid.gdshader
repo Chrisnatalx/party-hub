@@ -22,7 +22,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y)) {
+	if (!IN_SHADOW_PASS && in_the_way(FRAGCOORD, SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, CAMERA_POSITION_WORLD, w)) {
 		discard;
 	}
 	vec4 c = texture(c_tex, UV);

@@ -58,8 +58,8 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(c_tex, UV);
-	float open = way_open(SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y);
-	if (open > 0.0 && mix(grain_of(FRAGCOORD), luck, card * 0.85) < smoothstep(0.12, 0.88, open)) { // se corren ramitas enteras, sin trama
+	float open = max(way_open(SCREEN_UV, -VERTEX.z, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y), folk_open(CAMERA_POSITION_WORLD, w));
+	if (!IN_SHADOW_PASS && open > 0.0 && mix(grain_of(FRAGCOORD), luck, card * 0.85) < smoothstep(0.12, 0.88, open)) { // se corren ramitas enteras, sin trama
 		discard;
 	}
 	vec4 n = texture(n_tex, UV);

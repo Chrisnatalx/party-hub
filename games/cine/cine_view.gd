@@ -164,6 +164,7 @@ func _move_camera(dt: float) -> void:
 	at += Vector3(sin(now * 0.43) * 0.05, sin(now * 0.61) * 0.04, 0)  # respira, como en mano
 	camera.position = at + j
 	camera.look_at(focus + Vector3(0, lerpf(1.35, 0.8, wide), 0) + AHEAD * lerpf(2.2, 0.6, wide) + j)
+	_fill.light_energy = lerpf(1.1, 3.2, wide)  # de lejos hay que encontrarse enseguida
 	world.set_focus(reach)
 
 ## Las chispas se suman a la imagen: de cerca, muchas juntas quedaban en un manchón blanco. El
@@ -221,7 +222,7 @@ func refresh() -> void:
 		_dress(n, false)
 
 static func _violet() -> ShaderMaterial:
-	return RaceLook._once("cine_violet", func(): return CineKit._shader("soft", {"pulse": 1.0}))
+	return RaceLook._once("cine_violet", func(): return CineKit._shader("soft", {"pulse": 0.38}))
 
 func _light_lantern(i: int) -> void:
 	var fresh := not _done_lanterns.has(i)

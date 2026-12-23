@@ -144,10 +144,10 @@ static func fairy_ring() -> Mesh:
 		for i in 26:
 			var a := TAU * i / 26.0 + r.randf_range(-0.07, 0.07)
 			var d := 1.55 + r.randf_range(-0.13, 0.13)
-			var tone := Color("8a3cf0").lerp(Color("c08cff"), r.randf())
+			var tone := Color("6a1fd8").lerp(Color("9a55f5"), r.randf())
 			_fungus(k, Vector3(cos(a) * d, -0.21, sin(a) * d), r.randf_range(0.13, 0.30), tone, r.randf_range(-0.2, 0.2), a, r.randf_range(0.35, 0.6), r.randf_range(0.7, 1.3), false)
 		for sg in [-1.0, 1.0]:  # y dos grandes, uno por persona
-			_fungus(k, Vector3(sg * 1.62, -0.21, 0.1), 0.62, Color("9a50f5"), 0.0, 0.0, 0.55, 0.8, true)
+			_fungus(k, Vector3(sg * 1.62, -0.21, 0.1), 0.62, Color("7426e0"), 0.0, 0.0, 0.55, 0.8, true)
 		return k.commit(null))
 
 # ---------------------------------------------------------------- estrella

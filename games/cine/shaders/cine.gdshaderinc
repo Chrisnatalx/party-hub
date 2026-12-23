@@ -5,6 +5,7 @@ uniform vec2 breeze = vec2(1.0, 0.28);
 uniform float gale = 1.0;
 uniform vec4 feet[8];
 uniform float yields = 1.0; // 0 = nunca tapa al grupo (cosas bajas)
+uniform vec4 folk[4]; // el pecho de cada persona; w = 1 si está
 uniform float focus_depth = 0.0; // distancia al grupo: lo que tapa se vuelve transparente
 
 float gust(vec2 p) {
@@ -38,10 +39,29 @@ float way_open(vec2 screen, float depth, float aspect) {
 	open = max(open, wide * smoothstep(0.68, 0.52, depth / focus_depth)) * mix(step(depth, 2.4), 1.0, yields); // lo bajo no tapa: no se trama
 	return max(open, smoothstep(1.6, 0.7, depth));
 }
+// Lo mismo, persona por persona: un caño libre entre la cámara y cada una.
+float folk_open(vec3 cam, vec3 w) {
+	if (yields < 0.5) {
+		return 0.0;
+	}
+	float open = 0.0;
+	vec3 ray = w - cam;
+	float far = length(ray);
+	ray /= max(far, 0.01);
+	for (int i = 0; i < 4; i++) {
+		if (folk[i].w > 0.5) {
+			vec3 h = folk[i].xyz - cam;
+			float along = dot(h, ray);
+			float off = length(h - ray * along);
+			open = max(open, (1.0 - smoothstep(0.75, 1.5, off)) * smoothstep(0.9, 1.6, along - far));
+		}
+	}
+	return open;
+}
 float grain_of(vec4 frag) {
 	return fract(52.9829189 * fract(dot(frag.xy, vec2(0.06711056, 0.00583715))));
 }
 // Trama fina: true = no dibujar.
-bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect) {
-	return grain_of(frag) < smoothstep(0.18, 0.82, way_open(screen, depth, aspect));
+bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect, vec3 cam, vec3 w) {
+	return grain_of(frag) < smoothstep(0.18, 0.82, max(way_open(screen, depth, aspect), folk_open(cam, w)));
 }

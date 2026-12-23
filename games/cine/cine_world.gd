@@ -505,6 +505,12 @@ func trample(heroes: Array) -> void:
 			feet[4 + i] = Vector4(w[0].x, w[0].z, w[0].y, k * 0.8)
 	for m: ShaderMaterial in _lawns:
 		m.set_shader_parameter("feet", feet)
+	var folk := PackedVector4Array()
+	folk.resize(4)
+	for i in mini(heroes.size(), 4):
+		folk[i] = Vector4(heroes[i].p.x, heroes[i].p.y + 1.0, heroes[i].p.z, 1.0)
+	for m: ShaderMaterial in _mats:
+		m.set_shader_parameter("folk", folk)
 
 func show_crystal(_t: float) -> void:
 	pass
