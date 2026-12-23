@@ -220,8 +220,10 @@ func _draw_final(u: float) -> void:
 	if not ending.is_empty():
 		RaceHud.text(self, Vector2(c, 212 * u), ending[0], int(38 * u), Color("fff0c8"), HORIZONTAL_ALIGNMENT_CENTER)
 		var foot := (350 + final.size() * 78 + 62) * u
-		RaceHud.text(self, Vector2(c, foot), ending[1], int(42 * u), Color("fff0c8"), HORIZONTAL_ALIGNMENT_CENTER)
-		RaceHud.text(self, Vector2(c, foot + 58 * u), "Fin", int(50 * u), Color("ffd98a"), HORIZONTAL_ALIGNMENT_CENTER)
+		var room := final.size() < 7  # con más gente no queda lugar para otro renglón
+		RaceHud.text(self, Vector2(c, foot), ending[1] if room else ending[1] + "   ·   Fin", int(42 * u), Color("fff0c8"), HORIZONTAL_ALIGNMENT_CENTER)
+		if room:
+			RaceHud.text(self, Vector2(c, foot + 58 * u), "Fin", int(50 * u), Color("ffd98a"), HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		RaceHud.text(self, Vector2(c, 212 * u), "%s   ·   %s" % ["Primer cristal recuperado" if number == 1 else "Ya son %d cristales" % number, "A = seguir viaje al capítulo %d" % (number + 1) if more else "continuará…"], int(36 * u), Color("9affe0"), HORIZONTAL_ALIGNMENT_CENTER)
 	for i in AdventureChapters.CRYSTALS:
