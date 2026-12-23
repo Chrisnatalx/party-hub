@@ -96,7 +96,7 @@ func _sky() -> void:
 	sun.shadow_blur = 1.4
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.4
-	sun.directional_shadow_max_distance = 95.0
+	sun.directional_shadow_max_distance = 82.0
 	sun.directional_shadow_split_1 = 0.10
 	sun.directional_shadow_split_2 = 0.25
 	sun.directional_shadow_split_3 = 0.52
@@ -315,7 +315,7 @@ func _forest() -> void:
 	for i in 120:
 		var p := Vector2(_rng.randf_range(-30, 490), _rng.randf_range(-52, -27) if i % 4 else _rng.randf_range(29, 40))
 		_solid_put(CineKit.mesh("fern", i % 4), fern, Transform3D(_turn(_rng.randf() * TAU, _rng.randf_range(17, 27)), _at(p, -0.5)), 170.0).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	var lion := _keep(_plant("dandelion", Color(0.92, 1.0, 0.75), 0.04, 1.1))
+	var lion := _keep(_plant("dandelion", Color(0.62, 0.70, 0.50), 0.04, 0.8))
 	for i in 170:
 		var p := Vector2(_rng.randf_range(-20, 470), _rng.randf_range(-36, 26))
 		if _open(p, 3.4):
@@ -454,7 +454,7 @@ func _arena() -> void:
 			_glow(_at(p, 2.6), [Color("ffb0e0"), Color("a0d8ff"), Color("ffe0a0")][i % 3], 1.6, 7.0)
 	var spot := _glow(c + Vector3(0, 15, 2), Color("ffe6d0"), 5.0, 26.0)  # la reina siempre se tiene que leer
 	spot.distance_fade_enabled = false
-	_prize(Color("8affa0"), c + Vector3(0, 1.4, 4))
+	_prize(Color("8affa0"), c + Vector3(8.5, 1.4, -3))  # al lado: adelante le tapaba la cara a la reina
 
 # ---------------------------------------------------------------- por donde se vuela
 
@@ -542,7 +542,7 @@ func mood(name_: String, k: float) -> void:
 		"ride": want = {"energy": 3.3, "vol": 0.0014, "fog": 0.0032, "amb": 0.75, "gale": 1.4}
 		"rain": want = {"energy": 2.0, "vol": 0.0028, "fog": 0.0045, "amb": 1.5, "gale": 2.2}
 		"arena": want = {"energy": 3.4, "vol": 0.0045, "fog": 0.0034, "amb": 1.25, "gale": 0.6}
-		"free": want = {"energy": 6.0, "vol": 0.0032, "fog": 0.0026, "amb": 1.6, "gale": 1.0}
+		"free": want = {"energy": 4.4, "vol": 0.0022, "fog": 0.0022, "amb": 1.2, "gale": 1.0}
 	sun.light_energy = lerpf(sun.light_energy, want.energy, k)
 	env.volumetric_fog_density = lerpf(env.volumetric_fog_density, want.vol, k)
 	env.fog_density = lerpf(env.fog_density, want.fog, k)

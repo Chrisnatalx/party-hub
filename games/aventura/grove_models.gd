@@ -86,7 +86,7 @@ static func grass(v: int) -> Mesh:
 			var root := d * r.randf_range(0.2, 1.3) + Vector3(0, -0.8, 0)
 			k.paint(Color(r.randf_range(0.36, 0.50), r.randf_range(0.60, 0.72), r.randf_range(0.16, 0.24)))
 			k.metal = r.randf() * 9.0
-			strip(k, curve([root, root + Vector3(0, tall * 0.4, 0) + d * out * 0.10, root + Vector3(0, tall * 0.82, 0) + d * out * 0.42, root + Vector3(0, tall * (0.95 - 0.02 * out), 0) + d * out]), ribbon(r.randf_range(0.75, 1.35)), 0.55, 0.0, 1.9, 20, 4, d)
+			strip(k, curve([root, root + Vector3(0, tall * 0.4, 0) + d * out * 0.10, root + Vector3(0, tall * 0.82, 0) + d * out * 0.42, root + Vector3(0, tall * (0.95 - 0.02 * out), 0) + d * out]), ribbon(r.randf_range(0.75, 1.35)), 0.55, 0.0, 1.9, 15, 4, d)
 		return k.commit(blade_mat()))
 
 ## Lo mismo para el fondo, con menos caras.
@@ -166,7 +166,7 @@ static func stem(v: int) -> Mesh:
 			var from := at + d * 1.3 + Vector3(0, 0.75, 0)
 			k.paint(Color(0.32, 0.58, 0.18).lightened(0.14 * r.randf()))
 			k.metal = i
-			strip(k, curve([from, from + d * long * 0.5 + Vector3(0, long * 0.14, 0), from + d * long + Vector3(0, -long * r.randf_range(0.10, 0.34), 0)]), oval(long * 0.30), 0.22, t * t, t * t + 1.0, 14, 6)
+			strip(k, curve([from, from + d * long * 0.5 + Vector3(0, long * 0.14, 0), from + d * long + Vector3(0, -long * r.randf_range(0.10, 0.34), 0)]), oval(long * 0.30), 0.22, t * t, t * t + 1.0, 11, 5)
 		return s.commit(thing(), k.commit(leaf_mat())))
 
 static func fallen(v: int) -> Mesh:
@@ -672,7 +672,7 @@ static func fur(level: int, long := 0.34) -> ShaderMaterial:
 		var base: ShaderMaterial = first.duplicate()
 		_mats["fur%d_%.2f" % [level, long]] = base
 		var last := base
-		var layers: int = [5, 8, 11, 15][level]
+		var layers: int = [5, 8, 11, 15][level] if long > 0.2 else [3, 5, 6, 8][level]  # pelo corto: menos capas
 		for i in layers:
 			var f := CineKit._shader("fur", {"shell": (i + 1.0) / layers, "limb": 0, "length_": long})
 			last.next_pass = f
@@ -683,22 +683,22 @@ static func fur(level: int, long := 0.34) -> ShaderMaterial:
 static func queen() -> Array:
 	return _once("queen", func():
 		var a := MeshKit.new()  # abdomen
-		a.paint(LILAC, 0.95).ball(Vector3(0, 0, 0), Vector3(3.5, 3.2, 3.9), 36, 24)
+		a.paint(LILAC, 0.95).ball(Vector3(0, 0, 0), Vector3(3.5, 3.2, 3.9), 32, 20)
 		for i in a.v.size():  # manchas crema en forma de hoja sobre el lomo
 			var p := a.v[i]
 			var stripe := smoothstep(0.25, 0.0, absf(fmod(p.z + 12.0 + absf(p.x) * 0.55, 1.7) - 0.85) - 0.18) * smoothstep(-0.6, 0.8, p.y)
 			var c := LILAC.lerp(CREAM, stripe).lerp(Color("8f78cc"), smoothstep(0.5, -2.6, p.y) * 0.6)
 			a.c[i] = Color(c.r, c.g, c.b, 0.0)
 		var b := MeshKit.new()
-		b.paint(LILAC.lightened(0.12), 0.95).ball(Vector3(0, 0, 0), Vector3(2.1, 1.9, 2.1), 34, 22)
-		b.paint(CREAM, 0.95).ball(Vector3(0, -0.15, 1.35), Vector3(1.85, 1.62, 1.55), 34, 22)  # carita
+		b.paint(LILAC.lightened(0.12), 0.95).ball(Vector3(0, 0, 0), Vector3(2.1, 1.9, 2.1), 28, 18)
+		b.paint(CREAM, 0.95).ball(Vector3(0, -0.15, 1.35), Vector3(1.85, 1.62, 1.55), 28, 18)  # carita
 		b.paint(LILAC.lightened(0.25), 0.95)
 		for sg in [-1.0, 1.0]:  # patitas de la boca, como mofletes
-			b.ball(Vector3(sg * 0.62, -1.0, 2.55), Vector3(0.48, 0.55, 0.46), 16, 10)
+			b.ball(Vector3(sg * 0.62, -1.0, 2.55), Vector3(0.48, 0.55, 0.46), 12, 8)
 		b.paint(CREAM, 0.95)
 		for i in 14:  # cuello de piel
 			var t := TAU * i / 14.0
-			b.ball(Vector3(cos(t) * 1.9, sin(t) * 1.7 + 0.1, -0.35), Vector3(0.62, 0.62, 0.55), 12, 8)
+			b.ball(Vector3(cos(t) * 1.9, sin(t) * 1.7 + 0.1, -0.35), Vector3(0.62, 0.62, 0.55), 9, 6)
 		var j := MeshKit.new()
 		_eyes(j, Vector3(0.74, 0.18, 2.62), 0.62)
 		_eyes(j, Vector3(1.42, 0.62, 2.02), 0.30)
@@ -757,10 +757,10 @@ static func limb(seg: int) -> Mesh:
 		var f: float = [0.46, 0.38, 0.27][seg]
 		var c: Color = [LILAC, LILAC.lightened(0.15), CREAM][seg]
 		var prof := []
-		for i in 13:
-			var t := i / 12.0
+		for i in 9:
+			var t := i / 8.0
 			prof.append(Vector2(f * (0.62 + 0.38 * sin(PI * minf(1.0, t * 1.1))) * (1.0 if seg < 2 else lerpf(1.1, 0.55, t)), t))
-		k.paint(c, 0.95).lathe([Vector2(0, -0.03)] + prof + [Vector2(0, 1.03)], 16)
+		k.paint(c, 0.95).lathe([Vector2(0, -0.03)] + prof + [Vector2(0, 1.03)], 11)
 		return k.commit(toy()))
 
 static func bangle(foot: bool) -> Mesh:  # pulsera de la rodilla, o botita

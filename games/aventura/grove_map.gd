@@ -51,9 +51,9 @@ const REEDS := [[Vector2(379, -1), 1.3], [Vector2(389, -14), 1.6], [Vector2(398,
 
 # 8 · nudos de sombra que atan a la reina, por etapa: x, alto, z desde el centro del claro.
 const KNOTS := [
-	[Vector3(-7, 6.6, -3), Vector3(7, 6.6, -3), Vector3(0, 7.0, 3)],
-	[Vector3(-11, 7.4, 0), Vector3(0, 8.2, 0), Vector3(11, 7.4, 0), Vector3(-5, 7.8, 8)],
-	[Vector3(-12, 8.2, 3), Vector3(12, 8.2, 3), Vector3(-4.5, 9.0, -1), Vector3(4.5, 9.0, -1), Vector3(0, 8.4, 9)]]
+	[Vector3(-7, 6.6, -3), Vector3(7, 6.6, -3), Vector3(-11, 7.0, 4)],
+	[Vector3(-11, 7.4, 0), Vector3(5, 8.4, 6), Vector3(11, 7.4, 0), Vector3(-5, 7.8, 8)],
+	[Vector3(-12, 8.2, 3), Vector3(12, 8.2, 3), Vector3(-5.5, 9.0, -1), Vector3(5.5, 9.0, -1), Vector3(-7, 8.4, 9)]]
 
 static var _solids: Array = []
 static var _noise: FastNoiseLite
