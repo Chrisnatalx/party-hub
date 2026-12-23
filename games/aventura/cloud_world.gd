@@ -61,6 +61,8 @@ func _sky() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.75
+	env.ambient_light_color = Color(0.40, 0.34, 0.37)  # rebote de las nubes: que la sombra no sea azul puro
+	env.ambient_light_sky_contribution = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 0.92
 	env.glow_enabled = true
@@ -190,7 +192,7 @@ func _gardens() -> void:
 	var bark := _keep(CineKit.solid("bark", 0.4, Color(0.92, 0.86, 0.80)))
 	bark.set_shader_parameter("yields", 1.0)
 	var crowns := []
-	for tint in [Vector3(1.55, 0.78, 0.62), Vector3(1.50, 1.02, 0.42), Vector3(0.82, 1.0, 0.50)]:  # rosados, dorados y verdes
+	for tint in [Vector3(2.6, 1.30, 1.25), Vector3(2.4, 1.60, 0.62), Vector3(1.35, 1.60, 0.75)]:  # rosados, dorados y verdes
 		var m := _keep(CineKit.canopy())
 		m.set_shader_parameter("tint", tint)
 		crowns.append(m)
@@ -231,7 +233,7 @@ func _gardens() -> void:
 	stem.set_shader_parameter("yields", 0.0)
 	var leaf := _keep(CineKit.canopy())
 	leaf.set_shader_parameter("yields", 0.0)
-	leaf.set_shader_parameter("tint", Vector3(0.80, 1.02, 0.46))
+	leaf.set_shader_parameter("tint", Vector3(1.30, 1.60, 0.72))
 	for k in CloudMap.ISLES.size() - 1:
 		var isle: Array = CloudMap.ISLES[k]
 		var many := int(isle[2] * (1.5 if isle[3] == "garden" else 0.8))
@@ -330,7 +332,7 @@ func _free_tree(p: Vector3, v: int, s: float) -> void:
 	if _bark_far == null:
 		_bark_far = CineKit.solid("bark", 0.4, Color(0.92, 0.86, 0.80))
 		_crown_far = CineKit.canopy()
-		_crown_far.set_shader_parameter("tint", Vector3(1.50, 0.90, 0.50))
+		_crown_far.set_shader_parameter("tint", Vector3(1.75, 1.0, 0.62))
 		for m in [_bark_far, _crown_far]:
 			m.set_shader_parameter("yields", 0.0)
 			m.set_shader_parameter("bloom_x", BLOOM_ALL)
@@ -468,7 +470,7 @@ func mood(name: String, k: float) -> void:
 		"ink": [3.2, 0.60, 0.0040, Color(0.56, 0.46, 0.62), 0.45, 0.75],
 		"sky": [3.6, 0.70, 0.0008, Color(0.92, 0.70, 0.62), 0.0, 1.0],
 		"oblivion": [2.7, 0.55, 0.0042, Color(0.48, 0.42, 0.58), 0.60, 0.62],
-		"day": [4.4, 0.80, 0.0008, Color(0.92, 0.80, 0.74), 0.0, 1.15],
+		"day": [3.7, 0.66, 0.0006, Color(0.88, 0.70, 0.62), 0.0, 1.0],
 	}[name]
 	sun.light_energy = lerpf(sun.light_energy, m[0], k)
 	env.ambient_light_energy = lerpf(env.ambient_light_energy, m[1], k)
@@ -476,7 +478,7 @@ func mood(name: String, k: float) -> void:
 	env.fog_light_color = env.fog_light_color.lerp(m[3], k)
 	_dim = lerpf(_dim, m[4], k)
 	env.background_energy_multiplier = lerpf(env.background_energy_multiplier, m[5], k)
-	env.fog_light_energy = lerpf(0.62, 0.5, _dim)
+	env.fog_light_energy = lerpf(0.50, 0.46, _dim)
 	if absf(_dim - _dim_sky) > 0.01:  # tocar el cielo obliga a recalcular su luz
 		_dim_sky = _dim
 		_air.set_shader_parameter("dark", _dim)
@@ -509,6 +511,6 @@ func set_quality(level: int) -> void:
 		p.multimesh.visible_instance_count = int(p.multimesh.instance_count * THICK[level])
 
 func set_focus(distance: float) -> void:
-	_eye.dof_blur_far_distance = distance + 26.0
-	_eye.dof_blur_far_transition = 90.0
-	_eye.dof_blur_amount = 0.045
+	_eye.dof_blur_far_distance = distance + 60.0
+	_eye.dof_blur_far_transition = 260.0
+	_eye.dof_blur_amount = 0.022

@@ -46,6 +46,7 @@ static func _make(kind: String) -> ShaderMaterial:
 		"cliff": return _stone("cliff", "cliff", {"side_tint": Vector3(1.0, 0.96, 0.92), "side_scale": 0.17, "top_scale": 0.17, "relief": 1.3, "moss": 0.52, "yields": 0.0})
 		"garden": return _stone("cliff", "grass", {"top_tint": Vector3(0.60, 0.80, 0.30), "side_scale": 0.17, "top_scale": 0.42, "relief": 1.2, "moss": 0.95, "yields": 0.0})
 		"plain": return _stone("plain", "plain", {"side_tint": Vector3(0.95, 0.90, 0.82), "top_tint": Vector3(0.95, 0.90, 0.82), "side_scale": 0.42, "top_scale": 0.42, "local": 1.0, "moss": 0.30})
+		"prop": return _stone("plain", "plain", {"side_tint": Vector3(0.95, 0.90, 0.82), "top_tint": Vector3(0.95, 0.90, 0.82), "side_scale": 0.42, "top_scale": 0.42, "local": 1.0, "moss": 0.20, "yields": 0.0})
 		"palace": return _stone("stone", "tile", {"side_tint": Vector3(1.0, 0.93, 0.85), "top_tint": Vector3(1.0, 0.95, 0.9), "side_scale": 0.16, "top_scale": 0.12, "moss": 0.25, "yields": 0.0})
 	return null
 
@@ -66,7 +67,7 @@ static func veil_mat() -> ShaderMaterial:
 
 ## Todo lo que despierta con la ola de color o se mancha con la tinta.
 static func moody() -> Array:
-	return ["paved", "cliff", "garden", "plain", "palace"].map(func(k): return stone(k)) + [cloth(), fall()]
+	return ["paved", "cliff", "garden", "plain", "prop", "palace"].map(func(k): return stone(k)) + [cloth(), fall()]
 
 # ---------------------------------------------------------------- pinceles
 
@@ -419,7 +420,7 @@ static func plate() -> Mesh:
 		pale(k, 1.0).lathe([Vector2(1.75, -0.2), Vector2(1.75, 0.05), Vector2(1.62, 0.12), Vector2(1.35, 0.12)], 6)
 		gold(k).lathe([Vector2(1.36, 0.10), Vector2(1.34, 0.15), Vector2(1.18, 0.15), Vector2(1.16, 0.10)], 6)
 		pale(k, 0.9).lathe([Vector2(1.18, 0.10), Vector2(0.0, 0.11)], 6)
-		return k.commit(stone("plain")))
+		return k.commit(stone("prop")))
 
 ## El dibujo de la losa que se prende al pisarla (se tiñe por instancia con la luz del suelo).
 static func glyph() -> Mesh:
@@ -477,7 +478,7 @@ static func orrery() -> Mesh:
 		pale(k, 1.0, 0.1).lathe([Vector2(2.2, -0.2), Vector2(2.2, 0.35), Vector2(1.9, 0.45), Vector2(1.9, 0.75), Vector2(1.2, 0.9), Vector2(0.8, 1.6), Vector2(0.62, 2.4), Vector2(0.0, 2.5)], 12)
 		gold(k).lathe([Vector2(1.94, 0.44), Vector2(1.98, 0.52), Vector2(1.94, 0.60)], 12)
 		gold(k).lathe([Vector2(0.66, 2.36), Vector2(0.84, 2.5), Vector2(0.66, 2.64), Vector2(0.2, 2.8), Vector2(0.16, 4.9), Vector2(0.0, 5.0)], 24)
-		return k.commit(stone("plain")))
+		return k.commit(stone("prop")))
 
 ## Anillo con seis muescas; el astro va en la de +X.
 static func ring(i: int) -> Mesh:
@@ -485,7 +486,7 @@ static func ring(i: int) -> Mesh:
 		var k := MeshKit.new()
 		var r: float = RING_R[i]
 		var rs := []
-		for q in [Vector2(-0.13, -0.05), Vector2(0.13, -0.05), Vector2(0.13, 0.05), Vector2(-0.13, 0.05), Vector2(-0.13, -0.05)]:
+		for q in [Vector2(-0.24, -0.09), Vector2(0.24, -0.09), Vector2(0.24, 0.09), Vector2(-0.24, 0.09), Vector2(-0.24, -0.09)]:
 			var row := PackedVector3Array()
 			for j in 72:
 				var a := TAU * j / 72
@@ -496,11 +497,11 @@ static func ring(i: int) -> Mesh:
 			k.rings([rs[q], rs[q + 1]])
 		for j in 6:
 			var a := TAU * j / 6.0
-			gold(k, 0.8).ball(Vector3(cos(a) * r, 0, sin(a) * r), Vector3(0.24, 0.12, 0.24), 10, 6)
+			gold(k, 0.8).ball(Vector3(cos(a) * r, 0, sin(a) * r), Vector3(0.36, 0.18, 0.36), 10, 6)
 		for j in 3:  # radios
 			var a := TAU * (j + 0.25) / 3.0
-			gold(k, 0.85).tube([Vector3(cos(a) * 0.3, 0, sin(a) * 0.3), Vector3(cos(a) * r, 0, sin(a) * r)], 0.035, 6)
-		return k.commit(stone("plain")))
+			gold(k, 0.85).tube([Vector3(cos(a) * 0.3, 0, sin(a) * 0.3), Vector3(cos(a) * r, 0, sin(a) * r)], 0.07, 6)
+		return k.commit(stone("prop")))
 
 static func orb(i: int) -> Mesh:
 	return _once("orb%d" % i, func():
@@ -528,7 +529,7 @@ static func meridian() -> Mesh:
 					continue
 				var a := TAU * q / 28
 				var b := TAU * (q + 1) / 28
-				k.tube([at + Vector3(cos(a), sin(a), 0) * 0.95, at + Vector3(cos(b), sin(b), 0) * 0.95], 0.045, 5)
+				k.tube([at + Vector3(cos(a), sin(a), 0) * 0.95, at + Vector3(cos(b), sin(b), 0) * 0.95], 0.085, 6)
 		return k.commit(AdventureModels.mat(0.6)))
 
 static func lever() -> Mesh:
@@ -536,7 +537,7 @@ static func lever() -> Mesh:
 		var k := MeshKit.new()
 		pale(k, 1.0, 0.15).lathe([Vector2(0.85, -0.2), Vector2(0.85, 0.2), Vector2(0.6, 0.3), Vector2(0.5, 0.95), Vector2(0.66, 1.05), Vector2(0.66, 1.18), Vector2(0.0, 1.2)], 8)
 		gold(k).lathe([Vector2(0.69, 1.06), Vector2(0.71, 1.12), Vector2(0.69, 1.17)], 8)
-		return k.commit(stone("plain")))
+		return k.commit(stone("prop")))
 
 ## Rueda de timón que se empuja: gira al usarla.
 static func wheel() -> Mesh:
@@ -548,7 +549,7 @@ static func wheel() -> Mesh:
 			var a := TAU * i / 6.0
 			gold(k, 0.9).tube([Vector3.ZERO, Vector3(cos(a), 0, sin(a)) * 1.0], [0.05, 0.05], 6)
 			gold(k).ball(Vector3(cos(a), 0, sin(a)) * 1.02, Vector3.ONE * 0.09, 8, 5)
-		return k.commit(stone("plain")))
+		return k.commit(stone("prop")))
 
 # ---------------------------------------------------------------- recuerdos
 
@@ -557,7 +558,7 @@ static func altar() -> Mesh:
 		var k := MeshKit.new()
 		pale(k, 1.0, 0.1).lathe([Vector2(1.15, -0.2), Vector2(1.15, 0.18), Vector2(0.9, 0.26), Vector2(0.62, 0.42), Vector2(0.52, 0.85), Vector2(0.72, 1.02), Vector2(0.9, 1.10), Vector2(0.9, 1.22), Vector2(0.66, 1.24), Vector2(0.60, 1.14), Vector2(0.0, 1.10)], 24)
 		gold(k).lathe([Vector2(0.92, 1.09), Vector2(0.95, 1.16), Vector2(0.92, 1.23)], 24)
-		return k.commit(stone("plain")))
+		return k.commit(stone("prop")))
 
 static func keepsake(i: int) -> Mesh:
 	return _once("keepsake%d" % i, func():
@@ -653,7 +654,7 @@ static func brazier() -> Mesh:
 		for i in 5:
 			var a := TAU * i / 5.0
 			gold(k).tube([Vector3(cos(a) * 0.9, 3.3, sin(a) * 0.9), Vector3(cos(a) * 1.05, 3.6, sin(a) * 1.05), Vector3(cos(a) * 0.86, 3.95, sin(a) * 0.86)], [0.06, 0.05, 0.0], 6)
-		return k.commit(stone("plain")))
+		return k.commit(stone("prop")))
 
 # ---------------------------------------------------------------- tinta
 
@@ -791,7 +792,8 @@ static func harness() -> Mesh:
 static func hoop() -> Mesh:
 	return _once("hoop", func():
 		var k := MeshKit.new()
-		k.paint(Color("ffd27a"), 0.25, 0.9, 0.30).tube(range(65).map(func(i): return Vector3(cos(TAU * i / 64.0), sin(TAU * i / 64.0), 0)), 0.045, 8)
+		k.xf = Transform3D(Basis().scaled(Vector3.ONE * 3.3), Vector3.ZERO)  # el aro cuenta hasta 3,7 m
+		k.paint(Color("ffd27a"), 0.25, 0.6, 0.65).tube(range(65).map(func(i): return Vector3(cos(TAU * i / 64.0), sin(TAU * i / 64.0), 0)), 0.045, 8)
 		for i in 12:
 			var a := TAU * i / 12.0
 			var d := Vector3(cos(a), sin(a), 0)

@@ -15,7 +15,7 @@ void sky() {
 	grade = mix(grade, vec3(1.45, 0.92, 0.52), 0.75 * pow(toward, 4.0));
 	c = max(c, vec3(0.0)) * grade;
 	c = min(c, vec3(9.0));
-	c += vec3(1.0, 0.52, 0.22) * (pow(toward, 10.0) * 0.55 + pow(toward, 90.0) * 1.4);
+	c += vec3(1.0, 0.52, 0.22) * (pow(toward, 10.0) * 0.36 + pow(toward, 90.0) * 0.9);
 	float low = dot(c, vec3(0.3, 0.59, 0.11));
 	c = mix(c, vec3(low) * vec3(0.52, 0.48, 0.80), dark * 0.75);
 	COLOR = c;

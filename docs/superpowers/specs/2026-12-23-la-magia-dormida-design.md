@@ -78,6 +78,23 @@ Qué cambia según cuántas personas juegan:
 - De a uno, al escorpión le alcanza un rebote en todas las etapas; con más gente, dos desde la segunda.
 - Medido con bots: 6 min 37 s (ocho) a 8 min 14 s (uno). Con personas, los 20 min son una **estimación**.
 
+### Capítulo 6: Ciudad de las Nubes (final; decidido por mí, a confirmar jugando)
+Islas de piedra clara y oro sobre un mar de nubes al amanecer. El guardián final es el Olvido, una presencia de niebla y tinta que borra el escenario. No se vence a golpes: hay que devolverle recuerdos.
+
+| Misión | Qué suma | Cómo cambia con la gente |
+|---|---|---|
+| Las banderas dormidas | Gravedad baja: saltos largos y planeo entre islas | Con más gente se reparten las diez |
+| Puentes de luz | El puente existe mientras alguien pisa su losa; hay que turnarse para cruzar | De a uno dura 8,5 s; con más gente, hasta 3 losas de cada lado. A los 70 s cede |
+| La máquina de los astros | Tres cielos: cada palanca mueve los anillos de su color; se resuelven en 3, 4 y 5 empujones | Una palanca violeta (de a dos) desde 2 personas, dos desde 5 |
+| Cinco recuerdos | Los altares piden, con acertijos, un recuerdo de cada capítulo anterior | Dos altares a la vez con 4 personas; 2 recuerdos pesados desde 2 personas, 3 desde 5 |
+| El camino que se borra | La tinta avanza; los braseros la frenan | Quien queda atrás reaparece adelante |
+| Que bajen los dragones | Espera en grupo | Todos |
+| Hacia la mañana | Vuelo rápido con aros, jirones y chorros de tinta | — |
+| El Olvido | Tres etapas: devolverle recuerdos y, abierto, sostener las luces entre todos | Más recuerdos y de 1 a 4 luces |
+
+- Nadie se traba: puentes, palancas violetas y astros ceden solos con el tiempo.
+- El cierre no cuenta capítulos: si el capítulo trae `ending` y no hay otro después, el HUD muestra los seis cristales y «Fin» en vez de «continuará…».
+
 ### Puzzles y coordinación en los capítulos 1 y 2
 **Pedido:** sumar puzzles, acertijos y desafíos de coordinación. Cuáles y cómo lo decidí yo, a confirmar jugando. Violeta significa siempre "de a dos".
 

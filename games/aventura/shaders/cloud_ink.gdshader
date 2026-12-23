@@ -32,9 +32,12 @@ void fragment() {
 	vec3 oil = 0.5 + 0.5 * cos(vec3(3.6, 5.2, 0.6) + f * 5.0 + n * 6.0);
 	vec3 tint = pow(COLOR.rgb, vec3(2.2));
 	vec3 cloud = mix(vec3(0.92, 0.80, 0.76), vec3(1.0, 0.93, 0.86), n);
-	ALBEDO = mix(tint * mix(0.5, 1.6, vein), cloud, heal * step(0.01, amount));
-	ROUGHNESS = mix(0.14 + n * 0.25, 1.0, heal);
-	SPECULAR = mix(0.6, 0.1, heal);
-	BACKLIGHT = vec3(0.9, 0.6, 0.5) * heal;
-	EMISSION = mix(oil * vec3(0.32, 0.16, 0.75) * f * 0.7, vec3(1.0, 0.70, 0.45) * (0.10 + f * 0.5), heal) + tint * COLOR.a * 3.0;
+	// primero se abren vetas de luz en la tinta; recién al final toda ella se vuelve nube
+	float whole = smoothstep(0.5, 1.0, heal);
+	float crack = smoothstep(0.10, 0.02, abs(n - 0.5)) * smoothstep(0.35, 0.6, vein + heal * 0.35) * smoothstep(0.03, 0.4, heal) * step(0.01, amount);
+	ALBEDO = mix(tint * mix(0.5, 1.6, vein), cloud, whole * step(0.01, amount));
+	ROUGHNESS = mix(0.14 + n * 0.25, 1.0, whole);
+	SPECULAR = mix(0.6, 0.1, whole);
+	BACKLIGHT = vec3(0.9, 0.6, 0.5) * whole;
+	EMISSION = mix(oil * vec3(0.32, 0.16, 0.75) * f * 0.7, vec3(1.0, 0.70, 0.45) * (0.05 + f * 0.35), whole) + vec3(1.0, 0.60, 0.22) * crack * 2.2 * (1.0 - whole) + tint * COLOR.a * 3.0;
 }

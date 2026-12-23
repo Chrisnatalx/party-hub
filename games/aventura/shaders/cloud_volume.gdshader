@@ -41,7 +41,7 @@ void fragment() {
 	float down = max(-dir.y, 0.03);
 	float reach = min(thick / down, 260.0);
 	float room = min(reach, stop - start);
-	float step_ = reach / float(steps);
+	float step_ = max(room, 0.5) / float(steps); // delante de una roca, pasos cortos: si no, se deshilacha
 	float t = step_ * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float left = 1.0;
 	vec3 sum = vec3(0.0);

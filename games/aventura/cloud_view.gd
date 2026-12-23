@@ -693,7 +693,7 @@ func _move_camera(dt: float) -> void:
 	reach = lerpf(reach, want, 1.0 - exp(-(3.2 if want > reach else 0.9) * dt))
 	focus = focus.lerp(c, slow)
 	var wide := smoothstep(NEAR, 24.0, reach)
-	var pitch := deg_to_rad(lerpf(low, 38.0, wide))
+	var pitch := deg_to_rad(lerpf(low, maxf(low, 31.0), wide))
 	var at := focus + Vector3(0, 1.35, 0) - AHEAD * cos(pitch) * reach + Vector3(0, sin(pitch) * reach, 0)
 	at.y = maxf(at.y, CloudMap.floor_at(at.x, at.z, at.y + 3.0) + 0.8)
 	at += Vector3(sin(now * 0.43) * 0.05, sin(now * 0.61) * 0.04, 0)
