@@ -13,6 +13,9 @@ const DOWNHILL := 6.5  # cuánto empuja la pendiente
 const CALM := 3.4
 const WARN := 1.5
 const GUST := 2.6
+const PATIENCE := 6  # empujones de una sola persona: después cede igual, para que nadie quede trabado
+const PATIENCE_T := 75.0  # segundos de una ronda de losas: después ya no hace falta quedarse arriba
+const PAIR_TIME := 1.6  # margen para apretar juntos
 const RAY := 45.0  # largo máximo de cada tramo de luz
 const HOP := 13.0  # salto en la tabla
 const RAMP := 19.5
@@ -29,8 +32,14 @@ var pieces: Array = []  # [pos, quién la lleva o null, puesta]
 var bugs: Array = []
 var mirrors: Array = []  # por sala: [estado de cada espejo]
 var beams: Array = []  # por sala: lista de recorridos (puntos)
+var heavy: Array = []  # por sala: espejos que giran de a dos
+var _pair := {}  # [sala, espejo] -> [quién apretó, cuándo]
+var _alone := {}  # [sala, espejo] -> cuántas veces empujó una sola persona
+var round_t := 0.0
+var held: Array = []  # por losa: true = hay que quedarse arriba
 var lit: Array = []  # por sala: metas iluminadas
 var round_ := 0
+var spots: Array = []  # losas de esta ronda
 var plates := PackedFloat32Array()  # segundos que le quedan prendida a cada losa
 var plates_rest := 0.0
 var wind := "calm"  # calm, warn, gust
@@ -63,6 +72,8 @@ func begin(at: int = 0) -> void:
 		mirrors.append(room.mirrors.map(func(q): return q[1]))
 		beams.append([])
 		lit.append([])
+	for q in DunesMap.HEAVY:
+		heavy.append([] if heroes.size() < 2 else q.slice(0, 1 if heroes.size() < 5 else 2))
 	for i in mirrors.size():
 		_trace(i)
 	_make_ride()
@@ -151,7 +162,8 @@ func buttons(h: Hero) -> Array:
 	if flying():
 		return ["Saltar", "Magia"]
 	if step == Step.MIRRORS and not mirror_near(h).is_empty():
-		return ["Saltar", "Girar"]
+		var m := mirror_near(h)
+		return ["Saltar", "Girar de a 2" if heavy[m[0]].has(m[1]) else "Girar"]
 	if step == Step.DIAL and _dig_near(h) >= 0:
 		return ["Saltar", "Desenterrar"]
 	return ["Saltar", "Magia"]
@@ -164,6 +176,12 @@ func hint() -> Array:
 		if boss_mode == "open":
 			return ["¡Ahora!   Magia al aguijón", Color("ff9ae0")]
 		return ["Pónganse detrás de un espejo: el rayo rebota" if shell > 1 or boss_phase == 0 else "¡Un rebote más!", Color("ffe27a")]
+	if step == Step.MIRRORS:
+		for m in _pair:
+			if time - _pair[m][1] < PAIR_TIME:
+				return ["¡Ese pesa!   Dos personas, a la vez", Color("d0a0ff")]
+	if step == Step.PLATES and held.has(true):
+		return ["En las losas violetas alguien se queda arriba", Color("d0a0ff")]
 	if step == Step.STORM:
 		if wind == "warn":
 			return ["¡Viene una ráfaga!   Detrás de un obelisco", Color("ffb05a")]
@@ -297,6 +315,21 @@ func _act(h: Hero) -> void:
 		var m := mirror_near(h)
 		if not m.is_empty():
 			h.cool = 0.35
+			if heavy[m[0]].has(m[1]):
+				var first: Array = _pair.get(m, [null, -9.0])
+				if first[0] == null or first[0] == h or time - first[1] > PAIR_TIME:
+					_pair[m] = [h, time]
+					_alone[m] = _alone.get(m, 0) + 1
+					if _alone[m] < PATIENCE:
+						events.append(["push", m[0], m[1]])
+						return
+				else:
+					first[0].helped += 1
+					first[0].cool = 1.0
+				_pair.erase(m)
+				_alone.erase(m)
+				h.helped += 1
+				h.cool = 1.0
 			mirrors[m[0]][m[1]] = 1 - mirrors[m[0]][m[1]]
 			_trace(m[0])
 			events.append(["turn", m[0], m[1]])
@@ -537,22 +570,33 @@ func hold() -> float:
 func _new_round() -> void:
 	plates = PackedFloat32Array()
 	if round_ < DunesMap.PLATES.size():
-		plates.resize(DunesMap.PLATES[round_].size())
+		spots = DunesMap.PLATES[round_].duplicate()
+		spots.append_array(DunesMap.MORE[round_].slice(0, 2 if heroes.size() >= 7 else (1 if heroes.size() >= 5 else 0)))
+		plates.resize(spots.size())
+		# siempre queda por lo menos una persona libre para correr
+		var hold_ := mini(heroes.size() - 1, 1 + round_ + (heroes.size() - 1) / 3)
+		held = []
+		for i in spots.size():
+			held.append(i % 2 == 0 and i / 2 < hold_ or i % 2 == 1 and (spots.size() + 1) / 2 + i / 2 < hold_)
 	plates_rest = 1.2
+	round_t = 0.0
 
 func _plates(dt: float) -> void:
 	plates_rest = maxf(0.0, plates_rest - dt)
 	if plates_rest > 0.0:
 		return
+	round_t += dt
+	if round_t > PATIENCE_T:
+		held.fill(false)
 	for i in plates.size():
 		var before := plates[i]
 		plates[i] = maxf(0.0, plates[i] - dt)
-		var at: Vector3 = DunesMap.PLATES[round_][i]
+		var at: Vector3 = spots[i]
 		for h in heroes:
 			if h.bubble <= 0.0 and h.ground and Vector2(h.p.x - at.x, h.p.z - at.z).length() < 1.6 and h.p.y > DunesMap.FLOOR + at.y - 0.3:
 				if before <= 0.0:
 					events.append(["plate", plate_at(i)])
-				plates[i] = hold()
+				plates[i] = 0.25 if held[i] else hold()
 		if before > 0.0 and plates[i] <= 0.0:
 			events.append(["fade", plate_at(i)])
 	if Array(plates).all(func(q): return q > 0.0):
@@ -566,7 +610,7 @@ func _plates(dt: float) -> void:
 			_new_round()
 
 func plate_at(i: int) -> Vector3:
-	var q: Vector3 = DunesMap.PLATES[mini(round_, 2)][i]
+	var q: Vector3 = spots[i]
 	return Vector3(q.x, DunesMap.FLOOR + q.y, q.z)
 
 # ---------------------------------------------------------------- 5 · la tormenta
@@ -801,7 +845,8 @@ func _guardian(dt: float) -> void:
 			if boss_t > 4.0:
 				_boss_enter("hunt")
 		"hunt":
-			boss_x = move_toward(boss_x, 5.5 * sin(boss_t * 0.45), 2.0 * dt)
+			if aim.is_empty():  # para apuntar se queda quieto: el reparo elegido sigue sirviendo
+				boss_x = move_toward(boss_x, 5.5 * sin(boss_t * 0.45), 2.0 * dt)
 			if not aim.is_empty():
 				_aim(dt, hurry)
 			else:
@@ -893,6 +938,9 @@ func _aim(dt: float, hurry: float) -> void:
 		if shell <= 0:
 			_boss_enter("open")
 
+func pushing(m: Array) -> bool:
+	return _pair.has(m) and time - _pair[m][1] < PAIR_TIME
+
 ## Espejo sobre el que caería un rayo con este ángulo, o -1.
 func mirror_on(a: float) -> int:
 	var dir := Vector2.from_angle(a)
@@ -966,18 +1014,19 @@ func _think(h: Hero) -> void:
 					continue
 				var fix := _solve(i)
 				if not fix.is_empty():
-					var j: int = fix[turn % fix.size()]
+					var j: int = fix[0] if not heavy[i].is_empty() else fix[turn % fix.size()]
 					var at: Vector2 = DunesMap.ROOMS[i].mirrors[j][0]
 					to = at + (me - at).normalized() * 1.6
-					b = mirror_near(h) == [i, j] and not h.b_was and h.cool <= 0.0 and int(time * 2.0) % heroes.size() == turn
+					b = mirror_near(h) == [i, j] and not h.b_was and h.cool <= 0.0 and (heavy[i].has(j) or int(time * 2.0) % heroes.size() == turn)
 				break
 		Step.PLATES:
-			var off := range(plates.size()).filter(func(i): return plates[i] <= 0.0 or (plates[i] < 1.0 and heroes.size() >= plates.size()))
-			if heroes.size() >= plates.size() and turn < plates.size():
-				off = [turn]
+			var keep := range(plates.size()).filter(func(i): return held[i])
+			var off := range(plates.size()).filter(func(i): return plates[i] <= 0.0 and not held[i])
+			if turn < keep.size():
+				off = [keep[turn]]
 			if not off.is_empty():
 				var i: int = off[turn % off.size()]
-				if heroes.size() == 1:  # sola una persona: en orden, sin volver atrás
+				if heroes.size() - keep.size() == 1:  # sola una persona: en orden, sin volver atrás
 					i = off[0]
 				var at := plate_at(i)
 				to = Vector2(at.x, at.z)

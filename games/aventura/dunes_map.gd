@@ -29,6 +29,12 @@ const ROOMS := [
 	{"rays": [[Vector2(231, 14), Vector2(1, 0)], [Vector2(256, -15), Vector2(-1, 0)]], "mirrors": [[Vector2(239, 14), 1], [Vector2(239, 1), 1], [Vector2(251, 1), 0], [Vector2(247, -15), 1], [Vector2(247, -7), 1], [Vector2(233, -7), 0]], "goals": [Vector2(251, 15), Vector2(233, -18)]},
 ]
 
+## Espejos que sólo giran de a dos (sala -> cuáles, en orden): uno por sala si son 2 o más, dos si son 5 o más.
+const HEAVY := [[0, 2], [0, 1], [1, 4]]
+
+## Losas que se suman cuando son muchos (con 5 o más, y con 7 o más).
+const MORE := [[Vector3(270, 0, -4), Vector3(294, 0, -14)], [Vector3(312, 0, 6), Vector3(302, 0, 13)], [Vector3(281, 0, -3), Vector3(316, 0, 14)]]
+
 ## Losas del sol: cada ronda se prenden juntas. y = altura del bloque donde está la losa.
 const PLATES := [
 	[Vector3(276, 0, 8), Vector3(284, 0, -6), Vector3(292, 0, 8), Vector3(284, 1.3, 14)],
@@ -73,6 +79,10 @@ static func height(x: float, z: float) -> float:
 			h = lerpf(h, q[2], smoothstep(q[1] * 1.8, q[1], d))
 	h -= smoothstep(468.0, 500.0, x) * 26.0  # la gran bajada
 	return h
+
+## Desnivel de la gran bajada, a `d` metros de la largada.
+static func wave(d: float) -> float:
+	return 5.0 * sin(d * 0.011) + 2.2 * sin(d * 0.026 + 1.0)
 
 static func ground(p: Vector2, lift := 0.0) -> Vector3:
 	return Vector3(p.x, height(p.x, p.y) + lift, p.y)

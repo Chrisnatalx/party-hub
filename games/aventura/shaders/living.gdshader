@@ -5,6 +5,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 #include "vida.gdshaderinc"
 #include "detalle.gdshaderinc"
 uniform float focus_depth = 20.0;
+uniform float dry = 0.0; // 1 = el desierto (capítulo 3): lo áspero es arenisca y no hay musgo
 varying vec3 wpos;
 varying vec3 wnor;
 
@@ -28,6 +29,9 @@ void fragment() {
 	float raw = smoothstep(0.84, 0.90, UV2.x) * (1.0 - COLOR.a);
 	float stone = raw * smoothstep(0.30, 0.20, sat);
 	float bark = raw * smoothstep(0.24, 0.32, sat) * step(COLOR.g, COLOR.r) * smoothstep(0.75, 0.6, COLOR.r);
+	float sandy = raw * dry;
+	stone *= 1.0 - dry;
+	bark *= 1.0 - dry;
 	vec3 n = normalize(wnor);
 	vec3 w = tri_weights(n);
 	float big = tri_noise(noise_tex, wpos * 0.07, w);
@@ -46,8 +50,13 @@ void fragment() {
 	float moss = max(stone, bark * 0.85) * smoothstep(0.30, 0.78, n.y * 0.75 + (mid - 0.5) * 1.1 + (big - 0.5) * 0.6 + bark * smoothstep(3.0, 0.0, wpos.y) * 0.3);
 	vec3 crust = sea > 0.5 ? mix(mix(vec3(0.20, 0.07, 0.16), vec3(0.42, 0.18, 0.30), fine), mix(vec3(0.03, 0.17, 0.16), vec3(0.12, 0.38, 0.30), fine), smoothstep(0.4, 0.6, big)) : mix(vec3(0.045, 0.110, 0.022), vec3(0.17, 0.29, 0.05), fine);
 	col = mix(col, crust, moss * (1.0 - 0.35 * sea));
+	// arenisca: capas horizontales, picaduras y polvo de arena arriba
+	float strata = texture(noise_tex, vec2((wpos.x + wpos.z) * 0.010, wpos.y * 0.16 + big * 0.12)).r;
+	vec3 sandstone = col * mix(0.62, 1.22, smoothstep(0.32, 0.68, strata)) * mix(0.68, 1.22, fine * 0.6 + mid * 0.4);
+	sandstone = mix(sandstone, vec3(0.60, 0.36, 0.19) * (0.7 + 0.6 * fine), smoothstep(0.45, 0.85, n.y + (mid - 0.5) * 0.5) * 0.75);
+	col = mix(col, sandstone, sandy);
 	// césped sobre islas y rocas
-	float turf = raw * step(COLOR.r, COLOR.g) * smoothstep(0.35, 0.5, sat) * smoothstep(0.2, 0.6, n.y);
+	float turf = (1.0 - dry) * raw * step(COLOR.r, COLOR.g) * smoothstep(0.35, 0.5, sat) * smoothstep(0.2, 0.6, n.y);
 	vec3 lawn = mix(vec3(0.050, 0.155, 0.030), vec3(0.17, 0.31, 0.055), smoothstep(0.15, 0.85, grit(wpos.xz * 0.35) * 0.35 + big * 0.65));
 	col = mix(col, lawn, turf * 0.85);
 	// cristales: caras planas, más claros hacia el filo
@@ -55,8 +64,8 @@ void fragment() {
 	float life = life_at(wpos);
 	ALBEDO = mix(asleep(col), col, life);
 	float near = smoothstep(90.0, 15.0, -VERTEX.z); // de lejos el relieve fino sólo haría ruido
-	vec3 nn = tri_normal(wpos * 0.30, n, (stone + bark * 0.5 + 0.12) * mix(0.35, 1.0, near));
-	nn = tri_normal(wpos * 0.95, nn, (stone * 0.55 + bark * 0.7 + moss * 0.5) * near);
+	vec3 nn = tri_normal(wpos * 0.30, n, (stone + sandy * 0.9 + bark * 0.5 + 0.12) * mix(0.35, 1.0, near));
+	nn = tri_normal(wpos * 0.95, nn, (stone * 0.55 + sandy * 0.6 + bark * 0.7 + moss * 0.5) * near);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	if (gem > 0.5) {
 		vec3 flat_ = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));

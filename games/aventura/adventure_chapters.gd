@@ -10,7 +10,7 @@ static var _list: Array = []
 
 static func all() -> Array:
 	if _list.is_empty():
-		_list = [_valley(), _reef()]
+		_list = [_valley(), _reef(), _dunes()]
 	return _list
 
 static func _valley() -> Dictionary:
@@ -64,6 +64,34 @@ static func _reef() -> Dictionary:
 			"Acérquense todos: los lleva por el gran cañón",
 			"Pasen por los aros de perlas.   A = pirueta   ·   B = burbujas",
 			"Revienten los brotes y después, ¡magia al corazón!   Esquiven por arriba o por abajo",
+			"",
+		],
+		"dots": [true, true, true, true, false, false, false, true, false],
+	}
+
+static func _dunes() -> Dictionary:
+	return {
+		"name": "Dunas de Cristal", "photo": "res://ui/art/aventura3.jpg", "crystal": Color("ffc45a"),
+		"sim": func() -> AdventureBase: return DunesSim.new(),
+		"world": func() -> AdventureWorld: return DunesWorld.new(),
+		"view": func() -> AdventureStage: return DunesView.new(),
+		"start": "¡A las dunas!", "won": "¡Volvió el sol al desierto!",
+		"boss_heal": "El escorpión se está recuperando",
+		"story": [
+			"El tercer cristal duerme bajo un desierto de vidrio.",
+			"Acá el sol quedó detenido justo antes de irse.",
+			"Un templo de espejos guarda la última luz del día…",
+		],
+		"titles": ["El reloj de sol", "Barriletes al viento", "El templo de los espejos", "Las losas del sol", "La gran tormenta", "Las tablas", "¡La gran bajada!", "El escorpión de vidrio", "¡Volvió el sol al desierto!"],
+		"help": [
+			"Desentierren las piezas donde brilla la arena y llévenlas al reloj.   Cuidado: algunas pican",
+			"Párense sobre los chorros de arena.   En el aire, mantener A = planear",
+			"Giren los espejos para llevar la luz hasta la flor de cristal.   Los violetas, de a dos",
+			"Tienen que quedar todas prendidas a la vez",
+			"Avancen cuando afloja el viento y cúbranse detrás de los obeliscos",
+			"Acérquense todos a las tablas",
+			"Pasen por los aros y las rampas.   A = saltar   ·   B = magia",
+			"Escóndanse detrás de un espejo: su propio rayo le rompe el vidrio",
 			"",
 		],
 		"dots": [true, true, true, true, false, false, false, true, false],

@@ -197,6 +197,26 @@ func test_dibuja_todo_el_arrecife_sin_errores() -> void:
 	for q in 4:
 		g.set_quality(q)
 
+func test_dibuja_todas_las_dunas_sin_errores() -> void:
+	var t0 := Time.get_ticks_msec()
+	var g = _game(2, false)
+	g._from = {"chapter": 2, "step": 0, "stars": []}
+	g.begin({1: 0, 2: 1})
+	assert_true(g.sim is DunesSim and g.view is DunesView and g.world is DunesWorld)
+	assert_true(Time.get_ticks_msec() - t0 < 5000, "armó en %d ms" % (Time.get_ticks_msec() - t0))
+	for s in DunesSim.Step.DONE + 1:
+		g.sim._enter(s)
+		g.view.tour = -1.0
+		for i in 30:
+			g.sim.tick(1.0 / 60.0)
+			g.view.draw(1.0 / 60.0)
+		assert_true(g.view.camera.position.is_finite(), "misión %d" % s)
+	for q in 4:
+		g.set_quality(q)
+	g.free()
+	assert_eq(AdventureModels.living().get_shader_parameter("dry"), 0.0, "la arenisca no pasa a otros capítulos")
+	assert_true(not AdventureStage.wave.is_valid())
+
 func test_al_dejar_el_arrecife_el_valle_queda_seco() -> void:
 	var g = _game(1, false)
 	g._from = {"chapter": 1, "step": 0, "stars": []}

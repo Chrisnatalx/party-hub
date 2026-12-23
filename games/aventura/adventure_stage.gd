@@ -41,8 +41,14 @@ func _node(m: Mesh, at: Vector3) -> MeshInstance3D:
 	add_child(n)
 	return n
 
+## Desnivel del recorrido según la distancia (sólo donde se va por el piso).
+static var wave := Callable()
+
 static func _sky(f: Vector2, d: float) -> Vector3:
-	return AdventureWorld.FLIGHT + Vector3(f.x, f.y, -d)
+	return AdventureWorld.FLIGHT + Vector3(f.x, f.y + (wave.call(d) if wave.is_valid() else 0.0), -d)
+
+func _exit_tree() -> void:
+	wave = Callable()
 
 func _dragon(c: Color) -> Dictionary:
 	var root := Node3D.new()
