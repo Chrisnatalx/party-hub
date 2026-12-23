@@ -43,12 +43,16 @@ static func stone(kind: String) -> ShaderMaterial:
 static func _make(kind: String) -> ShaderMaterial:
 	match kind:
 		"paved": return _stone("stone", "tile", {"side_tint": Vector3(1.02, 0.95, 0.86), "top_tint": Vector3(1.05, 1.0, 0.95), "side_scale": 0.30, "top_scale": 0.21, "moss": 0.40, "yields": 0.0})
-		"cliff": return _stone("cliff", "cliff", {"side_tint": Vector3(1.0, 0.96, 0.92), "side_scale": 0.17, "top_scale": 0.17, "relief": 1.3, "moss": 0.52, "yields": 0.0})
+		"cliff": return _stone("cliff", "cliff", {"strata": 1.0, "side_tint": Vector3(1.0, 0.96, 0.92), "side_scale": 0.17, "top_scale": 0.17, "relief": 1.05, "moss": 0.52, "yields": 0.0})
 		"garden": return _stone("cliff", "grass", {"top_tint": Vector3(0.60, 0.80, 0.30), "side_scale": 0.17, "top_scale": 0.42, "relief": 1.2, "moss": 0.95, "yields": 0.0})
 		"plain": return _stone("plain", "plain", {"side_tint": Vector3(0.95, 0.90, 0.82), "top_tint": Vector3(0.95, 0.90, 0.82), "side_scale": 0.42, "top_scale": 0.42, "local": 1.0, "moss": 0.30})
 		"prop": return _stone("plain", "plain", {"side_tint": Vector3(0.95, 0.90, 0.82), "top_tint": Vector3(0.95, 0.90, 0.82), "side_scale": 0.42, "top_scale": 0.42, "local": 1.0, "moss": 0.20, "yields": 0.0})
 		"palace": return _stone("stone", "tile", {"side_tint": Vector3(1.0, 0.93, 0.85), "top_tint": Vector3(1.0, 0.95, 0.9), "side_scale": 0.16, "top_scale": 0.12, "moss": 0.25, "yields": 0.0})
 	return null
+
+## Hojas de copas y enredaderas; una copia por uso, porque cada una despierta o cede distinto.
+static func crown() -> ShaderMaterial:
+	return shader("cloud_crown", {"c_tex": CineKit.tex("leaves_c"), "n_tex": CineKit.tex("leaves_n")})
 
 static func cloth() -> ShaderMaterial:
 	return _once("mat_cloth", func(): return shader("cloud_cloth", {"weave": tex("cloth_n")}))
@@ -93,14 +97,14 @@ static func _lumps() -> FastNoiseLite:
 
 ## Isla: tapa donde se camina, borde y roca que cuelga en agujas.
 ## `rim` radio según el ángulo, `top` alto según (x, z), `kind` garden, ruin, plaza o arena.
-static func isle_mesh(rim: Callable, top: Callable, kind: String, v: int, deep: float) -> Mesh:
+static func isle_mesh(rim: Callable, top: Callable, kind: String, v: int, deep: float, fine := 1.0) -> Mesh:
 	var paved := kind != "garden"
 	var r0: float = rim.call(0.0)
-	var segs := clampi(int(r0 * 7.0), 40, 110)
+	var segs := clampi(int(r0 * 7.0 * fine), 36, 110)
 	var f := _lumps()
 	var lid := MeshKit.new()
 	var rows := []
-	var steps := clampi(int(r0 * 1.1), 5, 20)
+	var steps := clampi(int(r0 * 1.1 * fine), 4, 20)
 	pale(lid)
 	for i in range(steps, -1, -1):
 		var t := float(i) / steps
@@ -151,7 +155,7 @@ static func isle_mesh(rim: Callable, top: Callable, kind: String, v: int, deep: 
 	var rock := MeshKit.new()
 	pale(rock)
 	var hang := []
-	var layers := clampi(int(deep * 1.5), 16, 30)
+	var layers := clampi(int(deep * 1.7 * fine), 17, 32)
 	for i in layers + 1:
 		var t := pow(float(i) / layers, 1.25)
 		var row := PackedVector3Array()
@@ -162,7 +166,10 @@ static func isle_mesh(rim: Callable, top: Callable, kind: String, v: int, deep: 
 			var p := Vector3(cos(a) * wide * slim, from - deep * t, sin(a) * wide * slim)
 			var n := f.get_noise_3d(p.x * 1.6 + v * 37.0, p.y * 0.75, p.z * 1.6)
 			var bite := smoothstep(0.0, 0.10, t) * (0.35 + 0.65 * slim)
-			p *= Vector3(1.0 + n * 0.34 * bite, 1.0, 1.0 + n * 0.34 * bite)
+			var bed := deep * t * 0.42 + 1.4 * f.get_noise_2d(cos(a) * 9.0 + v * 7.0, sin(a) * 9.0)  # capas de unos 2,4 m
+			var shelf := (smoothstep(0.55, 0.95, fposmod(bed, 1.0)) - 0.45) * (0.7 + f.get_noise_2d(floorf(bed) * 31.0 + v, a * 6.0))
+			var bulge := 1.0 + n * 0.34 * bite + shelf * 0.13 * bite
+			p *= Vector3(bulge, 1.0, bulge)
 			p.y += f.get_noise_2d(a * 9.0 + v * 11.0, 5.0) * deep * 0.42 * t * (1.0 - 0.6 * t)
 			if i == 0 and not paved:
 				p.y = top.call(p.x, p.z) - 0.02
@@ -179,7 +186,7 @@ static func isle_mesh(rim: Callable, top: Callable, kind: String, v: int, deep: 
 static func loose(v: int) -> Mesh:
 	return _once("loose%d" % v, func():
 		var r: float = [7.0, 10.0, 5.0, 13.0][v % 4]
-		return isle_mesh(func(a: float) -> float: return r * (1.0 + 0.10 * sin(a * 3.0 + v) + 0.05 * sin(a * 7.0 + v * 2.0)), func(x: float, z: float) -> float: return 0.5 * CloudMap.n(x + v * 50.0, z), "garden" if v % 4 != 1 else "ruin", v, r * 1.5 + 3.0))
+		return isle_mesh(func(a: float) -> float: return r * (1.0 + 0.10 * sin(a * 3.0 + v) + 0.05 * sin(a * 7.0 + v * 2.0)), func(x: float, z: float) -> float: return 0.5 * CloudMap.n(x + v * 50.0, z), "garden" if v % 4 != 1 else "ruin", v, r * 1.5 + 3.0, 0.62))  # paisaje de fondo: con menos malla se ve igual
 
 ## Cortina de enredaderas para el borde de un jardín colgante: [tallos, hojas].
 static func vines(v: int) -> Array:
