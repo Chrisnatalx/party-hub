@@ -129,7 +129,7 @@ func setup(p_sim: CloudSim, p_world: AdventureWorld) -> void:
 	_setup_camera()
 	camera.fov = 52.0
 	camera.near = 0.15
-	camera.far = 1400.0
+	camera.far = 6000.0  # el mar de nubes llega al horizonte
 	_key.light_color = Color("ffe6c8")
 	_key.light_energy = 1.7
 	_key.omni_range = 46.0
