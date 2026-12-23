@@ -11,7 +11,7 @@ const IRON := Color("2b2f36")
 const VIOLET := Color("b46cff")
 const ICE := Color("bfe8ff")
 const FROST := Color("e9f4ff")
-const HIP := 4.8  # alto de cadera del coloso
+const HIP := 5.2  # alto de cadera del coloso
 
 static func _once(key: String, make: Callable) -> Variant:
 	return RaceLook._once("aurora_" + key, make)
@@ -43,21 +43,25 @@ static func ice(cap := 0.4, inner := 1.0, fixed := true, through := Color(0.10, 
 static func prop(cap := 0.6) -> ShaderMaterial:
 	return _once("m_prop_%s" % cap, func(): return shader("prop", {"snow": cap, "g_c": CineKit.tex("bark_c"), "g_n": CineKit.tex("bark_n")}))
 
+## Como `prop`, pero nunca se vuelve trama: sin su marco, la campana de adelante parecía flotar.
+static func post() -> ShaderMaterial:
+	return _once("m_post", func(): return shader("prop", {"snow": 0.6, "yields": 0.0, "g_c": CineKit.tex("bark_c"), "g_n": CineKit.tex("bark_n")}))
+
 static func flame() -> ShaderMaterial:
 	return _once("m_flame", func(): return shader("flame"))
 
 ## Todos los que se despiertan con la magia.
 static func waking() -> Array:
 	return [snow(), needles(), solid("bark", 0.55, Color(0.62, 0.60, 0.62), 1.0), solid("rocks_a", 0.95, Color(1.25, 1.35, 1.55)), solid("rocks_b", 0.85, Color(1.1, 1.2, 1.35)), solid("log", 0.6, Color(0.72, 0.68, 0.66)),
-		ice(), ice(0.1, 2.3), ice(0.05, 2.4, false), ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80)), prop(), prop(0.0)]
+		ice(), ice(0.1, 2.3), ice(0.0, 3.4), ice(0.0, 2.2), ice(0.05, 2.4, false), ice(0.30, 1.7, false, Color(0.16, 0.50, 0.78)), post(), ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80)), prop(), prop(0.0)]
 
 static func pelt(level: int, hip: float, long_: float) -> ShaderMaterial:
 	return _once("m_pelt%d_%s" % [level, hip], func():
-		var first := shader("beast", {"hip": hip})
+		var first := shader("beast", {"hip": hip, "giant": 0.0 if hip < 2.0 else 1.0})
 		var last := first
 		var layers: int = [5, 9, 14, 20][level]
 		for i in layers:
-			var f := shader("beastfur", {"hip": hip, "shell": (i + 1.0) / layers, "long_": long_, "fine": 90.0 if hip < 2.0 else 120.0})
+			var f := shader("beastfur", {"hip": hip, "shell": (i + 1.0) / layers, "long_": long_, "fine": 90.0 if hip < 2.0 else 120.0, "giant": 0.0 if hip < 2.0 else 1.0})
 			last.next_pass = f
 			last = f
 		return first)
@@ -253,28 +257,70 @@ static func shards(v: int) -> Mesh:
 			shard(k, Vector3(cos(a) * out, -0.3, sin(a) * out), Vector3(cos(a) * out * 0.7, 1.0, sin(a) * out * 0.7), r.randf_range(0.22, 0.42) * (1.4 if i == 0 else 1.0), r.randf_range(1.2, 2.4) * (1.7 if i == 0 else 1.0), 6, r.randf() * 3.0)
 		return k.commit(ice(0.1, 2.3)))
 
-## Columna de hielo de la cueva: de piso a techo, con cintura.
-static func pillar(v: int) -> Mesh:
-	return _once("pillar%d" % v, func():
+## Estalagmita de la cueva: agua que se heló gota a gota, en capas, con luz adentro. Termina en
+## punta y a la vista: de piso a techo, y con la cámara alta, parecía el tronco de un árbol.
+static func stalagmite(v: int) -> Mesh:
+	return _once("stalagmite%d" % v, func():
 		var k := MeshKit.new()
 		var r := RandomNumberGenerator.new()
 		r.seed = 90 + v
-		k.paint(Color("a8dcff"))
-		var rs := []
-		for i in 25:
-			var t := i / 24.0
-			var ring := PackedVector3Array()
-			var waist := 1.35 - 0.62 * sin(PI * clampf(t * 1.05, 0.0, 1.0)) + 0.7 * pow(t, 5.0)
-			for j in 26:
-				var a := TAU * j / 26.0
-				var f := 1.0 + 0.12 * sin(a * 3.0 + v + t * 2.0) + 0.09 * sin(a * 7.0 - t * 5.0) + 0.05 * sin(t * 40.0 + a)
-				ring.append(Vector3(cos(a) * waist * f, -0.4 + t * 10.5, sin(a) * waist * f))
-			rs.append(ring)
-		k.rings(rs)
-		for i in 9:
-			var a := i * 0.7 + v
-			shard(k, Vector3(cos(a) * 1.25, -0.2, sin(a) * 1.25), Vector3(cos(a) * 0.5, 1, sin(a) * 0.5), r.randf_range(0.16, 0.34), r.randf_range(0.6, 1.7), 6, a)
-		return k.commit(ice(0.1, 2.3)))
+		var tone: Color = [Color("a8e4ff"), Color("8fd0ff"), Color("b9c4ff"), Color("9af0ee")][v % 4]
+		for q in 5:
+			var a := q * 2.4 + v
+			var out := 0.0 if q == 0 else r.randf_range(0.75, 1.15)
+			var tall := r.randf_range(4.8, 5.8) if q == 0 else r.randf_range(1.0, 2.7)
+			var fat := 1.12 if q == 0 else r.randf_range(0.34, 0.52)
+			var lean := Vector3(r.randf_range(-0.3, 0.3), 0, r.randf_range(-0.3, 0.3))
+			var rs := []
+			var many := 26 if q == 0 else 14
+			var sides := 22 if q == 0 else 12
+			for i in many + 1:
+				var t := i / float(many)
+				var ring := PackedVector3Array()
+				var step := 1.0 + (0.13 if q == 0 else 0.10) * absf(sin(t * 15.0 + v + q))  # labios de cada capa
+				var wide := fat * (0.10 + 0.90 * pow(1.0 - t, 0.85)) * step if t < 0.98 else 0.02
+				for j in sides:
+					var b := TAU * j / sides
+					var f := 1.0 + 0.10 * sin(b * 5.0 + v + q) * (1.0 - t) + 0.05 * sin(b * 9.0 - t * 4.0)
+					ring.append(Vector3(cos(a) * out, -0.3, sin(a) * out) + lean * t * t + Vector3(cos(b) * wide * f, t * tall, sin(b) * wide * f))
+				rs.append(ring)
+			k.paint(tone, 0.2, 0.0, 0.05 if q == 0 else 0.02)
+			k.rings(rs)
+		return k.commit(ice(0.0, 3.4)))
+
+## Cortina de carámbanos que cruza la cueva entre sala y sala: tubos de órgano que bajan del
+## techo y dejan un arco en el medio. Cierra el cuadro y deja pasar la luz de atrás.
+static func curtain(v: int) -> Mesh:
+	return _once("curtain%d" % v, func():
+		var k := MeshKit.new()
+		var r := RandomNumberGenerator.new()
+		r.seed = 130 + v
+		for row in 2:
+			var z := -23.5 + row * 0.4
+			while z < 23.5:
+				var side := absf(z)
+				var low := lerpf(6.6, 4.3, smoothstep(0.0, 8.0, side)) * smoothstep(14.0, 8.5, side) - 0.5 * smoothstep(12.0, 14.0, side)
+				if low > 0.3:
+					low += r.randf_range(-1.3, 2.6) + 0.9 * sin(z * 0.9 + v) * smoothstep(1.0, 6.0, side)
+				var fat := lerpf(0.26, 1.05, pow(r.randf(), 1.6))
+				var x := side * side * -0.012 + 0.9 * sin(z * 0.6 + v) + row * 0.9 + r.randf_range(-0.55, 0.55)
+				var tip := low > 0.3
+				k.paint([Color("a8e4ff"), Color("86ccff"), Color("c3ecff")][r.randi() % 3], 0.15, 0.0, 0.03 if row == 1 else 0.0)
+				var prof := []
+				for i in 7:
+					var t := i / 6.0
+					prof.append(Vector2(fat * (1.05 - 0.25 * t) * (1.0 + 0.10 * sin(t * 14.0 + z)) if not tip or t < 0.7 else fat * 0.85 * pow((1.0 - t) / 0.3, 0.8), lerpf(13.0, low, t)))
+				k.xf = Transform3D(Basis.IDENTITY, Vector3(x + 1.5 * sin(z * 0.27 + v * 2.0), 0, z))
+				var from := k.v.size()
+				k.lathe(prof, 9)
+				var own := r.randf_range(0.45, 1.15)
+				for i in range(from, k.v.size()):  # oscura arriba, encendida en las puntas
+					var up := k.v[i].y
+					var dim := own * lerpf(1.0, 0.22, smoothstep(5.0, 11.5, up))
+					k.c[i] = Color(k.c[i].r * dim, k.c[i].g * dim, k.c[i].b, 0.22 * smoothstep(low + 1.9, low, up) if tip else 0.05)
+				z += fat * 1.25
+		k.xf = Transform3D.IDENTITY
+		return k.commit(ice(0.0, 2.2)))
 
 # ---------------------------------------------------------------- aldea
 
@@ -490,6 +536,9 @@ static func block_trim(pair: bool) -> Mesh:
 				var x := (j * 2 - 1) * 0.5 if pair else 0.0
 				k.paint(c, 0.3, 0.0, 0.75).tube(RaceProps.arc(Vector3(x, 1.35, 1.325), Vector3.RIGHT, Vector3.UP, 0.30, 0, TAU, 22), 0.035, 6)
 				k.ball(Vector3(x, 1.35, 1.32), Vector3(0.09, 0.09, 0.03), 8, 5)
+			# cantos encendidos: el bloque se recorta contra el piso de hielo
+			k.paint(c, 0.3, 0.0, 0.45).tube([Vector3(-1.22, 2.56, 1.26), Vector3(1.22, 2.56, 1.26)], 0.035, 5)
+			k.tube([Vector3(1.26, 0.1, 1.26), Vector3(1.26, 2.5, 1.26)], 0.03, 5)
 		k.xf = Transform3D.IDENTITY
 		return k.commit(prop(0.0)))
 
@@ -502,7 +551,12 @@ static func socket(lit: bool) -> Mesh:
 			k.box(Vector3(0, 0.05, sg * 1.42), Vector3(2.94, 0.07, 0.10))
 			for e in [-1.0, 1.0]:
 				shard(k, Vector3(sg * 1.42, 0, e * 1.42), Vector3(sg * 0.2, 1, e * 0.2), 0.10, 0.5, 5)
-		k.paint(c.darkened(0.3), 0.3, 0.0, 0.22).box(Vector3(0, 0.02, 0), Vector3(2.8, 0.03, 2.8))
+		k.paint(c.darkened(0.2), 0.5, 0.0, 0.16).box(Vector3(0, 0.02, 0), Vector3(2.8, 0.03, 2.8))
+		for q in 2:  # cuadrados uno adentro del otro: "acá va algo"
+			var h := 1.0 - q * 0.45
+			for sg in [-1.0, 1.0]:
+				k.paint(c, 0.4, 0.0, 0.7).box(Vector3(sg * h, 0.05, 0), Vector3(0.07, 0.03, h * 2.0 + 0.07))
+				k.box(Vector3(0, 0.05, sg * h), Vector3(h * 2.0 + 0.07, 0.03, 0.07))
 		return k.commit(prop(0.0)))
 
 static func bell_frame() -> Mesh:
@@ -517,7 +571,7 @@ static func bell_frame() -> Mesh:
 		var r := RandomNumberGenerator.new()
 		r.seed = 5
 		icicles(k, Vector3(-1.6, 3.33, 0), Vector3(1.6, 3.33, 0), 12, 0.5, r)
-		return k.commit(prop()))
+		return k.commit(post()))
 
 ## Campana tallada en hielo; cuelga del origen hacia abajo.
 static func bell() -> Mesh:
@@ -528,13 +582,15 @@ static func bell() -> Mesh:
 		for i in 7:
 			var a := TAU * i / 7.0
 			shard(k, Vector3(cos(a) * 0.47, -0.92, sin(a) * 0.47), Vector3(cos(a), 0.9, sin(a)), 0.07, 0.24, 5)
+		for q in [[0.82, -1.355, 0.055], [0.545, -0.98, 0.028], [0.36, -0.24, 0.035]]:  # aros que dibujan la forma
+			k.paint(Color("ffe0a0"), 0.3, 0.0, 0.34).tube(RaceProps.arc(Vector3(0, q[1], 0), Vector3.RIGHT, Vector3.BACK, q[0], 0, TAU, 30), q[2], 6)
 		return k.commit(ice(0.0, 2.4, false, Color(0.12, 0.55, 0.70))))
 
 static func clapper() -> Mesh:
 	return _once("clapper", func():
 		var k := MeshKit.new()
 		k.paint(Color("e8f6ff"), 0.2, 0.0, 0.3).tube([Vector3(0, -0.3, 0), Vector3(0, -1.35, 0)], 0.03, 6)
-		k.ball(Vector3(0, -1.42, 0), Vector3.ONE * 0.15, 12, 8)
+		k.ball(Vector3(0, -1.42, 0), Vector3.ONE * 0.17, 12, 8)
 		k.paint(IRON, 0.4, 0.8).tube([Vector3(0, 0.45, 0), Vector3(0, -0.05, 0)], 0.03, 6)
 		return k.commit(prop(0.0)))
 
@@ -703,7 +759,7 @@ static func spikes_up() -> Mesh:
 			var q := 0.42 * sqrt(i)
 			k.paint(Color("8ec8ff") if i % 2 == 0 else ICE)
 			shard(k, Vector3(cos(a) * q, -0.6, sin(a) * q), Vector3(cos(a) * q * 0.35, 1, sin(a) * q * 0.35), 0.42 - 0.02 * i, 4.6 - 0.27 * i, 6, a)
-		return k.commit(ice(0.05, 2.4, false)))
+		return k.commit(ice(0.30, 1.7, false, Color(0.16, 0.50, 0.78))))
 
 static func imp() -> Mesh:
 	return _once("imp", func():
@@ -753,9 +809,9 @@ static func wolf(coat: int, pup := false) -> Mesh:
 			var e := top + Vector3(sg * 0.135 * big, 0.13 * big, -0.10)
 			flesh(k, 7, [e, e + Vector3(sg * 0.03, 0.14, -0.01) * big, e + Vector3(sg * 0.035, 0.27, 0.0) * big], [Vector2(0.085, 0.045) * big, Vector2(0.06, 0.03) * big, Vector2(0.008, 0.008)], 10, 3)
 			_bit(k, 8, 0.0, func():
-				k.paint(Color("1a1a20"), 0.2).ball(top + Vector3(sg * 0.140 * big, 0.015, 0.105 * big), Vector3(0.062, 0.064, 0.056) * big, 10, 7)
-				k.paint(Color("ffc060"), 0.12, 0.0, 0.10).ball(top + Vector3(sg * 0.158 * big, 0.018, 0.124 * big), Vector3(0.048, 0.051, 0.044) * big, 10, 7)
-				k.paint(Color("08080c"), 0.08).ball(top + Vector3(sg * 0.180 * big, 0.018, 0.146 * big), Vector3(0.028, 0.034, 0.026) * big, 8, 5))
+				k.paint(Color("1a1a20"), 0.2).ball(top + Vector3(sg * 0.138 * big, 0.018, 0.115 * big), Vector3(0.050, 0.040, 0.052) * big, 10, 7)
+				k.paint(Color("d99a3a"), 0.12, 0.0, 0.05).ball(top + Vector3(sg * 0.152 * big, 0.018, 0.130 * big), Vector3(0.036, 0.029, 0.038) * big, 10, 7)
+				k.paint(Color("08080c"), 0.08).ball(top + Vector3(sg * 0.170 * big, 0.019, 0.148 * big), Vector3(0.020, 0.021, 0.022) * big, 8, 5))
 			k.color = belly.lerp(back, 0.35)
 			flesh(k, 1.0 if sg > 0 else 2.0, [Vector3(sg * 0.17, 1.02, 0.60), Vector3(sg * 0.19, 0.76, 0.58), Vector3(sg * 0.18, 0.50, 0.58), Vector3(sg * 0.175, 0.26, 0.62), Vector3(sg * 0.175, 0.07, 0.62), Vector3(sg * 0.175, 0.045, 0.72)],
 				[Vector2(0.12, 0.17), Vector2(0.10, 0.12), Vector2(0.075, 0.080), Vector2(0.055, 0.055), Vector2(0.055, 0.052), Vector2(0.065, 0.045)].map(func(q): return q * fat), 12, 4)
@@ -780,125 +836,224 @@ static func wolf(coat: int, pup := false) -> Mesh:
 		return k.commit(null))
 
 ## Montura: manta con guarda y pretal, del color de cada persona.
+## Copia el contorno del lomo (alto del centro, ancho, alto) a la altura `z`, con lugar para el pelo.
+static func _back(z: float) -> Vector3:
+	var a := Vector3(1.14, 0.27, 0.32).lerp(Vector3(1.12, 0.245, 0.29), smoothstep(-0.66, -0.15, z))
+	return a.lerp(Vector3(1.10, 0.30, 0.39), smoothstep(-0.15, 0.42, z)) + Vector3(0, 0.030, 0.030)
+
 static func saddle(c: Color) -> Mesh:
 	return _once("saddle%s" % c.to_html(), func():
 		var k := MeshKit.new()
+		var hoop := func(z: float, a0: float, a1: float, many: int, more: float) -> Array:
+			var q := _back(z)
+			return range(many + 1).map(func(j):
+				var a := lerpf(a0, a1, j / float(many))
+				return Vector3(cos(a) * (q.y + more), q.x + sin(a) * (q.z + more), z))
 		var rs := []
 		k.paint(c.lerp(Color("5a4a48"), 0.25), 0.88)
-		for i in 9:
-			var z := lerpf(-0.46, 0.36, i / 8.0)
-			var ring := PackedVector3Array()
-			for j in 15:
-				var a := lerpf(-0.55, PI + 0.55, j / 14.0)
-				ring.append(Vector3(cos(a) * 0.37, 1.12 + sin(a) * 0.385 + 0.03 * absf(z), z))
-			rs.append(ring)
+		for i in 11:
+			rs.append(PackedVector3Array(hoop.call(lerpf(-0.44, 0.24, i / 10.0), -0.35, PI + 0.35, 16, 0.0)))
 		k.rings(rs, false)
-		for z in [-0.46, 0.36]:
-			k.paint(Color("f0c874"), 0.45, 0.5).tube(RaceProps.arc(Vector3(0, 1.12 + 0.03 * absf(z), z), Vector3.RIGHT, Vector3.UP, 0.385, -0.55, PI + 0.55, 18), 0.022, 6)
-		k.paint(Color("5b3a28"), 0.8).tube(RaceProps.arc(Vector3(0, 1.12, -0.05), Vector3.RIGHT, Vector3.UP, 0.395, 0, TAU, 26), 0.022, 6)
-		k.ball(Vector3(0, 1.53, -0.06), Vector3(0.22, 0.05, 0.30), 14, 8)
-		var m := prop(0.0)
-		var mesh := k.commit(m)
-		return mesh)
+		for z in [-0.44, 0.24]:
+			k.paint(c.lerp(Color("ffe2a8"), 0.65), 0.6).tube(hoop.call(z, -0.37, PI + 0.37, 20, 0.004), 0.016, 6)
+		for z in [-0.06, 0.32]:
+			k.paint(Color("4b3226"), 0.8).tube(hoop.call(z, 0, TAU, 28, 0.004), 0.015, 6)
+		k.paint(c.darkened(0.25), 0.85).ball(Vector3(0, 1.435, -0.08), Vector3(0.17, 0.045, 0.22), 14, 8)
+		for i in k.uv.size():
+			k.uv[i] = Vector2(0.0, CLAW)  # sin pelo, pero se mueve con el lomo
+		return k.commit(null))
 
 # ---------------------------------------------------------------- el coloso
 
-## Bestia lanuda enorme: joroba, flecos hasta el piso, cabeza baja y cuernos anchos que se
-## abren como un balcón. Escalada por HIP.
+const NECK := Vector3(0, 1.62, 0.72)  # de dónde gira la cabeza, por HIP
+const JAW := Vector3(0, 1.42, 1.16)
+const CHEST := Vector3(0, 0.88, 1.17)  # donde late el corazón
+const CLAW := 2.0  # se suma al avance: sin pelo
+
+## Guardián de la montaña: brazos como columnas apoyados bien abiertos, hombros enormes, lomo
+## que baja hacia atrás, cara oscura en medio de una melena de escarcha y cuernos en medialuna.
+## De frente se ven, separados, la cabeza, los hombros y las patas. Escalado por HIP.
 static func colossus() -> Mesh:
 	return _once("colossus", func():
 		var k := MeshKit.new()
 		k.xf = Transform3D(Basis().scaled(Vector3.ONE * HIP), Vector3.ZERO)
-		var wool := Color("a37c60")
-		var pale := Color("e6cba6")
+		var wool := Color("5d6b85")
+		var pale := Color("dbe6f4")
+		var dark := Color("20283a")
 		k.color = wool
-		flesh(k, 0, [Vector3(0, 1.22, -1.22), Vector3(0, 1.22, -0.80), Vector3(0, 1.30, -0.20), Vector3(0, 1.46, 0.36), Vector3(0, 1.36, 0.82)],
-			[Vector2(0.34, 0.34), Vector2(0.60, 0.62), Vector2(0.66, 0.70), Vector2(0.76, 0.86), Vector2(0.52, 0.60)], 34, 8)
-		k.color = wool.darkened(0.08)
-		flesh(k, 5, [Vector3(0, 1.38, 0.62), Vector3(0, 1.36, 1.02), Vector3(0, 1.30, 1.34), Vector3(0, 1.12, 1.62), Vector3(0, 0.92, 1.78)], [Vector2(0.50, 0.56), Vector2(0.44, 0.48), Vector2(0.36, 0.36), Vector2(0.25, 0.24), Vector2(0.17, 0.14)], 26, 7)
+		flesh(k, 0, [Vector3(0, 1.02, -1.15), Vector3(0, 1.12, -0.80), Vector3(0, 1.26, -0.25), Vector3(0, 1.36, 0.30), Vector3(0, 1.22, 0.78)],
+			[Vector2(0.26, 0.28), Vector2(0.44, 0.44), Vector2(0.50, 0.52), Vector2(0.64, 0.64), Vector2(0.46, 0.50)], 30, 6)
+		flesh(k, 0, [Vector3(0, 1.55, -0.55), Vector3(0, 1.82, -0.05), Vector3(0, 1.90, 0.32), Vector3(0, 1.70, 0.66)], [Vector2(0.20, 0.16), Vector2(0.42, 0.26), Vector2(0.50, 0.28), Vector2(0.36, 0.24)], 20, 5)
 		for sg in [-1.0, 1.0]:
-			k.color = wool.darkened(0.22)
-			flesh(k, 1.0 if sg > 0 else 2.0, [Vector3(sg * 0.42, 1.10, 0.60), Vector3(sg * 0.46, 0.78, 0.60), Vector3(sg * 0.45, 0.50, 0.61), Vector3(sg * 0.45, 0.24, 0.62), Vector3(sg * 0.45, 0.07, 0.64)], [Vector2(0.28, 0.32), Vector2(0.25, 0.27), Vector2(0.21, 0.22), Vector2(0.20, 0.20), Vector2(0.24, 0.24)], 18, 5)
-			flesh(k, 3.0 if sg > 0 else 4.0, [Vector3(sg * 0.38, 1.05, -0.72), Vector3(sg * 0.42, 0.76, -0.70), Vector3(sg * 0.41, 0.50, -0.70), Vector3(sg * 0.41, 0.24, -0.70), Vector3(sg * 0.41, 0.07, -0.68)], [Vector2(0.28, 0.34), Vector2(0.24, 0.28), Vector2(0.20, 0.21), Vector2(0.19, 0.19), Vector2(0.23, 0.23)], 18, 5)
+			var fore := 1.0 if sg > 0 else 2.0
+			var hind := 3.0 if sg > 0 else 4.0
 			k.color = wool.lightened(0.05)
-			var e := Vector3(sg * 0.40, 1.34, 1.20)
-			flesh(k, 7, [e, e + Vector3(sg * 0.22, -0.05, -0.03), e + Vector3(sg * 0.40, -0.17, -0.04)], [Vector2(0.10, 0.06), Vector2(0.09, 0.05), Vector2(0.02, 0.02)], 10, 3)
-			_bit(k, 8, 1.0, func():
-				k.paint(Color("20181a"), 0.3).ball(Vector3(sg * 0.275, 1.27, 1.52), Vector3(0.060, 0.066, 0.052), 14, 9)
-				k.paint(Color("bfe8ff"), 0.1, 0.0, 0.8).ball(Vector3(sg * 0.292, 1.272, 1.545), Vector3(0.040, 0.046, 0.034), 14, 9)
-				k.paint(Color("0a0a10"), 0.05).ball(Vector3(sg * 0.306, 1.272, 1.568), Vector3(0.018, 0.026, 0.014), 10, 7)
-				# cuernos: nacen de una placa en la frente y se abren hacia los costados
-				var horn := [Vector3(sg * 0.10, 1.58, 1.30), Vector3(sg * 0.42, 1.66, 1.26), Vector3(sg * 0.78, 1.50, 1.24), Vector3(sg * 0.98, 1.20, 1.36), Vector3(sg * 0.96, 0.98, 1.62), Vector3(sg * 0.84, 1.02, 1.84)]
-				k.paint(Color("d9c9ae"), 0.55).smooth_tube(horn, [0.17, 0.16, 0.135, 0.105, 0.065, 0.004], 14, 5)
-				for q in 4:
-					k.paint(Color("8d7860"), 0.7).tube(RaceProps.arc((horn[0] as Vector3).lerp(horn[1], 0.25 + q * 0.3), Vector3.UP, Vector3.BACK, 0.168 - 0.004 * q, 0, TAU, 16), 0.012, 5))
-		_bit(k, 8, 1.0, func():
-			k.paint(Color("2a2024"), 0.35).ball(Vector3(0, 0.96, 1.90), Vector3(0.13, 0.09, 0.07), 14, 9))
+			flesh(k, 0, [Vector3(sg * 0.42, 1.66, 0.30), Vector3(sg * 0.80, 1.70, 0.34), Vector3(sg * 1.10, 1.50, 0.38)], [Vector2(0.40, 0.40), Vector2(0.44, 0.44), Vector2(0.34, 0.34)], 20, 5)
+			k.color = wool
+			flesh(k, fore, [Vector3(sg * 0.98, 1.62, 0.36), Vector3(sg * 1.16, 1.22, 0.34), Vector3(sg * 1.17, 0.84, 0.44), Vector3(sg * 1.10, 0.46, 0.58), Vector3(sg * 1.08, 0.16, 0.66)],
+				[Vector2(0.36, 0.40), Vector2(0.32, 0.36), Vector2(0.26, 0.29), Vector2(0.29, 0.31), Vector2(0.33, 0.33)], 20, 5)
+			flesh(k, hind, [Vector3(sg * 0.36, 1.05, -0.82), Vector3(sg * 0.58, 0.80, -0.70), Vector3(sg * 0.60, 0.48, -0.84), Vector3(sg * 0.58, 0.14, -0.78)],
+				[Vector2(0.30, 0.38), Vector2(0.27, 0.33), Vector2(0.20, 0.22), Vector2(0.25, 0.26)], 16, 5)
+			for q in 4:  # dedos de hueso y garras de hielo
+				var x: float = sg * 1.08 + (q - 1.5) * 0.165
+				k.blink = Vector2(fore, CLAW + 1.0)
+				k.paint(dark.lightened(0.10), 0.6).ball(Vector3(x, 0.10, 0.93 - 0.03 * absf(q - 1.5)), Vector3(0.095, 0.10, 0.15), 10, 7)
+				k.paint(Color("d8f2ff"), 0.15, 0.0, 0.10).smooth_tube([Vector3(x, 0.13, 1.02), Vector3(x, 0.12, 1.16), Vector3(x, 0.0, 1.27)], [0.055, 0.042, 0.002], 7, 3)
+				if q < 3:
+					k.blink = Vector2(hind, CLAW + 1.0)
+					k.paint(Color("d8f2ff"), 0.15, 0.0, 0.10).smooth_tube([Vector3(sg * 0.58 + (q - 1) * 0.15, 0.12, -0.56), Vector3(sg * 0.58 + (q - 1) * 0.15, 0.0, -0.40)], [0.05, 0.004], 6, 3)
+				k.blink = Vector2.ZERO
+		# cuello y melena: la corona clara recorta la cara
 		k.color = pale
-		flesh(k, 5, [Vector3(0, 0.98, 1.40), Vector3(0, 0.72, 1.44), Vector3(0, 0.46, 1.50)], [Vector2(0.20, 0.16), Vector2(0.15, 0.12), Vector2(0.03, 0.03)], 14, 4)
-		k.color = wool.darkened(0.1)
-		flesh(k, 6, [Vector3(0, 1.30, -1.40), Vector3(0, 1.05, -1.62), Vector3(0, 0.75, -1.66)], [Vector2(0.09, 0.09), Vector2(0.11, 0.11), Vector2(0.03, 0.03)], 10, 4)
+		flesh(k, 5, [Vector3(0, 1.58, 0.55), Vector3(0, 1.62, 0.86), Vector3(0, 1.62, 1.06)], [Vector2(0.54, 0.54), Vector2(0.56, 0.58), Vector2(0.44, 0.46)], 26, 5)
+		var skull := k.v.size()
+		k.color = dark
+		flesh(k, 5, [Vector3(0, 1.66, 1.00), Vector3(0, 1.68, 1.22), Vector3(0, 1.58, 1.42), Vector3(0, 1.48, 1.60), Vector3(0, 1.46, 1.70)], [Vector2(0.37, 0.34), Vector2(0.37, 0.29), Vector2(0.27, 0.20), Vector2(0.225, 0.135), Vector2(0.185, 0.10)], 24, 5)
+		for i in range(skull, k.v.size()):  # la cara no se atrasa: va toda con la cabeza, y casi sin pelo
+			k.uv[i].y = maxf(0.86, k.uv[i].y)
+		k.color = dark.lightened(0.05)
+		var jaw := k.v.size()
+		flesh(k, 9, [Vector3(0, 1.41, 1.12), Vector3(0, 1.36, 1.34), Vector3(0, 1.345, 1.54), Vector3(0, 1.365, 1.62)], [Vector2(0.24, 0.10), Vector2(0.19, 0.085), Vector2(0.135, 0.07), Vector2(0.085, 0.05)], 18, 4)
+		for i in range(jaw, k.v.size()):
+			k.uv[i].y = 0.9
+		k.color = pale  # barba que cuelga de la quijada
+		flesh(k, 9, [Vector3(0, 1.30, 1.30), Vector3(0, 1.08, 1.40), Vector3(0, 0.90, 1.44)], [Vector2(0.17, 0.12), Vector2(0.12, 0.08), Vector2(0.02, 0.02)], 14, 4)
+		_bit(k, 8, 1.0, func():  # adentro de la boca: luz fría, se ve cuando toma aire
+			k.paint(Color("7fe4ff"), 0.4, 0.0, 0.9).ball(Vector3(0, 1.41, 1.42), Vector3(0.17, 0.05, 0.20), 14, 8))
+		for sg in [-1.0, 1.0]:
+			_bit(k, 8, 1.0, func():
+				# ceja de hueso, ojo hundido y brillante
+				k.paint(dark.lightened(0.16), 0.55).smooth_tube([Vector3(sg * 0.04, 1.700, 1.60), Vector3(sg * 0.17, 1.800, 1.52), Vector3(sg * 0.35, 1.860, 1.30)], [0.05, 0.085, 0.05], 9, 4)
+				k.paint(Color("0a0e16"), 0.4).ball(Vector3(sg * 0.190, 1.690, 1.480), Vector3(0.105, 0.080, 0.050), 14, 9)
+				k.paint(Color("8fe9ff"), 0.1, 0.0, 1.0).ball(Vector3(sg * 0.190, 1.685, 1.515), Vector3(0.076, 0.048, 0.032), 14, 9)
+				k.paint(Color("f4feff"), 0.1, 0.0, 1.0).ball(Vector3(sg * 0.182, 1.685, 1.542), Vector3(0.022, 0.034, 0.010), 10, 7)
+				k.paint(Color("0a0e16"), 0.5).ball(Vector3(sg * 0.075, 1.515, 1.765), Vector3(0.036, 0.028, 0.03), 8, 6)
+				# cuernos en medialuna: salen de la sien, se abren y suben por encima de los hombros
+				var horn := [Vector3(sg * 0.22, 1.86, 1.06), Vector3(sg * 0.54, 1.98, 1.00), Vector3(sg * 0.90, 2.12, 1.02), Vector3(sg * 1.12, 2.42, 1.10), Vector3(sg * 1.08, 2.76, 1.20), Vector3(sg * 0.90, 3.00, 1.28)]
+				k.paint(Color("c9bfae"), 0.5).smooth_tube(horn, [0.17, 0.165, 0.145, 0.11, 0.065, 0.004], 14, 5)
+				for q in 7:  # anillos
+					var t := 0.25 + q * 0.38
+					var i := int(t)
+					var at: Vector3 = (horn[i] as Vector3).lerp(horn[i + 1], t - i)
+					var along: Vector3 = ((horn[i + 1] as Vector3) - horn[i]).normalized()
+					var side := along.cross(Vector3.BACK).normalized()
+					k.paint(Color("6f675e"), 0.7).tube(RaceProps.arc(at, side, along.cross(side), 0.172 - 0.011 * q, 0, TAU, 16), 0.013, 5))
+			k.color = wool.lightened(0.1)
+			var e := Vector3(sg * 0.40, 1.68, 1.02)
+			flesh(k, 7, [e, e + Vector3(sg * 0.22, -0.04, -0.04), e + Vector3(sg * 0.40, -0.16, -0.06)], [Vector2(0.09, 0.06), Vector2(0.10, 0.05), Vector2(0.02, 0.02)], 10, 3)
 		for i in k.v.size():
-			if k.uv[i].x < 0.5:
+			var part := k.uv[i].x
+			if k.uv[i].y > 1.5:
+				continue
+			if part < 0.5:  # lomo escarchado, panza en sombra
 				var n := k.n[i]
-				k.c[i] = Color(wool.lerp(pale, 0.65 * smoothstep(0.55, 1.0, n.y) * smoothstep(-0.2 * HIP, 0.4 * HIP, k.v[i].z)).darkened(0.25 * smoothstep(0.1, -0.8, n.y)), 0.0)
+				k.c[i] = Color(k.c[i].lerp(pale, 0.80 * smoothstep(0.25, 0.95, n.y)).lerp(dark, 0.75 * smoothstep(0.0, -0.75, n.y)), 0.0)
+			elif part < 4.5:  # patas: se oscurecen hacia abajo, con el puño claro
+				k.c[i] = Color(k.c[i].lerp(dark, 0.6 * smoothstep(0.45, 1.0, k.uv[i].y)).lerp(pale, 0.35 * smoothstep(0.35, 0.0, k.uv[i].y)), 0.0)
 		k.xf = Transform3D.IDENTITY
 		return k.commit(null))
 
-## Lana larga que cuelga de los flancos: flecos sueltos que mueve el viento.
-static func fringe() -> Mesh:
-	return _once("fringe", func():
+## Abanico en el piso que avisa por dónde va el soplido. Radio 1, hacia +X. `line` = sólo el borde.
+static func fan(half: float, line: bool) -> Mesh:
+	return _once("fan%s%s" % [half, line], func():
 		var k := MeshKit.new()
-		var r := RandomNumberGenerator.new()
-		r.seed = 4
-		for sg in [-1.0, 1.0]:
-			for i in 74:
-				var t := i / 73.0
-				var z := lerpf(-1.10, 0.82, t)
-				var wide := 0.60 + 0.12 * sin(PI * t)
-				var top := Vector3(sg * wide, 0.98 + r.randf_range(-0.12, 0.2), z + r.randf_range(-0.03, 0.03))
-				var long := r.randf_range(0.42, 0.66)
-				k.color = Color("5f4537").lerp(Color("a88968"), r.randf() * 0.6)
-				var tip := top + Vector3(sg * r.randf_range(-0.10, 0.06), -long, r.randf_range(-0.08, 0.08))
-				k.rough = 0.95
-				k.tube([top * HIP, (top.lerp(tip, 0.5) + Vector3(sg * 0.035, 0, 0)) * HIP, tip * HIP], [0.055 * HIP, 0.05 * HIP, 0.004], 5)
-		return k.commit(prop(0.55)))
+		var many := 24
+		if line:
+			for sg in [-1.0, 1.0]:
+				var d := Vector3(cos(half), 0, sg * sin(half))
+				var side := Vector3(-d.z, 0, d.x) * 0.006
+				k.color = Color(0.45, 0.85, 1.0, 1.0)
+				k.quad(d * 0.2 - side, d * 0.2 + side, d + side, d - side, Vector3.UP)
+		else:
+			k.color = Color(0.35, 0.75, 1.0, 1.0)
+			for i in many:
+				var a := lerpf(-half, half, i / float(many))
+				var b := lerpf(-half, half, (i + 1.0) / many)
+				var p := Vector3(cos(a), 0, sin(a))
+				var q := Vector3(cos(b), 0, sin(b))
+				k.quad(p * 0.2, q * 0.2, q, p, Vector3.UP)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.disable_fog = true
+		m.albedo_color = Color(0.45, 0.90, 1.0, 0.85) if line else Color(0.20, 0.55, 0.95, 0.30)
+		return k.commit(m))
 
-## Armadura de hielo por piezas: 0 máscara y colmillos (va con la cabeza) · 1 hombros · 2 lomo.
-static func armor(i: int) -> Mesh:
-	return _once("armor%d" % i, func():
+## Placa de hielo tallada: contorno irregular, borde en bisel y una cresta que atrapa la luz.
+static func slab(k: MeshKit, out: Vector3, up: Vector3, wide: float, tall: float, thick: float, r: RandomNumberGenerator, point := 0.35) -> void:
+	var z := out.normalized()
+	var x := up.cross(z).normalized()
+	var y := z.cross(x)
+	var many := 10
+	var rim := []
+	var top := []
+	for i in many:
+		var a := TAU * (i + r.randf_range(-0.22, 0.22)) / many
+		var p := Vector2(cos(a), sin(a))
+		p.x *= 1.0 - point * maxf(0.0, p.y)  # más angosta hacia la punta
+		p *= r.randf_range(0.88, 1.08)
+		var flat := x * p.x * wide * 0.5 + y * p.y * tall * 0.5
+		rim.append(flat - z * thick * (0.30 + 0.9 * p.length_squared() * 0.35))  # abraza el cuerpo
+		top.append(flat * 0.74 + z * thick * r.randf_range(0.35, 0.60))
+	var peak := y * tall * r.randf_range(-0.05, 0.12) + x * wide * r.randf_range(-0.08, 0.08) + z * thick
+	var face := func(a: Vector3, b: Vector3, c: Vector3, away: Vector3) -> void:
+		var n := (b - a).cross(c - a).normalized()
+		if n.dot(away) < 0.0:
+			n = -n
+		var o := k.vert(a, n)
+		k.vert(b, n)
+		k.vert(c, n)
+		k.tri(o, o + 1, o + 2)
+	for i in many:
+		var j := (i + 1) % many
+		face.call(top[i], top[j], peak, z)
+		face.call(rim[i], rim[j], top[j], (rim[i] + rim[j]) + z * 0.2)
+		face.call(rim[i], top[j], top[i], (rim[i] + rim[j]) + z * 0.2)
+		face.call(rim[i], rim[j], -z * thick * 0.5, -z)
+
+## Armadura: cada placa va suelta para poder caerse. Por pieza: 0 máscara (va con la cabeza) ·
+## 1 hombros y pecho · 2 lomo. Cada placa = [lugar, hacia afuera, hacia arriba, ancho, alto, grosor, punta].
+static func plates(i: int) -> Array:
+	var out := []
+	match i:
+		0:
+			out.append([Vector3(0, 2.06, 1.30), Vector3(0, 0.45, 1), Vector3.UP, 0.62, 0.74, 0.18, 0.75])  # frente
+			for sg in [-1.0, 1.0]:
+				out.append([Vector3(sg * 0.42, 1.46, 1.30), Vector3(sg * 1.0, -0.05, 0.75), Vector3(sg * -0.35, 1, 0.2), 0.36, 0.56, 0.13, -0.5])
+				out.append([Vector3(sg * 0.98, 2.24, 1.16), Vector3(sg * 0.35, 0.1, 1), Vector3(sg * 0.6, 1, 0), 0.34, 0.86, 0.15, 0.8])
+		1:
+			for sg in [-1.0, 1.0]:
+				out.append([Vector3(sg * 0.86, 2.02, 0.36), Vector3(sg * 0.45, 1, 0.45), Vector3(sg * 0.9, 0.9, -0.6), 0.92, 1.05, 0.24, 0.75])
+				out.append([Vector3(sg * 1.22, 1.72, 0.52), Vector3(sg * 0.9, 0.45, 0.75), Vector3(sg * 0.55, 1, -0.1), 0.82, 0.92, 0.22, 0.6])
+				out.append([Vector3(sg * 1.32, 1.28, 0.58), Vector3(sg * 0.8, 0.0, 0.9), Vector3(sg * 0.15, 1, 0.0), 0.66, 0.78, 0.18, 0.4])
+				out.append([Vector3(sg * 0.32, 0.98, 1.10), Vector3(sg * 0.40, -0.12, 1), Vector3(sg * 0.25, 1, 0.1), 0.62, 0.80, 0.20, -0.4])
+		2:
+			for q in 6:  # cresta: velas de hielo cada vez más bajas
+				var t := q / 5.0
+				var sg := -1.0 if q % 2 == 0 else 1.0
+				out.append([Vector3(sg * (0.30 - 0.12 * t), 2.42 - 0.95 * t, 0.22 - 1.10 * t), Vector3(sg * 0.35, 0.25, 1), Vector3(sg * 0.42, 1, -0.45), 0.62 - 0.16 * t, 1.45 - 0.55 * t, 0.17, 0.85])
+			out.append([Vector3(0, 2.62, 0.10), Vector3(0, 0.3, 1), Vector3(0, 1, -0.3), 0.56, 1.50, 0.18, 0.9])
+	if i > 0:  # por afuera de la lana, si no el pelo se las traga
+		for q in out:
+			q[0] += (q[1] as Vector3).normalized() * 0.13
+	return out
+
+static func plate(i: int, j: int) -> Mesh:
+	return _once("plate%d_%d" % [i, j], func():
 		var k := MeshKit.new()
-		k.xf = Transform3D(Basis().scaled(Vector3.ONE * HIP), Vector3(0, -1.32, -0.86) * HIP if i == 0 else Vector3.ZERO)
 		var r := RandomNumberGenerator.new()
-		r.seed = 20 + i
-		k.paint(Color("a8dcff"))
-		match i:
-			0:
-				for sg in [-1.0, 1.0]:
-					for q in 5:
-						shard(k, Vector3(sg * (0.05 + 0.055 * q), 1.60 - 0.05 * q, 1.40 + 0.02 * q), Vector3(sg * 0.25 * q, 1.0, 0.55), 0.10, 0.52 - 0.06 * q, 6, q)
-					for q in 4:
-						shard(k, Vector3(sg * 0.26, 1.18 - 0.09 * q, 1.52 + 0.08 * q), Vector3(sg * 1.0, 0.25, 0.7), 0.085, 0.26, 6, q)
-					shard(k, Vector3(sg * 0.17, 0.98, 1.72), Vector3(sg * 0.35, -0.45, 1.0), 0.10, 0.80, 7, 1.0)
-				for q in 5:
-					shard(k, Vector3(0, 1.52 - 0.13 * q, 1.52 + 0.085 * q), Vector3(0, 0.55, 1.0), 0.13, 0.26, 6, q)
-			1:
-				for sg in [-1.0, 1.0]:
-					for q in 13:
-						var a := lerpf(-0.35, 1.25, (q % 5) / 4.0)
-						var z := 0.62 - 0.26 * (q / 5) + r.randf_range(-0.04, 0.04)
-						var d := Vector3(sg * cos(a), sin(a), 0.12)
-						shard(k, Vector3(0, 1.42, z) + d * Vector3(0.70, 0.78, 1), d + Vector3(0, 0.35, 0.1), r.randf_range(0.13, 0.20), r.randf_range(0.28, 0.60), 6, q)
-				for q in 6:  # el pecho, cerrado sobre el corazón
-					var a := TAU * q / 6.0
-					shard(k, Vector3(cos(a) * 0.24, 1.02 + sin(a) * 0.24, 1.12), Vector3(cos(a) * 0.5, sin(a) * 0.5, 1.0), 0.15, 0.36, 6, q)
-			2:
-				for q in 24:
-					var z := lerpf(0.30, -1.10, q / 23.0)
-					var a := PI * 0.5 + (q % 4 - 1.5) * 0.42
-					var d := Vector3(cos(a), sin(a), -0.15)
-					shard(k, Vector3(0, 1.36 + 0.1 * (z + 0.4), z) + d * Vector3(0.62, 0.70, 1), d, r.randf_range(0.12, 0.20), r.randf_range(0.35, 0.95) * (1.0 - 0.3 * absf(z + 0.2)), 6, q)
-		k.xf = Transform3D.IDENTITY
+		r.seed = 200 + i * 20 + j
+		var q: Array = plates(i)[j]
+		k.paint(Color("cfeeff"), 0.1, 0.0, 0.05)
+		slab(k, q[1], q[2], q[3] * HIP, q[4] * HIP, q[5] * HIP, r, q[6])
+		for s in 3:  # astillas en el borde
+			var a := r.randf() * TAU
+			var x: Vector3 = (q[2] as Vector3).cross(q[1]).normalized()
+			var y: Vector3 = (q[2] as Vector3).normalized()
+			var d := x * cos(a) + y * sin(a)
+			shard(k, d * Vector3(q[3], q[4], q[3]) * HIP * 0.30, d + (q[1] as Vector3).normalized() * 0.5, 0.09 * HIP * r.randf_range(0.6, 1.0), 0.30 * HIP * r.randf_range(0.6, 1.0), 6, a)
 		return k.commit(ice(0.05, 2.4, false)))
 
 ## El cristal que late en el pecho.

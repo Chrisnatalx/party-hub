@@ -12,6 +12,7 @@ const FAR_FIR := 330.0
 const FIR_TILE := 28.0
 const FLAKES := [700, 1400, 2400, 3600]
 const FAR := 130.0
+const CURTAINS := [202.0, 226.2, 253.2]  # entre sala y sala
 
 var aurora := 0.12
 var fires: Array = []  # [llama, brasas, luz] por brasero de la aldea
@@ -30,7 +31,9 @@ var _owner := {}  # cuadro del mapa -> cuadro del mundo que tiene ahora
 var _prints := {}  # cuadro del mundo -> pisadas que no se borran
 var _fresh := true
 var _last := {}  # quién -> dónde pisó por última vez, y con qué pie
+var ahead_x := 0.0  # hasta dónde llegó el grupo
 var folk := PackedVector4Array()  # para que nada los tape
+var _curtains: Array = []
 var _calm := 0.0
 var _parts := [[], [], []]  # lo que se ve caminando, en el circo y en la bajada: nunca a la vez
 var _blown := 0.0
@@ -129,6 +132,7 @@ func _night() -> void:
 	sun.light_color = Color(0.66, 0.79, 1.0)
 	sun.light_energy = 2.0
 	sun.light_angular_distance = 0.7
+	sun.light_specular = 0.06  # sobre el hielo, el reflejo de la luna quemaba una mancha blanca
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.3
 	sun.shadow_bias = 0.04
@@ -141,7 +145,7 @@ func _night() -> void:
 	sun.light_volumetric_fog_energy = 0.9
 	add_child(sun)
 	sun.look_at_from_position(MOON, Vector3.ZERO)
-	_fill.light_color = Color(0.40, 1.0, 0.72)  # lo que cae de la aurora, desde atrás de la cámara
+	_fill.light_color = Color(0.46, 0.72, 1.0)  # lo que cae de la aurora, desde atrás de la cámara
 	_fill.light_energy = 0.0
 	_fill.light_specular = 0.25
 	_fill.light_volumetric_fog_energy = 0.0
@@ -168,8 +172,8 @@ func _land() -> void:
 		way = maxf(way, smoothstep(9.0, 5.0, Vector2(px, pz).distance_to(AuroraMap.FIRE)))
 		for q in AuroraMap.HOUSES:
 			way = maxf(way, 0.6 * smoothstep(5.0, 3.6, Vector2(px, pz).distance_to(q)))
-		var lake := smoothstep(AuroraMap.LAKE_R + 0.3, AuroraMap.LAKE_R - 1.2, Vector2(px, pz).distance_to(AuroraMap.LAKE) + 1.6 * AuroraMap.n(px * 5.0, pz * 5.0))
-		return Color(way * (1.0 - lake), maxf(lake, cave * smoothstep(0.02, 0.16, 0.12 + AuroraMap.n(px * 4.0, pz * 4.0)) * 0.9), cave)
+		var lake := smoothstep(AuroraMap.LAKE_R + 0.6, AuroraMap.LAKE_R - 4.0, Vector2(px, pz).distance_to(AuroraMap.LAKE) + 1.6 * AuroraMap.n(px * 5.0, pz * 5.0))
+		return Color(way * (1.0 - lake), maxf(lake, cave * smoothstep(19.5, 11.0, absf(pz) + 5.0 * AuroraMap.n(px * 4.0, pz * 4.0)) * smoothstep(173.0, 179.0, px) * smoothstep(261.0, 255.0, px)), cave)
 	var x := -72.0
 	while x < 580.0:
 		_grid(x, x + 36.0, -50.0, 46.0, 1.0, AuroraMap.height, tint, _snow)
@@ -259,8 +263,8 @@ func _stones() -> void:
 	var a := AuroraModels.solid("rocks_a", 0.95, Color(1.25, 1.35, 1.55))
 	var b := AuroraModels.solid("rocks_b", 0.85, Color(1.1, 1.2, 1.35))
 	b.set_shader_parameter("yields", 0.0)
-	for m in [AuroraModels.ice(0.05, 2.4, false), AuroraModels.ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80))]:
-		m.set_shader_parameter("yields", 0.0)  # un bloque nunca se vuelve trama
+	for m in [AuroraModels.ice(0.05, 2.4, false), AuroraModels.ice(0.0, 2.4, false, Color(0.42, 0.16, 0.80)), AuroraModels.ice(0.0, 3.4)]:
+		m.set_shader_parameter("yields", 0.0)  # un bloque nunca se vuelve trama; las agujas de la cueva tampoco
 	var i := 0
 	for q in AuroraMap.solids():
 		if q[3] == "rock":
@@ -353,16 +357,29 @@ func _cavern() -> void:
 	var i := 0
 	for q in AuroraMap.solids():
 		if q[3] == "pillar":
-			_put(AuroraModels.pillar(i % 4), Transform3D(_turn(i * 1.9), _at(q[0])))
+			_put(AuroraModels.stalagmite(i % 4), Transform3D(_turn(i * 1.9), _at(q[0])))
+			_put(AuroraModels.ceiling_spikes(i % 6), Transform3D(_turn(i, 1.3), Vector3(q[0].x, 12.2, q[0].y))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			i += 1
-	for j in 40:  # colmillos del techo y cristales contra las paredes
-		var x := _rng.randf_range(180, 256)
-		if j % 2 == 0:
-			_put(AuroraModels.ceiling_spikes(j % 6), Transform3D(_turn(j), Vector3(x, 12.4, _rng.randf_range(-15, -4)))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		else:
-			_put(AuroraModels.shards(j % 5), Transform3D(_turn(j, _rng.randf_range(1.0, 2.0)), Vector3(x, AuroraMap.FLOOR - 0.1, -_rng.randf_range(19.5, 22.5) if j % 4 == 1 else _rng.randf_range(20.0, 23.0))))
+	for x in CURTAINS:
+		var c := _put(AuroraModels.curtain(_curtains.size()), Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_curtains.append(c)
+		for sg in [-1.0, 1.0]:  # luz de atrás: la cortina se ve encendida
+			var l := _glow(Vector3(x + 3.0, 5.5, sg * 8.0), Color(0.25, 0.72, 1.0) if sg < 0.0 else Color(0.45, 0.45, 1.0), 4.0, 13.0)
+			l.light_volumetric_fog_energy = 2.5
+			l.light_specular = 0.0
+	for j in 44:  # los costados: bosque de agujas que sube hacia la pared
+		var x := 178.0 + 78.0 * (j / 2) / 22.0 + _rng.randf_range(-1.2, 1.2)
+		var z := (1.0 if j % 2 == 0 else -1.0) * _rng.randf_range(13.5, 20.0)
+		if CURTAINS.any(func(q): return absf(q - x) < 1.6):
+			continue
+		var big := lerpf(0.55, 1.5, (absf(z) - 13.5) / 6.5)
+		_put(AuroraModels.stalagmite(j % 4) if j % 3 > 0 else AuroraModels.shards(j % 5), Transform3D(_turn(j * 1.7, big * (1.0 if j % 3 > 0 else 1.5)), Vector3(x, AuroraMap.FLOOR - 0.1, z)))
+	for j in 12:
+		_put(AuroraModels.ceiling_spikes(j % 6), Transform3D(_turn(j, 1.4), Vector3(180.0 + j * 6.4, 12.4, _rng.randf_range(-13, 13)))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for q in [Vector3(186, 6, -15), Vector3(206, 7, -17), Vector3(224, 6, -15), Vector3(243, 7, -17)]:
 		var l := _glow(q, Color(0.20, 0.66, 1.0), 5.0, 18.0)
+		l.light_specular = 0.0
 		l.light_volumetric_fog_energy = 2.0
 	for x in [191.0, 213.0, 240.0]:  # la luna entra por una grieta del techo
 		var s := SpotLight3D.new()
@@ -400,6 +417,15 @@ func _cavern() -> void:
 	m.rings(rs, false)
 	_put(m.commit(_snow), Transform3D.IDENTITY, _hill)
 
+## Las campanas miran a la cámara (con un poco de abanico) y las de adelante son más grandes.
+static func bell_turn(i: int) -> float:
+	var d := AuroraMap.bell(i) - AuroraMap.LAKE
+	return atan2(-0.80, 0.60) + 0.22 * (d.x * 0.60 + d.y * 0.80) / AuroraMap.BELL_R
+
+static func bell_size(i: int) -> float:
+	var d := (AuroraMap.bell(i) - AuroraMap.LAKE) / AuroraMap.BELL_R
+	return 1.28 + 0.17 * (d.y * 0.60 - d.x * 0.80)
+
 func _frozen_lake() -> void:
 	for i in 26:
 		var a := TAU * i / 26.0 + 0.1
@@ -413,9 +439,9 @@ func _frozen_lake() -> void:
 	for i in AuroraMap.BELLS:
 		var p := AuroraMap.bell(i)
 		var d := p - AuroraMap.LAKE
-		_put(AuroraModels.bell_frame(), Transform3D(_turn(atan2(d.x, d.y)), _at(p + d.normalized() * 0.6)))
+		_put(AuroraModels.bell_frame(), Transform3D(_turn(bell_turn(i), bell_size(i)), _at(p + d.normalized() * 0.6)))
 	for i in 5:
-		_glow(_at(AuroraMap.LAKE + Vector2.from_angle(TAU * i / 5.0) * 15.0, 2.5), Color(0.30, 0.80, 1.0), 1.6, 11.0)
+		_glow(_at(AuroraMap.LAKE + Vector2.from_angle(TAU * i / 5.0) * 15.0, 2.5), Color(0.30, 0.80, 1.0), 1.6, 11.0).light_specular = 0.0
 
 func _walls() -> void:
 	for g in AuroraMap.GATES:
@@ -693,12 +719,16 @@ func update(dt: float, cam: Vector3, focus: float) -> void:
 		m.set_shader_parameter("gale", gale)
 		m.set_shader_parameter("focus_depth", focus)
 		m.set_shader_parameter("aurora", aurora)
-		m.set_shader_parameter("folk", folk)
+		m.set_shader_parameter("heroes_at", folk)
 		m.set_shader_parameter("moon", MOON.normalized())
 	_sky_mat.set_shader_parameter("power", aurora)
 	_sky_mat.set_shader_parameter("haze", _blown * 0.85)
 	_snow.set_shader_parameter("drift", clampf(0.35 + _blown, 0.0, 1.0) * (1.0 - _calm))
 	_fill.light_energy = 0.28 * aurora * (1.0 - 0.7 * _calm)
+	for c: MeshInstance3D in _curtains:  # la que quedó entre la cámara y el grupo se abre
+		var open := smoothstep(-7.0, -2.0, ahead_x - c.position.x)
+		c.visible = open < 0.99 and _calm > 0.3
+		c.set_instance_shader_parameter("gone", open)
 	_hill.visible = cam.x < AuroraMap.CAVE.x - 13.0 or cam.x > AuroraMap.CAVE.y + 6.0
 	_flakes.visible = _calm < 0.6
 	for i in _gates.size():
@@ -714,7 +744,7 @@ func mood(name: String, k: float) -> void:
 	var m: Array = {
 		"village": [Color(0.060, 0.090, 0.170), 0.0034, 0.0045, 1.35, 0.27, 1.2, 0.15, 0.0],
 		"woods": [Color(0.060, 0.100, 0.170), 0.0050, 0.0090, 1.6, 0.25, 1.2, 0.10, 0.0],
-		"cave": [Color(0.030, 0.110, 0.210), 0.0060, 0.0090, 0.30, 0.34, 1.2, 0.0, 1.0],
+		"cave": [Color(0.045, 0.165, 0.290), 0.0085, 0.0080, 0.22, 0.46, 1.25, 0.0, 1.0],
 		"lake": [Color(0.060, 0.100, 0.175), 0.0030, 0.0055, 1.35, 0.27, 1.2, 0.05, 0.0],
 		"ridge": [Color(0.075, 0.110, 0.195), 0.0055, 0.0055, 1.35, 0.29, 1.2, 0.55, 0.0],
 		"ride": [Color(0.070, 0.105, 0.190), 0.0022, 0.0, 1.15, 0.25, 1.2, 0.35, 0.0],
@@ -735,6 +765,10 @@ func mood(name: String, k: float) -> void:
 		_show_part(1 if name == "arena" else (2 if name in ["ride", "storm"] else 0))
 		var fast: bool = name in ["ride", "storm"]
 		env.sdfgi_enabled = _ultra and not fast
+		env.ssr_enabled = _level >= 2 and name in ["cave", "lake"]  # el hielo refleja lo que tiene arriba
+		env.ssr_max_steps = 40
+		env.ssr_fade_in = 0.2
+		env.ssr_fade_out = 2.5
 		# al cambiar el viento de golpe los copos saltan de lugar: se cambia sólo entre lugares
 		_flake_mat.set_shader_parameter("blow", Vector2(1.2 + 5.0 * m[6], 0.3 + 0.8 * m[6]) if not fast else Vector2(0.8, 3.0))
 		_flake_mat.set_shader_parameter("box", Vector3(26, 14, 26) if not fast else Vector3(46, 22, 60))
