@@ -14,6 +14,7 @@ var _veils: Array = []  # por puerta: [mallas]
 var _wall: Array = []  # la tinta que persigue en el camino
 var _fill := DirectionalLight3D.new()
 var _six: Array = []  # los cristales del final
+var _pools: Array = []  # la luz que cada uno deja en el piso
 var _air: ShaderMaterial
 var _dim := 0.0
 var _dim_sky := -1.0
@@ -419,6 +420,7 @@ func _finale() -> void:
 		l.position.y = 1.0
 		n.add_child(l)
 		_six.append(n)
+		_pools.append(CrystalKit.pool(self, Vector3(0, -99, 0), 3.4, c, 0.0))
 
 func crystal_at(i: int, t: float) -> Vector3:
 	var a := TAU * i / _six.size() + t * 0.25 - PI * 0.5
@@ -429,11 +431,22 @@ func show_crystal(t: float) -> void:
 	for i in _six.size():
 		_six[i].visible = t > i * 0.55
 		_six[i].position = crystal_at(i, t)
-		_six[i].rotation.y = t * 1.3 + i
+		_six[i].rotation.y = t * 0.45 + i  # despacio: así se ve cómo cambia la luz en cada cara
+		var a := t - i * 0.55 - 0.9
+		var pop := 1.0 + 0.30 * exp(-3.2 * maxf(a, 0.0)) * sin(maxf(a, 0.0) * 13.0)  # rebota al prenderse
+		_six[i].scale = Vector3.ONE * 1.5 * maxf(0.02, smoothstep(-0.9, -0.1, a)) * Vector3(1.0 / sqrt(pop), pop, 1.0 / sqrt(pop))
+		CrystalKit.react(_six[i], smoothstep(0.0, 1.0, a) * 0.5, clampf(a / 1.1, 0.0, 1.0), exp(-3.0 * absf(a - 1.1)) * 0.9, i * 1.05)
+		(_six[i].get_child(0) as OmniLight3D).light_energy = 2.4 * smoothstep(0.0, 1.0, a)
+		var under: Variant = _six[i].position
+		_pools[i].position = CloudMap.ground(Vector2(under.x, under.z), 0.2)
+		_pools[i].emission_energy = 1.3 * smoothstep(0.2, 1.4, a)
+	var all := t - _six.size() * 0.55 - 1.4
+	CrystalKit.ripple(Vector3(CloudMap.ARENA.x, 2.0, CloudMap.ARENA.y), all * 9.0 if all > 0.0 and all < 6.0 else -1.0, Color("fff2c8"))  # con los seis: una ola los recorre juntos
 
 # ---------------------------------------------------------------- cada cuadro
 
 func update(dt: float, cam: Vector3, focus: float) -> void:
+	CrystalKit.tune(self)
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("bloom_x", bloom)
 		m.set_shader_parameter("breeze", breeze)
@@ -488,6 +501,7 @@ func mood(name: String, k: float) -> void:
 
 func set_quality(level: int) -> void:
 	_ultra = level >= 3
+	CrystalKit.set_quality(level)
 	_level = level
 	_place = ""
 	env.sdfgi_enabled = false
