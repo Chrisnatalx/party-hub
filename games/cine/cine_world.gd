@@ -460,7 +460,7 @@ func _camp() -> void:
 	bed.multimesh = coals
 	bed.material_override = wood
 	add_child(bed)
-	var fire := CineProps.flames(9, Vector2(1.45, 2.15), 0.42, 0.95)
+	var fire := CineProps.flames(9, Vector2(1.45, 2.15), 0.42, 0.62)
 	fire.position = _at(ValleyMap.FIRE, 0.10)
 	add_child(fire)
 	_fire = _glow(_at(ValleyMap.FIRE, 1.3), Color(1.0, 0.47, 0.16), 4.5, 15.0)
