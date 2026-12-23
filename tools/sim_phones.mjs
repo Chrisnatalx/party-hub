@@ -83,14 +83,17 @@ if (GAME === 'bosque') {
   check(labels.every((l) => l.a === 'Esquivar' && l.b === 'Poder'), 'los 8 entran al bosque con Esquivar / Poder');
 }
 if (GAME === 'aventura') {
-  // Con una aventura guardada aparece antes "Continuar": la PC sigue sola a los 20 s.
+  // Primero el capítulo (o continuar), después el personaje: los dos con A.
+  await sleep(1000);
+  await pickWithA('Elegir');
+  await sleep(600);
   await pickWithA('Elegir');
   let labels = await Promise.all(phones.map((p) => p.waitFor('labels', 9000)));
   check(labels.every((l) => l.a === 'Saltear'), 'los 8 ven la presentación, que se puede saltear');
   await sleep(1800);
   for (const a of [true, false]) { phones[0].send({ t: 'input', x: 0, y: 0, a, b: false }); await sleep(120); }
   labels = await Promise.all(phones.map((p) => p.waitFor('labels', 9000)));
-  check(labels.every((l) => l.a === 'Saltar' && l.b === 'Magia'), 'los 8 entran al valle con Saltar / Magia');
+  check(labels.every((l) => ['Saltar', 'Subir'].includes(l.a) && l.b === 'Magia'), 'los 8 entran al capítulo con sus botones');
 }
 if (GAME === 'carreras') {
   // Votan la pista; después corren 4 y los otros 4 miran, y su celular lo dice.

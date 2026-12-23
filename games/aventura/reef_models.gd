@@ -248,6 +248,16 @@ static func black_coral() -> Mesh:
 
 # ---------------------------------------------------------------- la ciudad hundida
 
+static func stump() -> Mesh:
+	return _once("stump", func():
+		var k := MeshKit.new()
+		k.paint(MARBLE, 0.8).lathe([Vector2(1.55, 0), Vector2(1.55, 0.45), Vector2(1.2, 0.6), Vector2(1.08, 0.9), Vector2(1.04, 2.2), Vector2(0.9, 2.6), Vector2(0.45, 2.45), Vector2(0, 2.7)], 20)
+		for i in 6:  # corales que le crecieron encima
+			var a := i * 1.05
+			var d := Vector3(cos(a), 0, sin(a))
+			k.paint(TONES[i % 6], 0.7).tube([d * 0.5 + Vector3(0, 2.4, 0), d * 0.8 + Vector3(0, 2.9, 0), d * 1.0 + Vector3(0, 3.2 + 0.15 * (i % 3), 0)], [0.14, 0.11, 0.07], 6)
+		return k.commit(AdventureModels.living()))
+
 static func pillar(broken: bool) -> Mesh:
 	return _once("pillar%s" % broken, func():
 		var k := MeshKit.new()

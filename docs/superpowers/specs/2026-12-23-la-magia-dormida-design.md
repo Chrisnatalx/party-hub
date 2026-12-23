@@ -13,7 +13,7 @@
 - El mundo arranca gris y el color avanza con cada cosa que se logra: el avance se ve en el paisaje.
 - Nadie queda afuera: sin corazones, sin aire o demasiado lejos (20 m), se viaja 4 s en burbuja y se vuelve.
 - En el vuelo los golpes no eliminan: corren al dragón y cuestan una estrella.
-- El guardado es del grupo y vive en la PC; se escribe al terminar cada misión y se borra al terminar el capítulo.
+- El guardado es del grupo y vive en la PC; se escribe al terminar cada misión y al terminar un capítulo queda al comienzo del siguiente.
 - Si no queda ningún celular conectado, la aventura se pausa. Si se va uno, lo maneja la PC.
 
 ## Capítulo 1
@@ -28,12 +28,33 @@
 | 7 | ¡A volar!: 5,6 km de islas, cañón de cristal y tormenta (3 min 27 s) | Aros, pirueta y fuego |
 | 8 | El guardián de piedra: 3 cristales | Esquivar, saltar ondas, atacar a tiempo |
 
+## Capítulos 2 a 6
+**Elegido por quien pidió el juego:** los paisajes (arrecife, dunas de cristal, montaña de la aurora, bosque gigante, ciudad de las nubes), entregarlos de a uno y que la dificultad crezca de a poco sin eliminar a nadie, con la calidad gráfica Ultra.
+
+### Capítulo 2: Arrecife de Luna (decidido por mí, a confirmar jugando)
+| # | Misión | Qué suma |
+|---|---|---|
+| 1 | Despertar el arrecife: 12 corales | Nadar en tres dimensiones: A sube, soltarla baja |
+| 2 | Pececitos perdidos: llevar 9 a la anémona, hasta 3 por persona | Cuidar la carga; magia para encerrar anguilas |
+| 3 | Las ruedas de la ciudad: 3 ruedas | Nadar alrededor; con más gente gira más rápido |
+| 4 | Almejas dormilonas: 6 luces entre 14 almejas | Repartirse la búsqueda |
+| 5 | La medusa farol: cruzar la fosa | Ir juntos: afuera de la luz se pierde un corazón |
+| 6 | La manta gigante | Esperarse (12 s como máximo) |
+| 7 | ¡A toda corriente!: 5,6 km de cañón | Aros, pirueta y burbujas |
+| 8 | El pulpo de coral: 3 corazones | Reventar brotes a tres alturas; esquivar por arriba o por abajo |
+
+- Bajo el agua no falta el aire: cada personaje lleva una burbuja de luna.
+- Al ganar un capítulo, A sigue con el próximo sin volver a la sala; el guardado queda al comienzo de ese capítulo.
+- Medido con bots: 6 a 8 min según cuánta gente haya. Los 20 min con personas son una **estimación**, no una medición.
+
 ## Piezas (`games/aventura/`)
 - `valley_map.gd`: forma del terreno y posiciones. Lo usan las reglas y el dibujo.
 - `adventure_sim.gd`: reglas puras, sin nodos; avisa lo que pasa en `events`. Incluye el piloto automático.
 - `adventure_world.gd`: paisaje, luz, agua, cielo. `adventure_models.gd`: criaturas y objetos.
 - `adventure_view.gd`: dibuja las reglas, efectos y cámara. `adventure_hud.gd`: carteles.
-- `adventure_save.gd`, `adventure_menu.gd`: guardado y pantalla de continuar.
+- `adventure_base.gd`, `adventure_stage.gd`: lo común a todos los capítulos (reglas; dibujo y cámara). `adventure_chapters.gd`: la lista de capítulos con sus textos.
+- `reef_map.gd`, `reef_sim.gd`, `reef_world.gd`, `reef_models.gd`, `reef_view.gd`: capítulo 2.
+- `adventure_save.gd`, `adventure_menu.gd`: guardado y pantalla para continuar o elegir capítulo.
 - `aventura.gd`: etapas y contrato con el lobby.
 - `shaders/vida.gdshaderinc`: la ola de color, compartida por suelo, pasto, plantas y agua.
 

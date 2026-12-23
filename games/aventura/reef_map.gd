@@ -59,7 +59,7 @@ static func ground(p: Vector2, lift := 0.0) -> Vector3:
 	return Vector3(p.x, height(p.x, p.y) + lift, p.y)
 
 ## Cosas que no se atraviesan: [centro, radio, alto sobre el fondo, tipo].
-## tipo: pillar (columna de la ciudad), stack (torre de coral), arch (arco: sólo se dibuja).
+## tipo: pillar (columna de la ciudad), stump (columna rota), stack (torre de coral), arch (arco: sólo se dibuja).
 static func solids() -> Array:
 	if not _solids.is_empty():
 		return _solids
@@ -85,7 +85,7 @@ static func solids() -> Array:
 			s.append([p, r.randf_range(1.4, 2.3), r.randf_range(3.0, 8.0), "stack"])
 	for x in [184.0, 200.0, 218.0, 236.0]:  # avenida de columnas de la ciudad
 		for z in [-20.0, 19.0]:
-			s.append([Vector2(x, z), 1.3, 9.5, "pillar"])
+			s.append([Vector2(x, z), 1.3, 9.5, "pillar"] if z < 0.0 else [Vector2(x, z), 1.3, 2.6, "stump"])  # las de adelante, rotas: no tapan
 	_solids = s
 	return s
 

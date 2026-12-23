@@ -47,7 +47,7 @@ void fragment() {
 	vec2 inside = abs(fract(cell) - 0.5);
 	float joint = smoothstep(0.455, 0.485, max(inside.x, inside.y));
 	float tone = fract(sin(dot(floor(cell), vec2(12.98, 78.23))) * 43758.5);
-	vec3 slab = mix(vec3(0.34, 0.42, 0.48), vec3(0.68, 0.72, 0.74), tone * 0.5 + r2 * 0.5);
+	vec3 slab = mix(vec3(0.17, 0.18, 0.17), vec3(0.44, 0.41, 0.33), tone * 0.5 + r2 * 0.5);
 	slab *= 1.0 - 0.45 * smoothstep(0.05, 0.0, abs(texture(noise_tex, p * 0.05 + tone).r - 0.5));
 	float ring = smoothstep(0.10, 0.04, abs(fract(length(p - vec2(210.0, -1.0)) / 7.0) - 0.5) * 2.0);
 	slab = mix(slab, mix(vec3(0.05, 0.36, 0.42), vec3(0.80, 0.58, 0.22), step(0.5, fract(atan(p.y + 1.0, p.x - 210.0) * 7.0))), ring * 0.8 * step(p.x, 500.0));

@@ -194,6 +194,8 @@ func _city() -> void:
 		if q[3] == "pillar":
 			_put(ReefModels.pillar(false), Transform3D(_turn(i * PI * 0.5), _at(q[0], -0.1)))
 			i += 1
+		elif q[3] == "stump":
+			_put(ReefModels.stump(), Transform3D(_turn(q[0].x), _at(q[0], -0.1)))
 	for q in [[190, -36, 0, 1.3], [206, -44, 1, 1.5], [224, -37, 2, 1.25], [240, -46, 0, 1.7], [178, -50, 1, 1.4], [214, -64, 2, 2.0]]:
 		_put(ReefModels.dome(q[2]), Transform3D(_turn(q[0], q[3]), Vector3(q[0], maxf(0.0, ReefMap.height(q[0], q[1])) - 1.0, q[1])))
 		_glow(Vector3(q[0], ReefMap.height(q[0], q[1]) + 4.0, q[1] + 9.0), Color("ffe0a0"), 3.0, 13.0)
@@ -335,7 +337,7 @@ func mood(name: String, k: float) -> void:
 	# niebla, densidad, volumen, sol, color del sol, ambiente, fosa, [arriba, medio, abajo]
 	var m: Array = {
 		"reef": [Color("0f6f94"), 0.0170, 0.0060, 0.95, Color("e8fff0"), 0.34, 0.0, [Color("5fd0dc"), Color("0d6488"), Color("042844")]],
-		"kelp": [Color("0c5f5c"), 0.0190, 0.0110, 0.85, Color("e6ffc8"), 0.32, 0.0, [Color("8fdca8"), Color("0c5a58"), Color("032a30")]],
+		"kelp": [Color("0c6460"), 0.0145, 0.0080, 1.05, Color("e6ffc8"), 0.32, 0.0, [Color("8fdca8"), Color("0c5a58"), Color("032a30")]],
 		"city": [Color("155a9a"), 0.0150, 0.0070, 0.95, Color("f0f4ff"), 0.34, 0.0, [Color("7cc4f0"), Color("12528c"), Color("061c48")]],
 		"garden": [Color("3a5fa8"), 0.0160, 0.0070, 0.95, Color("ffe8f0"), 0.34, 0.0, [Color("a8c0f4"), Color("2c5298"), Color("0e1c4c")]],
 		"trench": [Color("040c24"), 0.0300, 0.0060, 0.03, Color("6080ff"), 0.07, 1.0, [Color("0a1c3c"), Color("030a1c"), Color("010206")]],

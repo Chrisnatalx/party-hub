@@ -134,7 +134,7 @@ func test_quien_se_va_lo_maneja_la_pc_y_sin_nadie_se_pausa() -> void:
 	_step(g, 0.5)
 	assert_true(g.sim.time > t and not g._heroes[1].auto)
 
-func test_al_ganar_muestra_la_tabla_borra_el_guardado_y_termina_una_vez() -> void:
+func test_al_ganar_muestra_la_tabla_guarda_el_proximo_y_termina_una_vez() -> void:
 	var g = _game(3)
 	g._play()
 	g.sim._enter(AdventureSim.Step.FLIGHT)
@@ -146,12 +146,64 @@ func test_al_ganar_muestra_la_tabla_borra_el_guardado_y_termina_una_vez() -> voi
 	g.sim.boss_hp = 0.0
 	_step(g, 0.1)
 	assert_eq(g.phase, g.Phase.DONE)
-	assert_eq(g.saved.read(), {})
+	assert_eq(g.saved.read(), {"chapter": 1, "step": 0, "stars": []}, "otro día sigue desde el capítulo 2")
 	_step(g, 7.2)
 	assert_eq(g.hud.final.size(), 3)
 	_step(g, 30.0)
 	assert_eq(results.size(), 1)
 	assert_eq(results[0].size(), 3)
+
+func test_al_ganar_se_sigue_viaje_con_los_mismos_personajes() -> void:
+	var g = _game(3)
+	g._play()
+	g.sim.heroes[1].stars = 12
+	g.sim._enter(AdventureSim.Step.DONE)
+	_step(g, 7.2)
+	g.on_input(2, {"x": 0.0, "y": 0.0, "a": true, "b": false})
+	assert_eq(g.phase, g.Phase.DONE, "un toque apurado no saltea la tabla")
+	_step(g, 2.0)
+	g.on_input(2, {"x": 0.0, "y": 0.0, "a": true, "b": false})
+	assert_eq(g.phase, g.Phase.TOUR)
+	assert_eq(g.chapter, 1)
+	assert_true(g.sim is ReefSim and g.view is ReefView and g.world is ReefWorld)
+	assert_eq(g.sim.heroes[1].stars, 12)
+	assert_eq(g.sim.heroes[2].kind, 2)
+	_step(g, 18.0)
+	assert_eq(sent[-1][1].a, "Subir")
+	assert_eq(results.size(), 0)
+
+func test_se_puede_arrancar_por_cualquier_capitulo() -> void:
+	for i in AdventureChapters.all().size():
+		var c: Dictionary = AdventureChapters.all()[i]
+		assert_eq(c.titles.size(), c.help.size(), c.name)
+		assert_eq(c.titles.size(), c.dots.size(), c.name)
+		assert_true(ResourceLoader.exists(c.photo), c.photo)
+		var s: AdventureBase = c.sim.call()
+		assert_eq(s.last_step(), c.titles.size() - 1, c.name)
+
+func test_dibuja_todo_el_arrecife_sin_errores() -> void:
+	var t0 := Time.get_ticks_msec()
+	var g = _game(2, false)
+	g._from = {"chapter": 1, "step": 0, "stars": []}
+	g.begin({1: 0, 2: 1})
+	assert_true(Time.get_ticks_msec() - t0 < 5000, "armó en %d ms" % (Time.get_ticks_msec() - t0))
+	for s in ReefSim.Step.DONE + 1:
+		g.sim._enter(s)
+		g.view.tour = -1.0
+		for i in 30:
+			g.sim.tick(1.0 / 60.0)
+			g.view.draw(1.0 / 60.0)
+		assert_true(g.view.camera.position.is_finite(), "misión %d" % s)
+	for q in 4:
+		g.set_quality(q)
+
+func test_al_dejar_el_arrecife_el_valle_queda_seco() -> void:
+	var g = _game(1, false)
+	g._from = {"chapter": 1, "step": 0, "stars": []}
+	g.begin({1: 0})
+	assert_eq(AdventureModels.living().get_shader_parameter("sea"), 1.0)
+	g.free()
+	assert_eq(AdventureModels.living().get_shader_parameter("sea"), 0.0)
 
 func test_dibuja_todas_las_misiones_sin_errores() -> void:
 	var g = _game(2)
