@@ -9,9 +9,10 @@ const FutbolGame := preload("res://games/futbol/futbol.gd")
 const CarrerasGame := preload("res://games/carreras/carreras.gd")
 const BosqueGame := preload("res://games/bosque/bosque.gd")
 const AventuraGame := preload("res://games/aventura/aventura.gd")
-## Juego que arranca Enter: el último elegido con las teclas 1 a 4 o arrancado desde el celular.
+const CineGame := preload("res://games/cine/cine.gd")
+## Juego que arranca Enter: el último elegido con las teclas 1 a 6 o arrancado desde el celular.
 const GAME_KEYS := {KEY_1: "arena", KEY_KP_1: "arena", KEY_2: "futbol", KEY_KP_2: "futbol", KEY_3: "carreras", KEY_KP_3: "carreras",
-	KEY_4: "bosque", KEY_KP_4: "bosque", KEY_5: "aventura", KEY_KP_5: "aventura"}
+	KEY_4: "bosque", KEY_KP_4: "bosque", KEY_5: "aventura", KEY_KP_5: "aventura", KEY_6: "cine", KEY_KP_6: "cine"}
 
 var http := HttpServer.new()
 var ws := WsServer.new()
@@ -62,6 +63,7 @@ func register_games() -> void:
 	session.register_game("carreras", "Carreras", func() -> PartyGame: return CarrerasGame.new())
 	session.register_game("bosque", "Bosque encantado", func() -> PartyGame: return BosqueGame.new())
 	session.register_game("aventura", "La magia dormida", func() -> PartyGame: return AventuraGame.new())
+	session.register_game("cine", "Bosque de cine", func() -> PartyGame: return CineGame.new())
 
 ## Elige el juego que arranca Enter y actualiza la ayuda del lobby.
 func select_game(id: String) -> void:
@@ -95,7 +97,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toggle_fullscreen()
 			elif session.state == Session.State.LOBBY:
 				session.start_game(selected_game)
-		KEY_1, KEY_KP_1, KEY_2, KEY_KP_2, KEY_3, KEY_KP_3, KEY_4, KEY_KP_4, KEY_5, KEY_KP_5:
+		KEY_1, KEY_KP_1, KEY_2, KEY_KP_2, KEY_3, KEY_KP_3, KEY_4, KEY_KP_4, KEY_5, KEY_KP_5, KEY_6, KEY_KP_6:
 			select_game(GAME_KEYS[event.keycode])
 		KEY_ESCAPE:
 			session.abort_game()

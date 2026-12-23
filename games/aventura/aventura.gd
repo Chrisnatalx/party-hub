@@ -33,6 +33,10 @@ var _mode := {}  # id -> qué dicen los botones ahora
 var _slow := 0.0
 var _settle := 0.0
 
+## Las pruebas de imagen cambian la lista por la suya.
+func _chapters() -> Array:
+	return AdventureChapters.all()
+
 func controller_layout() -> String:
 	return "joystick_2buttons"
 
@@ -49,8 +53,8 @@ func _open_pick() -> void:
 		menu.queue_free()
 		menu = null
 	pick.question = "¿Quién sos en esta aventura?"
-	pick.ready_text = AdventureChapters.all()[_from.chapter].start
-	pick.photo = AdventureChapters.all()[_from.chapter].photo
+	pick.ready_text = _chapters()[_from.chapter].start
+	pick.photo = _chapters()[_from.chapter].photo
 	pick.show_weapons = false
 	pick.setup(players)
 	for id in _gone:
@@ -81,7 +85,7 @@ func begin(choice: Dictionary) -> void:
 ## Arma el capítulo de `_from`: reglas, paisaje y vista.
 func _open_chapter(choice: Dictionary) -> void:
 	chapter = _from.chapter
-	info = AdventureChapters.all()[chapter]
+	info = _chapters()[chapter]
 	var before := {}  # lo que cada persona ya juntó en este viaje
 	if sim != null:
 		for h in sim.heroes:
@@ -110,7 +114,7 @@ func _open_chapter(choice: Dictionary) -> void:
 	hud.sim = sim
 	hud.chapter = info
 	hud.number = chapter + 1
-	hud.more = chapter + 1 < AdventureChapters.all().size()
+	hud.more = chapter + 1 < _chapters().size()
 	hud.final = []
 	hud.camera = view.camera
 	_settle = 0.0

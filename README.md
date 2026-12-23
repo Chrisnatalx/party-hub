@@ -33,6 +33,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
 | 3 | Elegir Carreras |
 | 4 | Elegir Bosque encantado |
 | 5 | Elegir La magia dormida |
+| 6 | Elegir Bosque de cine (prueba de imagen) |
 | G | En Carreras, Bosque y La magia dormida: cambiar la calidad gráfica (Alta, Media, Baja) |
 | F | En Carreras, Bosque y La magia dormida: mostrar u ocultar los FPS |
 | Enter | Empezar el último juego elegido, con 1/2/3/4/5 o desde el celular del anfitrión (al abrir, Arena) |
@@ -67,6 +68,7 @@ Juegos para la tele con los celulares como joystick. La PC corre el juego (Godot
   Arranca en calidad **Alta** y baja sola si no llega a 48 FPS. Todavía no tiene poderes ni elección de personaje.
 
 - **La magia dormida**: aventura en equipo, de 1 a 8, por capítulos. El mundo quedó gris porque se apagaron sus seis cristales; cada cosa que logran le devuelve el color. Todos comparten la cámara: quien se aleja o se queda sin corazones vuelve en una burbuja. Al empezar se elige capítulo o se continúa lo guardado. **Capítulo 1, El Valle Dormido**: despertar el prado, prender los faroles del bosque, repetir la canción del árbol, bucear por perlas, cruzar en tortuga, alimentar dragones, volar y vencer al guardián de piedra. **Capítulo 2, Arrecife de Luna**: bajo el mar, despertar los corales, rescatar pececitos entre anguilas, girar las ruedas de la ciudad hundida, abrir almejas, cruzar la fosa con la medusa farol, montar mantas y vencer al pulpo de coral. **Capítulo 3, Dunas de Cristal**: en el desierto al atardecer, armar un reloj de sol enterrado, alcanzar barriletes con chorros de arena, llevar la luz de espejo en espejo, prender las losas del templo, cruzar la tormenta, bajar las dunas en tabla y vencer al escorpión de vidrio: vencerlo pide usar su propio rayo. En los tres capítulos hay acertijos o puzzles de coordinación que cambian según cuántos juegan. Faltan tres.
+- **Bosque de cine** (prueba, de 1 a 4): el bosque de los faroles de La magia dormida con otra imagen: árboles, rocas, suelo y plantas escaneados de la realidad, pelo y lana en los personajes y cámara de cerca. Dura unos minutos y guarda lo suyo aparte.
 
   | Control | Caminando | En el agua | En el dragón |
   |---|---|---|---|
@@ -186,3 +188,4 @@ Salen en `build/` (ignorada por git). Los archivos del control del celular (`con
 ## Licencias
 - Código del proyecto: del autor.
 - `addons/kenyoni/qr_code`: MIT, © Iceflower S (ver `addons/kenyoni/qr_code/LICENSE.md`).
+- `games/cine/tex`, `games/cine/mesh` y `games/cine/sky`: hechos a partir de materiales, modelos y un cielo de [Poly Haven](https://polyhaven.com), publicados como CC0 (dominio público). La lista está en `games/cine/CREDITOS.md`.

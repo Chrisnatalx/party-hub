@@ -11,6 +11,7 @@ const GAMES := [
 	{"name": "Carreras", "art": "res://games/carreras/fotos/village.jpg", "color": Color("ffd04a")},
 	{"name": "Bosque encantado", "art": "res://ui/art/bosque.jpg", "color": Color("8dffd0")},
 	{"name": "La magia dormida", "art": "res://ui/art/aventura.jpg", "color": Color("ffb0e0")},
+	{"name": "Bosque de cine", "art": "res://ui/art/cine.jpg", "color": Color("ffc77a")},  # prueba de imagen, 1 a 4
 ]
 
 var _back := Backdrop.new()

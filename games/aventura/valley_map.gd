@@ -28,6 +28,7 @@ const FRUITS := [Vector2(336, -14), Vector2(346, 14), Vector2(358, -15), Vector2
 ## que hace saltar), pad (flor musical) y trunk (no se puede subir).
 static var _solids: Array = []
 static var _noise: FastNoiseLite
+static var _extra: Array = []
 
 static func _n(x: float, z: float) -> float:
 	if _noise == null:
@@ -61,6 +62,13 @@ static func height(x: float, z: float) -> float:
 	h -= smoothstep(-26.0, -60.0, x) * 10.0
 	return h
 
+## Suma cosas que no se atraviesan (o las saca, con []). Lo usa la prueba "Bosque de cine",
+## que necesita árboles y rocas donde el capítulo 1 tiene prado.
+static func furnish(extra: Array) -> void:
+	_extra = extra
+	_solids = []
+	_slots = {}
+
 static func solids() -> Array:
 	if not _solids.is_empty():
 		return _solids
@@ -90,8 +98,8 @@ static func solids() -> Array:
 			free = free and p.distance_to(q[0]) > (11.0 if q[3] == "trunk" else 4.0)
 		if free:
 			s.append([p, 1.25, 40.0, "trunk"])
-	_solids = s
-	return s
+	_solids = s + _extra
+	return _solids
 
 ## Suelo bajo los pies en (x, z) para quien está a la altura y: [altura, tipo].
 static func floor_at(x: float, z: float, y: float) -> Array:

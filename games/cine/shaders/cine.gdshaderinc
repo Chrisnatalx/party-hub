@@ -1,0 +1,42 @@
+// Común a todo el bosque de cine: magia que despierta, viento y lo que se corre delante de cámara.
+uniform float bloom_x = -40.0;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec2 breeze = vec2(1.0, 0.28);
+uniform float gale = 1.0;
+uniform vec4 feet[8];
+uniform float yields = 1.0; // 0 = nunca tapa al grupo (cosas bajas)
+uniform float focus_depth = 0.0; // distancia al grupo: lo que tapa se vuelve transparente
+
+float gust(vec2 p) {
+	float a = textureLod(noise_tex, p * 0.0105 - breeze * TIME * 0.045, 0.0).r;
+	float b = textureLod(noise_tex, p * 0.031 - breeze * TIME * 0.075 + 0.37, 0.0).r;
+	return smoothstep(0.38, 0.68, a * 0.72 + b * 0.28) * gale;
+}
+vec3 to_mesh(mat4 m, vec3 d) {
+	return (d * mat3(m)) / max(dot(m[0].xyz, m[0].xyz), 0.0001);
+}
+float life_at(vec3 w) {
+	float n = texture(noise_tex, w.xz * 0.013).r * 16.0 + texture(noise_tex, w.xz * 0.07 + w.y * 0.03).r * 6.0;
+	return smoothstep(7.0, -7.0, w.x + n - 11.0 - bloom_x);
+}
+// Dormido: el mismo bosque sin sangre, frío y apagado. No se pinta: se le va el color.
+vec3 mood_of(vec3 c, float life) {
+	float g = dot(c, vec3(0.30, 0.58, 0.12));
+	return mix(mix(vec3(g), c, 0.30) * vec3(0.62, 0.78, 1.0) * 0.80, c, life);
+}
+vec3 wave_light(float life) {
+	return vec3(1.0, 0.62, 0.22) * pow(4.0 * life * (1.0 - life), 6.0) * 0.35;
+}
+// Trama fina: true = no dibujar. Abre un hueco redondo entre la cámara y el grupo.
+bool in_the_way(vec4 frag, vec2 screen, float depth, float aspect) {
+	if (focus_depth < 0.5 || depth > focus_depth - 1.6) {
+		return false;
+	}
+	vec2 d = (screen - vec2(0.5, 0.56)) * vec2(aspect, 1.0);
+	float wide = smoothstep(8.5, 15.0, focus_depth); // grupo separado: hueco más grande, y nada pegado a la cámara
+	float open = smoothstep(mix(0.52, 0.98, wide), mix(0.26, 0.62, wide), length(d)) * smoothstep(focus_depth - 1.6, focus_depth - 3.0, depth);
+	open = max(open, wide * smoothstep(0.68, 0.52, depth / focus_depth)) * yields;
+	open = max(open, smoothstep(1.6, 0.7, depth));
+	float grain = fract(52.9829189 * fract(dot(frag.xy, vec2(0.06711056, 0.00583715))));
+	return grain < open;
+}
