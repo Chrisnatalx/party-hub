@@ -101,7 +101,9 @@ func refresh() -> void:
 	for i in list.size():
 		var at := sim.spot(list, i)
 		match sim.step:
-			0: _things.append(_node(Relics.wisp(), at))
+			0:
+				_things.append(_node(Relics.wisp(), at))
+				_things[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # es una luz
 			1: _things.append(_node(AdventureModels.lantern(false), at - Vector3(0, 0.9, 0)))
 			3: _things.append(_node(AdventureModels.pearl(), at - Vector3(0, 0.7, 0)))
 			5: _things.append(_node(AdventureModels.fruit(sim.fruit_kind[i]), at - Vector3(0, 0.6, 0)))

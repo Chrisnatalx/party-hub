@@ -39,7 +39,7 @@ func setup(p_sim: DunesSim, p_world: AdventureWorld) -> void:
 	sim = p_sim
 	_sim = p_sim
 	world = p_world
-	_crew.fill_with(Color(0.26, 0.22, 0.22))  # la noche violeta apaga las túnicas
+	_crew.fill_with(Color(0.50, 0.42, 0.44))  # la noche violeta apaga las túnicas
 	focus = sim.center
 	wave = DunesMap.wave
 	_fire = Color("ffd070")
