@@ -125,6 +125,15 @@ const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
     await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Saltar' && document.querySelector('#btn-b').textContent === 'Magia' && !document.querySelector('#team-bar').hidden, null, { timeout: 9000 });
     await a.screenshot({ path: `${OUT}/aventura-pad-iphone.png` });
     console.log('  ok  aventura: Elegir -> Saltear -> Saltar / Magia y barra con el color de la persona');
+  } else if (GAME === 'cine') {
+    await a.waitForFunction(() => document.querySelector('#btn-b').textContent === 'Cambiar', null, { timeout: 5000 });
+    await a.waitForTimeout(1000);
+    for (const p of [a, b]) await p.dispatchEvent('#btn-a', 'pointerdown', { pointerId: 9, isPrimary: true, bubbles: true });
+    await a.waitForTimeout(300);
+    for (const p of [a, b]) await p.dispatchEvent('#btn-a', 'pointerup', { pointerId: 9, isPrimary: true, bubbles: true });
+    await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Saltar' && document.querySelector('#btn-b').textContent === 'Magia' && !document.querySelector('#team-bar').hidden, null, { timeout: 9000 });
+    await a.screenshot({ path: `${OUT}/cine-pad-iphone.png` });
+    console.log('  ok  cine: elegir -> Saltar / Magia y barra con el color de la persona');
   } else if (GAME === 'carreras') {
     // Primero se vota la pista con A.
     await a.waitForFunction(() => document.querySelector('#btn-a').textContent === 'Votar', null, { timeout: 5000 });
