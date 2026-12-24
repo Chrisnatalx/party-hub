@@ -721,7 +721,9 @@ func update(dt: float, cam: Vector3, focus: float) -> void:
 		m.set_shader_parameter("focus_depth", focus)
 		m.set_shader_parameter("aurora", aurora)
 		m.set_shader_parameter("heroes_at", folk)
+		m.set_shader_parameter("eye_at", cam)
 		m.set_shader_parameter("moon", MOON.normalized())
+	CrystalKit.tune(self)
 	_sky_mat.set_shader_parameter("power", aurora)
 	_sky_mat.set_shader_parameter("haze", _blown * 0.85)
 	_snow.set_shader_parameter("drift", clampf(0.35 + _blown, 0.0, 1.0) * (1.0 - _calm))
@@ -778,6 +780,7 @@ func mood(name: String, k: float) -> void:
 func set_quality(level: int) -> void:
 	_ultra = level >= 3
 	_level = level
+	CrystalKit.set_quality(level)
 	_place = ""
 	env.sdfgi_enabled = false
 	env.sdfgi_cascades = 4

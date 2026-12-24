@@ -86,6 +86,7 @@ func _wild() -> void:
 				_put(DunesModels.shards(snappedf(q[1], 0.3), snappedf(q[2], 1.0), i % 4), Transform3D(_turn(i * 1.7), _at(q[0])), self, FAR)
 				if i % 3 == 0:
 					_glow(_at(q[0], 1.6), DunesModels.GLASS[i % 4], 2.0, 7.0)
+					CrystalKit.pool(self, _at(q[0]), q[1] * 2.2, DunesModels.GLASS[i % 4], 0.55)
 			"rock": _put(DunesModels.rock(snappedf(q[1], 0.2), snappedf(q[2], 0.2), i % 3), Transform3D(_turn(i), Vector3(q[0].x, DunesMap.top_of(q) - snappedf(q[2], 0.2), q[0].y)), self, FAR)
 			"obelisk":
 				_put(DunesModels.obelisk(), Transform3D(Basis().scaled(Vector3(1, 0.62 if q[0].y > 5.0 else 1.0, 1)), _at(q[0], -0.4)))  # los de adelante, más bajos

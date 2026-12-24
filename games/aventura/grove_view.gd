@@ -43,6 +43,7 @@ var _fluffs: Array = []
 var _end := 0.0
 var _hop_dip: Array = [0.0, 0.0]
 var _pull := 0.0
+var live := Touchy.new(self)
 
 func setup(p_sim: GroveSim, p_world: AdventureWorld) -> void:
 	sim = p_sim
@@ -77,6 +78,8 @@ func setup(p_sim: GroveSim, p_world: AdventureWorld) -> void:
 	for i in GroveMap.BELLS.size():
 		var at := GroveMap.bell(i)
 		_bells.append([_node(GroveModels.bell(false), at), _node(GroveModels.bell(true), at), null])
+		live.add(_bells[i][0], {"ring": false})
+		live.add(_bells[i][1], {"ring": false})
 		for n in _bells[i].slice(0, 2):
 			n.scale = Vector3.ONE * 1.25
 		_hang(at + Vector3(0, 3.2, -1.7))
@@ -92,6 +95,7 @@ func setup(p_sim: GroveSim, p_world: AdventureWorld) -> void:
 		var big: bool = GroveMap.SPROUTS[i][1] > 1
 		var at := GroveMap.ground(GroveMap.SPROUTS[i][0])
 		_sprouts.append([_node(GroveModels.sprout(false, big), at), _node(GroveModels.sprout(true, big), at), _node(GroveModels.saucer(big), at), 0.0])
+		live.add(_sprouts[i][0], {"r": 2.3, "pair": big, "color": Color("9ae8ff")})
 	for i in GroveMap.MOTHS.size():
 		_moths.append(_moth(i))
 	for i in 14:
@@ -105,6 +109,8 @@ func setup(p_sim: GroveSim, p_world: AdventureWorld) -> void:
 		var pad_ := _node(GroveModels.raft(), at - Vector3(0, 0.08, 0))
 		pad_.scale = Vector3.ONE * 0.36
 		_lamps.append([_node(GroveModels.lamp(false), at), _node(GroveModels.lamp(true), at), null])
+		live.add(_lamps[-1][0], {"ring": false})
+		live.add(_lamps[-1][1], {"ring": false})
 	for i in 10:
 		var n := _node(GroveModels.drop(), Vector3.ZERO)
 		n.visible = false
@@ -283,6 +289,7 @@ func place() -> String:
 
 func draw(dt: float) -> void:
 	now += dt
+	live.before()
 	_spark_mat.set_shader_parameter("now", now)
 	_mark_mat.set_shader_parameter("now", now)
 	for e in sim.events:
@@ -321,6 +328,7 @@ func draw(dt: float) -> void:
 	for i in range(_used, _threads.size()):
 		_threads[i].visible = false
 	_ambient(dt)
+	live.after(dt, sim.heroes)
 	_move_camera(dt)
 
 func _draw_hero(h: AdventureBase.Hero, dt: float, ahead: float) -> void:
@@ -504,6 +512,9 @@ func _draw_leaves(dt: float) -> void:
 		var q: Array = _bells[i]
 		q[0].visible = near and not open
 		q[1].visible = near and open
+		live.show(q[0], sim.step == S.LEAVES and not open)
+		if open and sim.step == S.LEAVES:
+			live.done(q[1])
 		for j in 2:
 			if not open and sim.step == S.LEAVES:
 				q[j].position = sim.bell_at(i)
@@ -582,6 +593,9 @@ func _draw_dew(dt: float) -> void:
 		q[0].visible = near and used and q[3] < 0.3
 		q[1].visible = near and used and q[3] > 0.0
 		q[2].visible = near and used and not alive
+		live.show(q[0], on and used and not alive)
+		if alive and on:
+			live.done(q[0])
 		var grow: float = q[3] * (1.0 + 0.35 * sin(q[3] * PI))
 		q[1].scale = Vector3.ONE * maxf(0.01, grow)
 		q[1].rotation = Vector3(0.03 * sin(now * 1.1 + i), i * 1.3, 0.03 * sin(now * 1.4 + i))
@@ -655,6 +669,9 @@ func _draw_pond(dt: float) -> void:
 		var q: Array = _lamps[i]
 		q[0].visible = near and not lit
 		q[1].visible = near and lit
+		live.show(q[0], on and not lit)
+		if lit and on:
+			live.done(q[1])
 		for j in 2:
 			q[j].position.y = GroveMap.WATER + 0.06 * sin(now * 1.5 + i)
 			q[j].rotation = Vector3(0.05 * sin(now * 1.2 + i), i * 1.1, 0.05 * sin(now * 1.6 + i))
@@ -1003,6 +1020,7 @@ func _event(e: Array) -> void:
 		"drink": burst(e[1] + Vector3(0, 1.0, 0), 36, 6.0, 0.20, 0.9, Color("a8f0ff"), 8.0)
 		"small":
 			burst(e[1], 10, 3.0, 0.18, 0.7, Color("c890ff"), 2.0)
+			live.touch(_sprouts[e[2]][0], 0.8)
 			mark(GroveMap.ground(GroveMap.SPROUTS[e[2]][0]), 2.6, 0.7, 1.0, Color("b878ff"))
 		"sip", "burst_drop": burst(e[1], 24, 5.0, 0.18, 0.6, Color("c8f4ff"), 9.0)
 		"paint": burst(GroveMap.ground(sim.blank(e[1]), 0.5) if e[1] < sim.painted.size() and sim.moth < 3 else focus, 18, 5.0, 0.20, 0.6, TONES[e[2]], 2.0)

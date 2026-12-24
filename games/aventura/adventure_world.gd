@@ -32,6 +32,9 @@ var _storm := 0.0
 var _clouds := MeshInstance3D.new()
 var _crystal := MeshInstance3D.new()
 var _crystal_at := Vector3.ZERO
+var _crystal_tone := Color.WHITE
+var _crystal_pool: Decal  # su luz en el piso
+var _crystal_light: OmniLight3D
 
 func build() -> void:
 	_rng.seed = 21
@@ -267,15 +270,8 @@ static func bush(v: int) -> Mesh:
 		return leaves.commit(AdventureLook.leaf(), k.commit(AdventureModels.living())))
 
 static func gem(v: int) -> Mesh:
-	return AdventureModels._once("gem%d" % v, func():
-		var r := RandomNumberGenerator.new()
-		r.seed = v
-		var k := MeshKit.new()
-		for i in 6:
-			var d := Vector3(r.randf_range(-0.6, 0.6), 1, r.randf_range(-0.6, 0.6))
-			var t := r.randf_range(1.2, 3.4)
-			k.paint(BosqueWorld.TONES[v % 4].lerp(Color.WHITE, 0.15 * r.randf()), 0.08, 0.1, 0.35).lathe_at(Vector3(d.x, -0.3, d.z), d, [Vector2(0.22, 0), Vector2(0.38, t * 0.65), Vector2(0, t)], 6)
-		return k.commit(AdventureModels.living()))
+	var tones: Array = BosqueWorld.TONES
+	return CrystalKit.cluster(v, [tones[v % 4], tones[v % 4], tones[(v + 1) % 4]], 0.95, 3.0, 8)
 
 ## Isla flotante con cascada.
 static func island(v: int) -> Mesh:
@@ -343,6 +339,7 @@ func _nature() -> void:
 			continue
 		if i % 3 == 0:
 			_put(gem(i % 4), Transform3D(_turn(i, 0.7), _at(p)), self, 120.0)
+			CrystalKit.pool(self, _at(p), 2.4, BosqueWorld.TONES[i % 4], 0.7)
 		else:
 			_put(BosqueWorld.mushroom(i % 4), Transform3D(_turn(i, _rng.randf_range(0.6, 1.3)), _at(p, -0.1)), self, 120.0)
 		if i % 3 != 2:
@@ -353,6 +350,7 @@ func _nature() -> void:
 			_put(gem(i % 4), Transform3D(_turn(i, _rng.randf_range(0.5, 1.0)), _at(p)), self, 120.0)
 			if i % 4 == 0:
 				_glow(_at(p, 1.5), BosqueWorld.TONES[i % 4], 3.0, 8.0)
+				CrystalKit.pool(self, _at(p), 2.6, BosqueWorld.TONES[i % 4], 0.7)
 		else:
 			_put(weed(), Transform3D(_turn(i, _rng.randf_range(0.8, 1.4)), _at(p)), self, 100.0)
 	for i in 22:  # camalotes
@@ -647,11 +645,32 @@ func _prize(c: Color, at: Vector3) -> void:
 	_crystal.scale = Vector3.ONE * 2.2
 	_crystal.visible = false
 	add_child(_crystal)
+	CrystalKit.attach(self)
+	_crystal_tone = c
+	_crystal_pool = CrystalKit.pool(self, at - Vector3(0, 1.2, 0), 5.5, c, 0.0)
+	_crystal_light = _glow(at + Vector3(0, 2.4, 1.4), c, 0.0, 15.0)
+	for q in [_crystal_pool, _crystal_light]:
+		q.visible = false
 
 func show_crystal(t: float) -> void:
 	_crystal.visible = t > 0.0
 	_crystal.rotation.y = t * 1.4
-	_crystal.position.y = _crystal_at.y + 2.2 * smoothstep(0.0, 3.0, t)
+	_crystal.position.y = _crystal_at.y + 2.2 * smoothstep(0.0, 3.0, t) + 0.18 * sin(t * 1.6)
+	if _crystal_pool == null:
+		return
+	_crystal_pool.visible = t > 0.0
+	_crystal_light.visible = t > 0.0
+	if t <= 0.0:
+		return
+	CrystalKit.tune(self)
+	# nace apagado, se enciende de la raíz a la punta y larga una ola que prende los del paisaje
+	var full := smoothstep(0.3, 2.4, t)
+	var pop := exp(-pow((t - 2.4) * 2.2, 2.0))
+	_crystal.scale = Vector3.ONE * 2.2 * (smoothstep(-0.2, 0.7, t) * (1.0 + 0.10 * exp(-t * 1.5) * sin(t * 9.0)) + 0.10 * pop)
+	CrystalKit.react(_crystal, 0.35 * full, full, pop * 1.2)
+	_crystal_pool.emission_energy = 1.3 * full + pop * 1.5
+	_crystal_light.light_energy = 6.0 * full + pop * 8.0
+	CrystalKit.ripple(_crystal_at, (t - 2.3) * 20.0 if t > 2.3 and t < 7.0 else -1.0, _crystal_tone)
 
 # ---------------------------------------------------------------- el cielo del vuelo
 
@@ -696,16 +715,8 @@ func _flight() -> void:
 	add_child(_volume)
 
 static func spire(v: int) -> Mesh:
-	return AdventureModels._once("spire%d" % v, func():
-		var r := RandomNumberGenerator.new()
-		r.seed = 60 + v
-		var k := MeshKit.new()
-		for i in 5:
-			var dir := Vector3(r.randf_range(-0.35, 0.35), 1, r.randf_range(-0.35, 0.35))
-			var t := r.randf_range(18, 40) if i > 0 else 44.0
-			var w := r.randf_range(2.0, 4.0) if i > 0 else 4.6
-			k.paint([Color("7fa8ff"), Color("d08aff"), Color("7fe8ff"), Color("ff9ad8")][(v + i) % 4], 0.12, 0.1, 0.10).lathe_at(Vector3(dir.x * 9.0, 0, dir.z * 9.0), dir, [Vector2(w * 0.8, 0), Vector2(w, t * 0.7), Vector2(0, t)], 6)
-		return k.commit(AdventureModels.living()))
+	var tones := [Color("7fa8ff"), Color("d08aff"), Color("7fe8ff"), Color("ff9ad8")]
+	return CrystalKit.cluster(10 + v, [tones[v % 4], tones[(v + 1) % 4], tones[v % 4]], 11.5, 44.0, 7)
 
 # ---------------------------------------------------------------- cada cuadro
 
@@ -716,6 +727,7 @@ func update(dt: float, cam: Vector3, focus: float) -> void:
 		m.set_shader_parameter("moonlit", moonlit)
 		m.set_shader_parameter("breeze", breeze)
 		m.set_shader_parameter("gale", gale)
+	CrystalKit.tune(self)
 	_thin_grass(cam)
 	_living.set_shader_parameter("focus_depth", focus)
 	_leaf.set_shader_parameter("focus_depth", focus)
@@ -781,6 +793,7 @@ func mood(name: String, k: float) -> void:
 ## volumen y fondo desenfocado.
 func set_quality(level: int) -> void:
 	_ultra = level >= 3
+	CrystalKit.set_quality(level)
 	_place = ""  # `mood` reparte de nuevo lo que depende del lugar
 	env.sdfgi_enabled = false
 	env.sdfgi_cascades = 4

@@ -562,12 +562,18 @@ static func lamp(lit: bool) -> Mesh:  # nenúfar chiquito que se enciende
 	return _once("lamp%s" % lit, func():
 		var k := MeshKit.new()
 		for ring in 3:
-			for i in 8 - ring:
-				var a := TAU * i / (8.0 - ring) + ring * 0.4
+			var many := 9 - ring * 2
+			for i in many:
+				var a := TAU * i / many + ring * 0.4
 				var d := Vector3(cos(a), 0, sin(a))
-				var up := 0.35 + 0.55 * ring
-				k.paint(Color("ffd9ec").lerp(Color("ff9ac8"), 0.35 * (2 - ring)) if lit else Color("8a8f9c"), 0.45, -1.0, 0.04 if lit else 0.0).lathe_at(d * 0.25 + Vector3(0, 0.1, 0), d + Vector3(0, up, 0), [Vector2(0.10, 0), Vector2(0.36, 0.8), Vector2(0.24, 1.4), Vector2(0, 1.75 - 0.2 * ring)], 7)
-		k.paint(Color("ffcf4a") if lit else Color("6a6a60"), 0.4, 0.0, 1.0 if lit else 0.0).ball(Vector3(0, 0.7, 0), Vector3(0.42, 0.42, 0.42), 12, 8)
+				var root := Color("ff7fb8") if lit else Color("6f7686")
+				var tip := Color("fff0f6") if lit else Color("a4aab8")
+				k.paint(root, 0.45, -1.0)
+				Relics.leaf(k, d * 0.18 + Vector3(0, 0.08 + 0.05 * ring, 0), (d + Vector3(0, -0.12 + 0.46 * ring, 0)).normalized(), Vector3.UP, 1.80 - 0.28 * ring, 0.40 - 0.05 * ring, 0.30, root.lerp(tip, 0.2 * ring), tip, 0.10 if lit else 0.0, 5)
+		for i in 16:  # estambres
+			var a := i * 2.4
+			var w := 0.10 + 0.018 * i
+			k.paint(Color("ffcf4a") if lit else Color("6a6a60"), 0.4, 0.0, 0.8 if lit else 0.0).tube([Vector3(cos(a) * w * 0.5, 0.25, sin(a) * w * 0.5), Vector3(cos(a) * w, 0.62, sin(a) * w), Vector3(cos(a) * w * 1.5, 0.86, sin(a) * w * 1.5)], [0.025, 0.03, 0.055], 5)
 		return k.commit(toy()))
 
 ## La hoja que hace de balsa.

@@ -221,21 +221,7 @@ static func stack(r0: float, h: float, v: int) -> Mesh:
 
 ## Coral farol: dormido es una rama gris; despierto, una flor de luz.
 static func coral_lamp(v: int, lit: bool) -> Mesh:
-	return _once("lamp%d%s" % [v, lit], func():
-		var r := _rng(v)
-		var k := MeshKit.new()
-		var c: Color = TONES[v % 6] if lit else Color("66708c")
-		k.paint(c.darkened(0.3), 0.7).lathe([Vector2(0.3, -0.5), Vector2(0.2, -0.2), Vector2(0.42, 0.05)], 12)
-		for ring in 2:
-			for i in 9:
-				var a := TAU * (i + ring * 0.5) / 9.0
-				var d := Vector3(cos(a), 0, sin(a))
-				var out := (0.95 if ring == 0 else 0.6) if lit else 0.35
-				k.paint(c.lightened(0.15 * ring), 0.5, 0.0, 0.45 if lit else 0.0).tube([d * 0.2, d * out * 0.7 + Vector3(0, 0.35 + 0.2 * ring, 0), d * out + Vector3(0, (0.55 if lit else 0.9) + 0.3 * ring, 0)], [0.13, 0.12, 0.05], 8)
-				if lit:
-					k.paint(Color("fff6d8"), 0.3, 0.0, 1.0).ball(d * out + Vector3(0, 0.6 + 0.3 * ring, 0), Vector3.ONE * 0.1, 8, 6)
-		k.paint(Color("fff0b0") if lit else Color("4a5270"), 0.2, 0.0, 1.0 if lit else 0.05).ball(Vector3(0, 0.32, 0), Vector3(0.26, 0.3, 0.26), 14, 10)
-		return k.commit(AdventureModels.mat(0.4)))
+	return Relics.coral_lamp(v, lit)
 
 static func black_coral() -> Mesh:
 	return _once("black", func():
@@ -332,23 +318,7 @@ static func dome(v: int) -> Mesh:
 
 ## Rueda de la ciudad: gira alrededor de Y. Las flechas dicen para dónde nadar.
 static func wheel(sister := false) -> Mesh:
-	return _once("wheel%s" % sister, func():
-		var k := MeshKit.new()
-		var gold := Color("e0b45a")
-		k.paint(gold, 0.35, 0.6).tube(RaceProps.arc(Vector3(0, 1.5, 0), Vector3.RIGHT, Vector3.BACK, 3.0, 0, TAU, 56), 0.24, 12)
-		k.tube(RaceProps.arc(Vector3(0, 1.5, 0), Vector3.RIGHT, Vector3.BACK, 1.2, 0, TAU, 32), 0.18, 10)
-		k.lathe([Vector2(0.75, 0.9), Vector2(0.85, 1.4), Vector2(0.6, 1.9), Vector2(0.3, 2.3), Vector2(0, 2.4)], 20)
-		for i in 8:
-			var d := Vector3(cos(TAU * i / 8.0), 0, sin(TAU * i / 8.0))
-			k.paint(gold.darkened(0.1), 0.4, 0.6).tube([d * 0.6 + Vector3(0, 1.5, 0), d * 3.9 + Vector3(0, 1.5, 0)], [0.2, 0.13], 9)
-			k.paint(Color("8a5a3a"), 0.7).ball(d * 4.0 + Vector3(0, 1.5, 0), Vector3.ONE * 0.3, 12, 8)
-			var s := Vector3(-d.z, 0, d.x)  # flecha en el sentido del giro
-			var p := d.rotated(Vector3.UP, -0.39) * 2.1 + Vector3(0, 1.62, 0)
-			s = s.rotated(Vector3.UP, -0.39)
-			k.paint(Color("9a3cff") if sister else Color("8dfff0"), 0.2, 0.0, 0.7 if sister else 0.9).lathe_at(p - s * 0.1, s, [Vector2(0.34, 0), Vector2(0, 0.8)], 4)
-		if sister:
-			k.paint(Color("9a3cff"), 0.3, 0.0, 0.7).tube(RaceProps.arc(Vector3(0, 1.78, 0), Vector3.RIGHT, Vector3.BACK, 3.0, 0, TAU, 56), 0.13, 8)
-		return k.commit(AdventureModels.mat(0.8)))
+	return Relics.wheel(sister)
 
 static func wheel_base() -> Mesh:
 	return _once("wheelbase", func():
@@ -363,32 +333,7 @@ static func wheel_base() -> Mesh:
 
 ## Una valva; la de arriba es la misma dada vuelta. Bisagra en el origen, abre hacia +Z.
 static func shell(top: bool, tone := Color("b08fd0"), glow := 0.0) -> Mesh:
-	return _once("shell%s%s" % [top, tone.to_html()], func():
-		var k := MeshKit.new()
-		var up := 1.0 if top else -1.0
-		for side in [[1.0, tone, 0.75], [0.86, Color("ffd8e6"), 0.25]]:  # afuera y nácar adentro
-			var rs := []
-			for i in 11:
-				var t := i / 10.0
-				var ring := PackedVector3Array()
-				for j in 45:
-					var a := lerpf(-1.35, 1.35, j / 44.0)
-					var rib := 1.0 + 0.07 * cos(j * TAU / 5.0) * t
-					var long := 2.1 * t * rib * (1.0 - 0.12 * a * a)
-					ring.append(Vector3(sin(a) * long * 0.95, up * side[0] * (0.62 * sin(t * PI * 0.86) * rib + 0.05), cos(a) * long))
-				rs.append(ring)
-			k.paint(side[1], side[2], 0.0, 0.04)
-			var from := k.v.size()
-			k.rings(rs, false)
-			for q in range(from, k.v.size()):  # la de adentro mira hacia adentro
-				if (k.n[q].y * up > 0.0) != (side[0] > 0.9):
-					k.n[q] = -k.n[q]
-				if side[0] > 0.9:
-					var band := 0.5 + 0.5 * sin(k.v[q].length() * 9.0)
-					var c: Color = (side[1] as Color).lerp(tone.darkened(0.55), band * 0.5)
-					k.c[q] = Color(c.r, c.g, c.b, glow)
-			_fix(k)
-		return k.commit(AdventureModels.mat(0.6)))
+	return Relics.shell(top, tone, glow)
 
 ## Rehace el sentido de los triángulos según las normales (después de darlas vuelta).
 static func _fix(k: MeshKit) -> void:
@@ -411,13 +356,7 @@ static func tongue() -> Mesh:
 		return k.commit(AdventureModels.mat(0.5)))
 
 static func light_orb() -> Mesh:
-	return _once("orb", func():
-		var k := MeshKit.new()
-		k.paint(Color("fff2c0"), 0.2, 0.0, 1.0).ball(Vector3.ZERO, Vector3.ONE * 0.36, 16, 11)
-		for i in 3:
-			var x := Vector3.RIGHT.rotated(Vector3(0.3, 1, 0.2 * i).normalized(), i * 1.05)
-			k.paint(Color("ffd98a"), 0.3, 0.5, 0.6).tube(RaceProps.arc(Vector3.ZERO, x, Vector3.UP, 0.62, 0, TAU, 28), 0.035, 6)
-		return k.commit(AdventureModels.mat(0.5)))
+	return Relics.orb()
 
 # ---------------------------------------------------------------- peces y criaturas
 
@@ -579,13 +518,7 @@ static func puffer() -> Mesh:
 
 ## Aro de perlas y conchas.
 static func hoop() -> Mesh:
-	return _once("hoop", func():
-		var k := MeshKit.new()
-		k.paint(Color("ffc8a0"), 0.3, 0.3, 0.35).tube(RaceProps.arc(Vector3.ZERO, Vector3.RIGHT, Vector3.UP, 3.3, 0, TAU, 44), 0.17, 9)
-		for i in 14:
-			var a := TAU * i / 14.0
-			k.paint(Color("fff4ff"), 0.08, 0.2, 0.9 if i % 2 == 0 else 0.6).ball(Vector3(cos(a) * 3.3, sin(a) * 3.3, 0), Vector3.ONE * (0.34 if i % 2 == 0 else 0.22), 12, 8)
-		return k.commit(AdventureModels.mat(0.9)))
+	return Relics.pearl_hoop()
 
 # ---------------------------------------------------------------- el pulpo de coral
 

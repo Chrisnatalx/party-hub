@@ -470,10 +470,7 @@ static func pylon() -> Mesh:
 		return k.commit(stone("plain")))
 
 static func gem(c: Color, r := 0.24) -> Mesh:
-	return _once("gem%s%.2f" % [c.to_html(), r], func():
-		var k := MeshKit.new()
-		k.paint(c, 0.1, 0.0, 0.8).lathe([Vector2(0, -r * 1.5), Vector2(r, 0), Vector2(0, r * 1.5)], 6)
-		return k.commit(AdventureModels.mat(1.0)))
+	return CrystalKit.gem(c, r)
 
 # ---------------------------------------------------------------- los astros
 

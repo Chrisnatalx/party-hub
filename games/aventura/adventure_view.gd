@@ -19,6 +19,8 @@ var _pad_glow := PackedFloat32Array([0, 0, 0, 0, 0])
 var _flash := 0.0
 var _end := 0.0
 var _done_t := 0.0
+var live := Touchy.new(self)  # lo que se toca: aro que lo señala, se despereza, responde y festeja
+
 func setup(p_sim: AdventureSim, p_world: AdventureWorld) -> void:
 	sim = p_sim
 	_sim = p_sim
@@ -46,11 +48,13 @@ func setup(p_sim: AdventureSim, p_world: AdventureWorld) -> void:
 		_fists.append(_node(AdventureModels.fist(), Vector3.ZERO))
 	_core.mesh = AdventureModels.crystal(Color("ff6fd0"))
 	add_child(_core)
+	live.add(_core, {"r": 1.5, "color": Color("ff9ae0"), "ring": false})
 	for i in 12:
 		_falling.append(_node(_stone(), Vector3.ZERO))
 		_falling[i].visible = false
 	for i in 5:
-		_pads.append(_node(_pad(i), _ground(ValleyMap.PADS[i])))
+		_pads.append(_node(Relics.pad(i), _ground(ValleyMap.PADS[i])))
+		live.add(_pads[i], {"r": 1.9, "color": AdventureModels.NOTES[i]})
 	_setup_route(AdventureModels.hoop(), AdventureModels.storm(), func(i: int) -> Mesh: return AdventureWorld.spire(i % 4))
 	for i in 26:
 		var at := Vector2(_rng.randf_range(0, 400), _rng.randf_range(-20, 20))
@@ -79,38 +83,32 @@ static func _stone() -> Mesh:
 		AdventureModels._rock(k, Vector3.ZERO, Vector3(1.1, 0.9, 1.0), 0.05)
 		return k.commit(AdventureLook.rocky()))
 
-static func _pad(i: int) -> Mesh:
-	return AdventureModels._once("pad%d" % i, func():
-		var k := MeshKit.new()
-		k.paint(Color("4f9a4c"), 0.7).lathe([Vector2(1.7, -0.3), Vector2(1.6, 0.2), Vector2(1.2, 0.34)], 20)
-		for ring in 2:
-			for q in 9:
-				var a := TAU * (q + ring * 0.5) / 9.0
-				k.paint(AdventureModels.NOTES[i].lightened(0.25 * ring), 0.5, 0.0, 0.28).ball(Vector3(cos(a) * (1.25 - 0.4 * ring), 0.3 + 0.06 * ring, sin(a) * (1.25 - 0.4 * ring)), Vector3(0.45, 0.12, 0.45), 10, 6)
-		k.paint(Color("fff3c0"), 0.4, 0.0, 0.7).ball(Vector3(0, 0.38, 0), Vector3(0.45, 0.14, 0.45), 14, 7)
-		return k.commit(AdventureModels.mat(0.3)))
-
 # ---------------------------------------------------------------- estado de la misión
 
 ## Crea los objetos de la misión actual y deja el mundo como corresponde a lo ya logrado.
 func refresh() -> void:
 	for n in _things:
-		n.queue_free()
+		live.retire(n)
 	_things = []
 	for q in _duos:
-		q[0].queue_free()
+		live.retire(q[0])
 	_duos = []
 	if sim.step == AdventureSim.Step.LANTERNS:
 		for i in sim.twins:
 			_duos.append([_node(DunesModels.duo(), sim.spot(ValleyMap.LANTERNS, i) - Vector3(0, 0.72, 0)), i])
+			live.add(_duos[-1][0], {"r": 2.6, "pair": true, "ring": false, "soft": 0.0})
 	var list: Array = {0: ValleyMap.LIGHTS, 1: ValleyMap.LANTERNS, 3: ValleyMap.PEARLS, 5: ValleyMap.FRUITS}.get(sim.step, [])
 	for i in list.size():
 		var at := sim.spot(list, i)
 		match sim.step:
-			0: _things.append(_node(_wisp(), at))
+			0:
+				_things.append(_node(Relics.wisp(), at))
+				_things[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # es una luz
 			1: _things.append(_node(AdventureModels.lantern(false), at - Vector3(0, 0.9, 0)))
 			3: _things.append(_node(AdventureModels.pearl(), at - Vector3(0, 0.7, 0)))
 			5: _things.append(_node(AdventureModels.fruit(sim.fruit_kind[i]), at - Vector3(0, 0.6, 0)))
+		if _things.size() > i:
+			_touchable(i, at)
 	if sim.step > AdventureSim.Step.LANTERNS and _done_lanterns.is_empty():
 		for i in ValleyMap.LANTERNS.size():
 			_light_lantern(i)
@@ -119,14 +117,18 @@ func refresh() -> void:
 			world.open_gate(i, sim.step_time > 1.0 or sim.time < 0.1)
 	_guardian.visible = sim.step >= AdventureSim.Step.GUARDIAN
 
-static func _wisp() -> Mesh:
-	return AdventureModels._once("wisp", func():
-		var k := MeshKit.new()
-		k.paint(Color("ffe27a"), 0.2, 0.0, 1.0).ball(Vector3.ZERO, Vector3(0.26, 0.3, 0.26), 12, 9)
-		for i in 5:
-			var a := TAU * i / 5.0
-			k.paint(Color("fff6cf"), 0.2, 0.0, 0.8).lathe_at(Vector3(cos(a) * 0.3, 0, sin(a) * 0.3), Vector3(cos(a), 0.5, sin(a)), [Vector2(0.08, 0), Vector2(0, 0.35)], 5)
-		return k.commit(AdventureModels.mat()))
+## Cada cosa por tocar tiene su aro en el piso. Los faroles de a dos ya tienen su marca violeta.
+func _touchable(i: int, at: Vector3) -> void:
+	var ground := Vector3(at.x, ValleyMap.height(at.x, at.z), at.z)
+	for q in ValleyMap.near(at.x):  # si está arriba de algo, el aro va ahí
+		if q[0].distance_to(Vector2(at.x, at.z)) < q[1]:
+			ground.y = maxf(ground.y, minf(at.y - 0.4, ground.y + q[2]))
+	var here := func(_p: Vector3) -> Vector3: return ground
+	match sim.step:
+		0: live.add(_things[i], {"r": 1.0, "color": Color("ffe27a"), "ground": here, "leave": true})
+		1: live.add(_things[i], {"r": 1.5, "color": Color("ffc070"), "ground": here, "soft": 0.35, "ring": not sim.twins.has(i)})
+		3: live.add(_things[i], {"r": 1.4, "color": Color("ffb8e8"), "ground": here, "leave": true})
+		5: live.add(_things[i], {"r": 1.1, "color": [Color("ff7a60"), Color("6fb4ff"), Color("ffe25a")][sim.fruit_kind[i]], "ground": here, "leave": true})
 
 var _done_lanterns := {}
 func _light_lantern(i: int) -> void:
@@ -146,6 +148,7 @@ func bloom_goal() -> float:
 
 func draw(dt: float) -> void:
 	now += dt
+	live.before()
 	_spark_mat.set_shader_parameter("now", now)
 	_mark_mat.set_shader_parameter("now", now)
 	for e in sim.events:
@@ -181,6 +184,7 @@ func draw(dt: float) -> void:
 	_draw_shots()
 	if sim.step >= AdventureSim.Step.GUARDIAN:
 		_draw_guardian(dt)
+	live.after(dt, sim.heroes)
 	_ambient(dt)
 	_move_camera(dt)
 
@@ -226,9 +230,13 @@ func _draw_things(dt: float) -> void:
 	for i in _things.size():
 		var n: Node3D = _things[i]
 		var on := not sim.got.has(i)
+		live.show(n, on)
+		if not on:
+			live.done(n)
+		var stay := on or live.leaving(n)
 		match sim.step:
 			0:
-				n.visible = on
+				n.visible = stay
 				n.position = sim.spot(ValleyMap.LIGHTS, i) + Vector3(sin(now * 1.1 + i) * 0.4, 0.35 + 0.25 * sin(now * 2.0 + i), cos(now * 0.9 + i) * 0.4)
 				n.rotation.y = now * 1.5
 				if on and _rng.randf() < dt * 9.0:
@@ -242,21 +250,22 @@ func _draw_things(dt: float) -> void:
 				elif on and sim.twins.has(i) and _rng.randf() < dt * 8.0:
 					spark(n.position + Vector3(0, 2.4, 0) + _jit(0.5), Vector3(0, 0.7, 0), 0.14, 1.1, Color("b878ff"))
 			3:
-				n.visible = on
+				n.visible = stay
 				if on and _rng.randf() < dt * 3.0:
 					spark(n.position + Vector3(0, 0.6, 0) + _jit(0.3), Vector3(0, 1.1, 0), 0.10, 2.0, Color("ffd8f4"), 0.0, 0.2)
 			5:
-				n.visible = on
+				n.visible = stay
 				n.rotation.y = now
 				n.position.y = sim.spot(ValleyMap.FRUITS, i).y - 0.6 + 0.12 * sin(now * 2.0 + i)
 				if on and _rng.randf() < dt * 5.0:
 					spark(n.position + _jit(0.6) + Vector3(0, 0.6, 0), Vector3(0, 0.6, 0), 0.12, 0.9, [Color("ff7a60"), Color("6fb4ff"), Color("ffe25a")][sim.fruit_kind[i]])
 	for q in _duos:
 		q[0].visible = not sim.got.has(q[1])
+		live.show(q[0], q[0].visible)
 	_spin_stars()
 	for i in 5:
 		_pad_glow[i] = maxf(0.0, _pad_glow[i] - dt * 1.7)
-		_pads[i].scale = Vector3.ONE * (1.0 + 0.16 * _pad_glow[i])
+		live.show(_pads[i], sim.step == AdventureSim.Step.SONG)
 	if sim.step == AdventureSim.Step.SONG and sim.song_at < 0 and _rng.randf() < dt * 14.0:
 		var q := _rng.randi() % 5
 		spark(_ground(ValleyMap.PADS[q], 0.5) + _jit(1.0) * Vector3(1, 0, 1), Vector3(0, 1.4, 0), 0.12, 0.9, AdventureModels.NOTES[q])
@@ -339,7 +348,9 @@ func _draw_guardian(dt: float) -> void:
 		if active:
 			_core.position = f.position + Vector3(0, 1.45, 0.1)
 			_core.rotation.y = now
-			_core.scale = Vector3.ONE * (0.8 + 0.12 * sin(now * 8.0) * (1.0 if sim.boss_mode == "stuck" else 0.0))
+			_core.scale = Vector3.ONE * 0.8
+			live.show(_core, sim.boss_mode == "stuck")
+			live.fill(_core, 0.25 + 0.75 * float(sim.boss_mode == "stuck"))
 			if sim.boss_mode == "stuck" and _rng.randf() < dt * 22.0:
 				spark(_core.position + _jit(0.8), Vector3(0, 2.0, 0), 0.18, 0.6, Color("ff9ae0"))
 	for i in _falling.size():
@@ -379,6 +390,9 @@ func _event(e: Array) -> void:
 				shake(0.9)
 		"half":
 			burst(e[1], 26, 4.0, 0.28, 0.8, Color("b878ff"), -1.0)
+			for q in [live.close_by(e[1], 3.5)]:
+				if q != null:
+					live.touch(q, 0.8)
 			mark(e[1] - Vector3(0, 2.3, 0), 3.4, AdventureSim.TWIN_TIME, 1.0, Color("b878ff"))
 		"fade": burst(e[1], 20, 2.0, 0.4, 1.2, Color(0.5, 0.5, 0.65, 0.7), -1.0)
 		"sneeze": burst(e[1], 46, 9.0, 0.35, 0.8, Color("bfe0ff"), 1.0)
@@ -386,6 +400,7 @@ func _event(e: Array) -> void:
 		"butterfly": burst(e[1], 40, 6.0, 0.24, 1.3, [Color("d6a0ff"), Color("8ad0ff"), Color("ffb13d")][_rng.randi() % 3], -1.5)
 		"note":
 			_pad_glow[e[1]] = 1.0
+			live.touch(_pads[e[1]], 1.3)
 			var at := _ground(ValleyMap.PADS[e[1]], 0.5)
 			mark(at, 3.2, 0.7, 0.0, AdventureModels.NOTES[e[1]])
 			for i in 26:
@@ -394,6 +409,7 @@ func _event(e: Array) -> void:
 		"wrong": burst(e[1] + Vector3.UP, 20, 4.0, 0.3, 0.7, Color(0.45, 0.45, 0.6, 0.7), 5.0)
 		"crack":
 			burst(e[1], 12, 7.0, 0.24, 0.4, Color("ff9ae0"))
+			live.touch(_core, 1.0)
 			shake(0.06)
 		"boss":
 			if e[1] == "raise":

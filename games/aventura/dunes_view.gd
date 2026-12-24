@@ -33,11 +33,13 @@ var _end := 0.0
 var _dust: MultiMesh
 var _dust_mat: ShaderMaterial
 var _dust_i := 0
+var live := Touchy.new(self)
 
 func setup(p_sim: DunesSim, p_world: AdventureWorld) -> void:
 	sim = p_sim
 	_sim = p_sim
 	world = p_world
+	_crew.fill_with(Color(0.50, 0.42, 0.44))  # la noche violeta apaga las túnicas
 	focus = sim.center
 	wave = DunesMap.wave
 	_fire = Color("ffd070")
@@ -55,8 +57,10 @@ func setup(p_sim: DunesSim, p_world: AdventureWorld) -> void:
 		_node(DunesModels.ramp(), _sky(Vector2(q[1], 0), q[0])).visibility_range_end = 420.0
 	for q in DunesMap.DIGS:
 		_digs.append(_node(DunesModels.mound(), DunesMap.ground(q)))
+		live.add(_digs[-1], {"r": 1.9, "color": Color("ffd98a")})
 	for j in DunesMap.PIECES:
 		_pieces.append(_node(DunesModels.piece(), Vector3.ZERO))
+		live.add(_pieces[-1], {"r": 1.3, "color": Color("5fe8dc"), "soft": 0.4})
 	for j in DunesMap.KITES.size():
 		_kites.append(_node(DunesModels.kite(j), DunesMap.kite(j)))
 	for r in DunesMap.ROOMS.size():
@@ -67,12 +71,18 @@ func setup(p_sim: DunesSim, p_world: AdventureWorld) -> void:
 			row.append(_node(DunesModels.mirror_face(), at))
 			if sim.heavy[r].has(j):
 				_duos.append([_node(DunesModels.duo(), at), [r, j]])
+				live.add(_duos[-1][0], {"r": 2.6, "pair": true, "ring": false, "soft": 0.0})
+			live.add(row[j], {"r": 1.7, "soft": 0.35, "ring": not sim.heavy[r].has(j)})
 		_faces.append(row)
 		for j in room.goals.size():
 			var at := DunesMap.ground(room.goals[j])
 			_goals.append([_node(DunesModels.source(false, false), at), _node(DunesModels.source(false, true), at), r, j, null])
+			live.add(_goals[-1][0], {"ring": false, "soft": 0.4})
+			live.add(_goals[-1][1], {"ring": false, "soft": 0.7})
 	for j in 9:
 		_plates.append([_node(DunesModels.plate(false), Vector3.ZERO), _node(DunesModels.plate(true), Vector3.ZERO), _node(DunesModels.plate(false, true), Vector3.ZERO), _node(DunesModels.plate(true, true), Vector3.ZERO)])
+		for q in 4:
+			live.add(_plates[j][q], {"r": 2.1, "color": Color("ffc860"), "pair": q > 1, "ring": q % 2 == 0, "soft": 0.6})
 	for j in 8:  # tablas esperando clavadas en la arena
 		var a := lerpf(PI * 1.1, PI * 1.9, j / 7.0)
 		var n := _node(DunesModels.board([Color("ff5f7a"), Color("4fb0ff"), Color("ffb03f"), Color("5fe0b0")][j % 4]), DunesMap.ground(DunesMap.BOARDS + Vector2(cos(a), sin(a)) * 8.0, 1.7))
@@ -82,6 +92,7 @@ func setup(p_sim: DunesSim, p_world: AdventureWorld) -> void:
 		var n := _node(DunesModels.mirror_face(), DunesMap.ground(DunesMap.ARENA + m))
 		n.scale = Vector3.ONE * 1.25
 		_shields.append(n)
+		live.add(n, {"r": 2.2, "color": Color("9fe8ff"), "soft": 0.4})
 	var body := MeshInstance3D.new()
 	body.mesh = DunesModels.scorpion()
 	_boss.add_child(body)
@@ -90,6 +101,7 @@ func setup(p_sim: DunesSim, p_world: AdventureWorld) -> void:
 		_links.append(_node(DunesModels.tail_link(j / float(TAIL - 1)), Vector3.ZERO))
 	_stinger.mesh = DunesModels.stinger()
 	add_child(_stinger)
+	live.add(_stinger, {"ring": false})
 	for sg in 2:
 		_claws.append([_node(DunesModels.claw(), Vector3.ZERO), _node(DunesModels.tail_link(0.3), Vector3.ZERO), _node(DunesModels.tail_link(0.6), Vector3.ZERO)])
 	_effects()
@@ -145,6 +157,7 @@ func place() -> String:
 
 func draw(dt: float) -> void:
 	now += dt
+	live.before()
 	_spark_mat.set_shader_parameter("now", now)
 	_dust_mat.set_shader_parameter("now", now)
 	_mark_mat.set_shader_parameter("now", now)
@@ -179,6 +192,7 @@ func draw(dt: float) -> void:
 	_draw_boss(dt)
 	for i in range(_used, _rays.size()):
 		_rays[i].visible = false
+	live.after(dt, sim.heroes)
 	_ambient(dt)
 	_move_camera(dt)
 
@@ -365,6 +379,7 @@ func _draw_dial(dt: float) -> void:
 	for i in _digs.size():
 		var on: bool = sim.step == DunesSim.Step.DIAL and sim.digs[i][1] > 0
 		_digs[i].visible = on
+		live.show(_digs[i], on)
 		if not on:
 			continue
 		_digs[i].position = DunesMap.ground(sim.digs[i][2])
@@ -376,9 +391,12 @@ func _draw_dial(dt: float) -> void:
 		var n: Node3D = _pieces[i]
 		var placed: bool = sim.step > DunesSim.Step.DIAL or (i < sim.pieces.size() and sim.pieces[i][2])
 		n.visible = sim.step < DunesSim.Step.RIDE and (placed or i < sim.pieces.size())
+		live.show(n, n.visible and not placed and sim.pieces[i][1] == null)
 		if not n.visible:
 			continue
 		if placed:
+			if sim.step == DunesSim.Step.DIAL:
+				live.done(n)
 			var a := TAU * i / 8.0
 			n.rotation = Vector3(0, a, 0)
 			n.scale = n.scale.lerp(Vector3.ONE, 1.0 - exp(-6.0 * dt))
@@ -455,13 +473,19 @@ func _draw_mirrors(dt: float) -> void:
 		for j in _faces[r].size():
 			var to := PI * 0.25 if sim.mirrors[r][j] == 0 else -PI * 0.25
 			var n: Node3D = _faces[r][j]
+			live.show(n, sim.step == DunesSim.Step.MIRRORS and not sim.got.has(r))
 			n.rotation.y = lerpf(n.rotation.y, to, 1.0 - exp(-9.0 * dt)) if now > 0.2 else to
 	for q in _duos:
 		q[0].visible = sim.step <= DunesSim.Step.MIRRORS and not (sim.step == DunesSim.Step.MIRRORS and sim.got.has(q[1][0]))
-		q[0].scale = Vector3.ONE * (1.0 + (0.12 * sin(now * 14.0) if sim.pushing(q[1]) else 0.0))
+		live.show(q[0], q[0].visible)
+		q[0].scale = Vector3.ONE * (1.0 + (0.05 * sin(now * 14.0) if sim.pushing(q[1]) else 0.0))
 	for q in _goals:
 		var on: bool = sim.step > DunesSim.Step.MIRRORS or (sim.step == DunesSim.Step.MIRRORS and sim.lit[q[2]].has(q[3]))
 		q[0].visible = not on
+		if on and not q[1].visible and now > 0.2:  # recién le llegó la luz
+			live.touch(q[1], 1.3)
+			burst(q[1].position + Vector3(0, 1.9, 0), 26, 5.0, 0.2, 0.9, Color("ffd98a"), -0.5)
+		live.show(q[1], on)
 		q[1].visible = on
 		if on and q[4] == null:
 			q[4] = world._glow(q[0].position + Vector3(0, 2.0, 0.6), Color("ffd070"), 4.5, 11.0)
@@ -490,6 +514,7 @@ func _draw_plates(dt: float) -> void:
 		var lit: bool = sim.plates[i] > 0.0
 		var n: Node3D = _plates[i][(2 if stay else 0) + (1 if lit else 0)]
 		n.visible = true
+		live.show(n, true)
 		n.position = sim.plate_at(i)
 		n.scale = Vector3.ONE * (1.0 if sim.plates_rest <= 0.0 else smoothstep(1.2, 0.3, sim.plates_rest) + 0.01)
 		if lit:  # columna de luz: se acorta a medida que se apaga
@@ -515,6 +540,7 @@ func _draw_boss(dt: float) -> void:
 		var d := sim.boss_at() - sim.mirror_at(i)
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(d.x, d.y), 1.0 - exp(-4.0 * dt))
 		var dim: bool = sim.dull[i] > 0.0
+		live.show(n, not dim and sim.boss_mode == "hunt")
 		n.rotation.x = lerpf(n.rotation.x, 0.35 if dim else 0.0, 1.0 - exp(-6.0 * dt))
 		if not dim and sim.boss_mode == "hunt" and _rng.randf() < dt * 5.0:
 			spark(n.position + Vector3(0, 2.4, 0) + _jit(1.1), Vector3(0, 0.8, 0), 0.13, 0.8, Color("bff4ff"))
@@ -552,7 +578,9 @@ func _draw_boss(dt: float) -> void:
 	if not sim.aim.is_empty():
 		face = Vector3(cos(sim.aim.a), -0.45, sin(sim.aim.a))
 	_stinger.look_at(_tip + face, Vector3.UP, true)
-	_stinger.scale = Vector3.ONE * (1.25 + 0.12 * sin(now * 9.0) if open else 1.0)
+	_stinger.scale = _stinger.scale.lerp(Vector3.ONE * (1.25 if open else 1.0), 1.0 - exp(-8.0 * dt))
+	live.show(_stinger, open)
+	live.fill(_stinger, 1.0 if open else (0.55 * clampf(sim.aim.t, 0.0, 1.0) if not sim.aim.is_empty() else 0.0))
 	if open:
 		for i in 2:
 			if _rng.randf() < dt * 22.0:
@@ -627,7 +655,11 @@ func _event(e: Array) -> void:
 			if e[2] == "heart":
 				burst(e[1], 120, 16.0, 0.45, 1.5, c, 4.0)
 				shake(0.9)
-		"dig": puff(e[1] + Vector3(0, 0.3, 0), 18, 6.0, 0.34, 0.6, Color(SAND, 0.8), 12.0)
+		"dig":
+			var q := live.close_by(e[1], 2.0)
+			if q != null:
+				live.touch(q, 1.0)
+			puff(e[1] + Vector3(0, 0.3, 0), 18, 6.0, 0.34, 0.6, Color(SAND, 0.8), 12.0)
 		"found": burst(e[1] + Vector3(0, 0.8, 0), 34, 7.0, 0.24, 1.0, Color("ffe08a"), 3.0)
 		"bug": burst(e[1] + Vector3(0, 0.5, 0), 26, 7.0, 0.3, 0.7, Color("6fb8ff"), 8.0)
 		"pick": burst(e[1], 12, 3.0, 0.16, 0.5, Color("ffe08a"), -1.0)
@@ -635,13 +667,19 @@ func _event(e: Array) -> void:
 		"turn":
 			var p := DunesMap.ground(DunesMap.ROOMS[e[1]].mirrors[e[2]][0], 1.9)
 			burst(p, 16, 5.0, 0.18, 0.5, Color("e8f8ff"), 0.0)
+			live.touch(_faces[e[1]][e[2]], 1.0)
 		"push":
 			var p := DunesMap.ground(DunesMap.ROOMS[e[1]].mirrors[e[2]][0], 0.3)
 			mark(p, 3.0, DunesSim.PAIR_TIME, 0.0, Color("b878ff"))
+			live.touch(_faces[e[1]][e[2]], 0.6)
 			burst(p + Vector3(0, 0.6, 0), 10, 3.0, 0.18, 0.5, Color("c890ff"), 0.0)
 		"plate":
 			burst(e[1] + Vector3(0, 0.3, 0), 16, 5.0, 0.18, 0.6, Color("ffe08a"), 0.0)
 			mark(e[1], 2.4, 0.5, 0.0, Color("ffd070"))
+			for i in mini(sim.plates.size(), _plates.size()):
+				if sim.plate_at(i).distance_to(e[1]) < 1.2:
+					for n in _plates[i]:
+						live.touch(n, 0.9)
 		"fade": burst(e[1] + Vector3(0, 0.3, 0), 8, 2.0, 0.2, 0.6, Color(0.6, 0.6, 0.8, 0.6), -1.0)
 		"wind":
 			if e[1] == "warn":  # marca los reparos
@@ -661,6 +699,7 @@ func _event(e: Array) -> void:
 			shake(0.35)
 			if e[1] >= 0:
 				burst(DunesMap.ground(sim.mirror_at(e[1]), 2.4), 40, 11.0, 0.3, 0.7, Color("ffe08a"), 0.0)
+				live.touch(_shields[e[1]], 1.5)
 		"glass":
 			burst(Vector3(sim.boss_at().x, 3.5, sim.boss_at().y + 2.0), 60, 13.0, 0.34, 1.0, Color("c8a0ff"), 9.0)
 			shake(0.5)
@@ -671,6 +710,7 @@ func _event(e: Array) -> void:
 				burst(sim.sting(), 60, 10.0, 0.4, 1.0, Color("ff9ae0"), 0.0)
 		"crack":
 			burst(e[1], 12, 7.0, 0.24, 0.4, Color("ff9ae0"))
+			live.touch(_stinger, 1.0)
 			shake(0.05)
 		"warn_slam": mark(Vector3(e[1].x, 0.05, e[1].y), 2.7, e[2], 1.0, Color("ff5a5a"))
 		"slam":
